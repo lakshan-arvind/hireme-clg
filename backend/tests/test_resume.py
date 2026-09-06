@@ -1,0 +1,127 @@
+import pytest
+from io import BytesIO
+from docx import Document
+from fastapi.testclient import TestClient
+
+from main import app
+from app.services.resume_parser import parse_resume, _find_skills, _calculate_ats_score
+from app.services import resume_storage
+
+
+@pytest.fixture
+def client(tmp_path, monkeypatch):
+    upload_dir = tmp_path / "uploads"
+    monkeypatch.setattr("app.services.resume_storage.settings.RESUME_UPLOAD_DIR", str(upload_dir))
+    monkeypatch.setattr("app.config.settings.RESUME_UPLOAD_DIR", str(upload_dir))
+    return TestClient(app)
+
+
+def make_docx_bytes(text_lines):
+    doc = Document()
+    for line in text_lines:
+        doc.add_paragraph(line)
+    buf = BytesIO()
+    doc.save(buf)
+    return buf.getvalue()
+
+
+SAMPLE_LINES = [
+    "Rahul Sharma",
+    "student@hireme.ai",
+    "Professional Summary",
+    "Python developer with FastAPI, React, Docker, and Machine Learning experience.",
+    "B.Tech Computer Science CGPA 8.7 2022 - 2026",
+    "AI Engineering Intern at TechCorp Labs",
+    "Built scalable REST APIs and improved model accuracy by 14%",
+    "Project: HireMe AI matching engine using Python and React",
+]
+
+
+class TestResumeParser:
+    def test_find_skills(self):
+        text = "Experienced in Python, FastAPI, React, Docker, and PyTorch."
+        skills = _find_skills(text)
+        assert "Python" in skills
+        assert "FastAPI" in skills
+
+    def test_calculate_ats_score(self):
+        text = "Built Python REST APIs with 20% performance improvement using Docker and CI/CD."
+        result = _calculate_ats_score(text, ["Python", "Docker"])
+        assert result["score"] >= 55
+        assert len(result["highlights"]) >= 1
+
+    def test_parse_docx_resume(self):
+        content = make_docx_bytes(SAMPLE_LINES)
+        analysis = parse_resume(content, "rahul_resume.docx")
+        assert analysis["candidate_name"]
+        assert "Python" in analysis["technical_skills"]
+        assert analysis["ats_score"] >= 55
+        assert len(analysis["education"]) >= 1
+
+
+class TestResumeAPI:
+    def test_health(self, client):
+        res = client.get("/health")
+        assert res.status_code == 200
+        assert res.json()["status"] == "healthy"
+
+    def test_upload_and_fetch_resume(self, client):
+        content = make_docx_bytes(SAMPLE_LINES)
+        res = client.post(
+            "/api/v1/students/resume/upload",
+            params={"student_id": "test_stu_001", "target_role": "Software Engineer"},
+            files={"file": ("rahul_resume.docx", content, "application/vnd.openxmlformats-officedocument.wordprocessingml.document")},
+        )
+        assert res.status_code == 200
+        data = res.json()
+        assert data["success"] is True
+        assert data["ats_score"] >= 55
+        assert "Python" in data["parsed_skills"]
+        assert data["file_url"].startswith("/api/v1/students/resume/files/")
+
+        get_res = client.get("/api/v1/students/resume/test_stu_001")
+        assert get_res.status_code == 200
+        assert get_res.json()["has_resume"] is True
+        assert get_res.json()["analysis"]["technical_skills"]
+
+    def test_download_uploaded_file(self, client):
+        content = make_docx_bytes(SAMPLE_LINES)
+        upload = client.post(
+            "/api/v1/students/resume/upload",
+            params={"student_id": "test_stu_002"},
+            files={"file": ("resume.docx", content, "application/vnd.openxmlformats-officedocument.wordprocessingml.document")},
+        )
+        file_url = upload.json()["file_url"]
+        download = client.get(file_url)
+        assert download.status_code == 200
+        assert len(download.content) > 0
+
+    def test_reanalyze_resume(self, client):
+        content = make_docx_bytes(SAMPLE_LINES)
+        client.post(
+            "/api/v1/students/resume/upload",
+            params={"student_id": "test_stu_003"},
+            files={"file": ("resume.docx", content, "application/vnd.openxmlformats-officedocument.wordprocessingml.document")},
+        )
+        res = client.post("/api/v1/students/resume/test_stu_003/reanalyze")
+        assert res.status_code == 200
+        assert res.json()["ats_score"] >= 55
+
+    def test_reject_invalid_file_type(self, client):
+        res = client.post(
+            "/api/v1/students/resume/upload",
+            files={"file": ("notes.txt", b"hello", "text/plain")},
+        )
+        assert res.status_code == 400
+
+    def test_reject_empty_file(self, client):
+        res = client.post(
+            "/api/v1/students/resume/upload",
+            files={"file": ("empty.pdf", b"", "application/pdf")},
+        )
+        assert res.status_code == 400
+
+    def test_get_profile(self, client):
+        res = client.get("/api/v1/students/profile/usr_stu_001")
+        assert res.status_code == 200
+        assert res.json()["name"] == "Rahul Sharma"

@@ -1,0 +1,153 @@
+import React from 'react';
+import { useNavigate } from 'react-router-dom';
+import {
+  Sparkles, ArrowLeft, GraduationCap, Building2, BookOpen,
+  Landmark, UserCheck, Sun, Moon, ArrowRight, CheckCircle, Shield
+} from 'lucide-react';
+import { ROLES } from '../../services/mockAuth';
+
+const ROLE_ICONS = {
+  student: GraduationCap,
+  company: Building2,
+  academician: BookOpen,
+  institution: Landmark,
+  admin: Shield,
+  mentor: UserCheck,
+};
+
+const ROLE_FEATURES = {
+  student: ['AI Skill Assessment', 'Job & Internship Matching', 'Mock Interview Simulator', 'Digital Portfolio'],
+  company: ['AI Candidate Discovery', 'Job Post Management', 'Recruitment Analytics', 'Campus Connect'],
+  academician: ['Student Progress Monitor', 'Curriculum Gap Analysis', 'Industry Collaboration', 'Research Insights'],
+  institution: ['Placement Analytics', 'Department Management', 'Compliance Reports', 'Alumni Network'],
+  admin: ['User Management', 'Skill Taxonomy', 'Verification Queue', 'Audit & Moderation'],
+  mentor: ['Mentorship Sessions', 'Student Guidance', 'Industry Insights', 'Impact Tracking'],
+};
+
+export default function RoleSelectionPage({ theme, onToggleTheme }) {
+  const navigate = useNavigate();
+
+  return (
+    <div className="min-h-screen bg-section-main flex flex-col relative overflow-hidden">
+
+      {/* Background glows */}
+      <div className="absolute top-0 left-1/4 w-96 h-96 bg-blue-600/10 rounded-full blur-[120px] pointer-events-none" />
+      <div className="absolute bottom-0 right-1/4 w-80 h-80 bg-purple-600/10 rounded-full blur-[100px] pointer-events-none" />
+
+      {/* Header */}
+      <header className="relative z-10 flex items-center justify-between px-6 py-5 max-w-7xl mx-auto w-full">
+        <button
+          onClick={() => navigate('/')}
+          className="flex items-center gap-2 px-4 py-2 rounded-xl glass-panel border border-slate-300 dark:border-white/10 text-sm font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-all"
+        >
+          <ArrowLeft className="w-4 h-4" />
+          Back to Home
+        </button>
+
+        <div className="flex items-center gap-3">
+          {onToggleTheme && (
+            <button
+              onClick={onToggleTheme}
+              className="p-2.5 rounded-xl glass-panel border border-slate-300 dark:border-white/10 transition-all"
+              aria-label="Toggle theme"
+            >
+              {theme === 'dark'
+                ? <Sun className="w-4 h-4 text-amber-400" />
+                : <Moon className="w-4 h-4 text-indigo-600" />}
+            </button>
+          )}
+          <div className="flex items-center gap-2">
+            <div className="w-8 h-8 rounded-lg bg-gradient-to-tr from-blue-600 to-cyan-400 flex items-center justify-center">
+              <Sparkles className="w-4 h-4 text-white" />
+            </div>
+            <span className="font-extrabold text-xl tracking-tight text-heading">
+              Hire<span className="text-blue-500">Me</span>
+            </span>
+          </div>
+        </div>
+      </header>
+
+      {/* Main Content */}
+      <main className="flex-1 flex flex-col items-center justify-center px-4 py-10 relative z-10">
+
+        {/* Title */}
+        <div className="text-center mb-10 max-w-2xl">
+          <span className="inline-block px-4 py-1.5 rounded-full bg-blue-500/10 border border-blue-500/20 text-blue-500 text-xs font-semibold uppercase tracking-widest mb-4">
+            Step 1 of 2 — Choose Your Role
+          </span>
+          <h1 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold text-heading leading-tight mb-4">
+            Who are you on <span className="bg-gradient-to-r from-blue-500 to-cyan-400 bg-clip-text text-transparent">HireMe?</span>
+          </h1>
+          <p className="text-subtext text-base sm:text-lg">
+            Select your role to access a personalized dashboard built for your goals.
+          </p>
+        </div>
+
+        {/* Role Cards Grid */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 w-full max-w-5xl">
+          {ROLES.map((role) => {
+            const Icon = ROLE_ICONS[role.id] || GraduationCap;
+            const features = ROLE_FEATURES[role.id] || [];
+            return (
+              <button
+                key={role.id}
+                onClick={() => navigate(`/auth/login/${role.id}`)}
+                className={`group relative text-left p-6 rounded-2xl border glass-panel glass-panel-hover transition-all duration-300 ${role.border} overflow-hidden`}
+              >
+                {/* Gradient top bar */}
+                <div className={`absolute top-0 left-0 right-0 h-1 bg-gradient-to-r ${role.gradient} rounded-t-2xl`} />
+
+                {/* Role badge for functional */}
+                {role.functional && (
+                  <span className="absolute top-4 right-4 px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-500 text-[10px] font-bold uppercase tracking-wider">
+                    Live Demo
+                  </span>
+                )}
+
+                {/* Icon */}
+                <div className={`w-12 h-12 rounded-xl ${role.bg} border ${role.border} flex items-center justify-center mb-4 group-hover:scale-110 transition-transform duration-300`}>
+                  <Icon className={`w-6 h-6 ${role.text}`} />
+                </div>
+
+                {/* Title & Description */}
+                <h3 className="text-lg font-bold text-heading mb-1.5">{role.label}</h3>
+                <p className="text-subtext text-sm leading-relaxed mb-4">{role.description}</p>
+
+                {/* Features list */}
+                <ul className="space-y-1.5 mb-5">
+                  {features.map((f) => (
+                    <li key={f} className="flex items-center gap-2 text-xs text-subtext">
+                      <CheckCircle className={`w-3.5 h-3.5 flex-shrink-0 ${role.text}`} />
+                      {f}
+                    </li>
+                  ))}
+                </ul>
+
+                {/* CTA */}
+                <div className={`flex items-center gap-1.5 text-sm font-bold ${role.text} group-hover:gap-3 transition-all duration-200`}>
+                  Sign In as {role.label}
+                  <ArrowRight className="w-4 h-4" />
+                </div>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Footer note */}
+        <p className="mt-10 text-subtext text-xs text-center">
+          New to HireMe?{' '}
+          <button
+            onClick={() => navigate('/auth/login/student')}
+            className="text-blue-500 hover:text-blue-400 font-semibold transition-colors"
+          >
+            Try the Student demo →
+          </button>
+        </p>
+      </main>
+
+      <footer className="relative z-10 text-center text-xs text-subtext py-4 border-t border-slate-200 dark:border-white/5">
+        © 2026 HireMe Platform • Secured by Enterprise Encryption
+      </footer>
+    </div>
+  );
+}

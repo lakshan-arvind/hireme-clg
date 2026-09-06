@@ -1,0 +1,10 @@
+import React from 'react';
+import CareerImprovementPath from './CareerImprovementPath';
+
+export default function SkillGaps({ setCurrentPage }) {
+  return (
+    <div className="space-y-6">
+      <CareerImprovementPath setCurrentPage={setCurrentPage} />
+    </div>
+  );
+}
