@@ -72,13 +72,8 @@ export default function Footer() {
                 </button>
               </li>
               <li>
-                <button onClick={() => navigate('/auth/login/academician')} className="hover:text-blue-500 transition-colors text-left">
-                  Academician &amp; Faculty Portal
-                </button>
-              </li>
-              <li>
-                <button onClick={() => navigate('/auth/login/institution')} className="hover:text-blue-500 transition-colors text-left">
-                  Institution Analytics Portal
+                <button onClick={() => navigate('/auth/login/institution-faculty')} className="hover:text-blue-500 transition-colors text-left">
+                  Institution / Faculty Portal
                 </button>
               </li>
             </ul>

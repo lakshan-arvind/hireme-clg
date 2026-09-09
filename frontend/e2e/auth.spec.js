@@ -8,13 +8,12 @@ test.describe('Authentication', () => {
     await clearSession(page);
   });
 
-  test('role selection shows all primary roles', async ({ page }) => {
+  test('role selection shows public login portals', async ({ page }) => {
     await page.goto('/auth');
-    await expect(page.getByRole('heading', { name: /Student/i }).first()).toBeVisible();
-    await expect(page.getByRole('heading', { name: /Company/i }).first()).toBeVisible();
-    await expect(page.getByRole('heading', { name: /Academician/i }).first()).toBeVisible();
-    await expect(page.getByRole('heading', { name: /Institution/i }).first()).toBeVisible();
-    await expect(page.getByRole('heading', { name: /Platform Administrator/i })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /^Student$/i }).first()).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Institution \/ Faculty/i }).first()).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Company \/ Industry/i }).first()).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Platform Administrator/i })).toHaveCount(0);
   });
 
   test('login rejects invalid credentials', async ({ page }) => {

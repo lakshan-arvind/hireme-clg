@@ -4,7 +4,7 @@ import {
   Sparkles, ArrowLeft, GraduationCap, Building2, BookOpen,
   Landmark, UserCheck, Sun, Moon, ArrowRight, CheckCircle, Shield
 } from 'lucide-react';
-import { ROLES } from '../../services/mockAuth';
+import { LOGIN_PORTAL_ROLES } from '../../services/mockAuth';
 
 const ROLE_ICONS = {
   student: GraduationCap,
@@ -18,10 +18,7 @@ const ROLE_ICONS = {
 const ROLE_FEATURES = {
   student: ['AI Skill Assessment', 'Job & Internship Matching', 'Mock Interview Simulator', 'Digital Portfolio'],
   company: ['AI Candidate Discovery', 'Job Post Management', 'Recruitment Analytics', 'Campus Connect'],
-  academician: ['Student Progress Monitor', 'Curriculum Gap Analysis', 'Industry Collaboration', 'Research Insights'],
-  institution: ['Placement Analytics', 'Department Management', 'Compliance Reports', 'Alumni Network'],
-  admin: ['User Management', 'Skill Taxonomy', 'Verification Queue', 'Audit & Moderation'],
-  mentor: ['Mentorship Sessions', 'Student Guidance', 'Industry Insights', 'Impact Tracking'],
+  'institution-faculty': ['Placement Analytics', 'Department Management', 'Faculty Collaboration', 'Compliance Reports'],
 };
 
 export default function RoleSelectionPage({ theme, onToggleTheme }) {
@@ -85,8 +82,8 @@ export default function RoleSelectionPage({ theme, onToggleTheme }) {
 
         {/* Role Cards Grid */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 w-full max-w-5xl">
-          {ROLES.map((role) => {
-            const Icon = ROLE_ICONS[role.id] || GraduationCap;
+          {LOGIN_PORTAL_ROLES.map((role) => {
+            const Icon = ROLE_ICONS[role.id === 'institution-faculty' ? 'institution' : role.id] || GraduationCap;
             const features = ROLE_FEATURES[role.id] || [];
             return (
               <button
@@ -126,12 +123,17 @@ export default function RoleSelectionPage({ theme, onToggleTheme }) {
                 {/* CTA */}
                 <div className="flex items-center justify-between gap-2 pt-1">
                   <span className={`text-sm font-bold ${role.text}`}>Sign In</span>
-                  {role.id !== 'admin' && (
+                  {role.id !== 'institution-faculty' && (
                     <span
                       onClick={(e) => { e.stopPropagation(); navigate(`/auth/register/${role.id}`); }}
                       className="text-[11px] font-semibold text-subtext hover:text-blue-500 transition-colors"
                     >
                       Register →
+                    </span>
+                  )}
+                  {role.id === 'institution-faculty' && (
+                    <span className="text-[11px] font-semibold text-subtext">
+                      Institution or faculty
                     </span>
                   )}
                 </div>

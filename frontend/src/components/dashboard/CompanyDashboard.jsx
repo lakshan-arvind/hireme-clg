@@ -23,6 +23,7 @@ import CompanyNotifications from './company/CompanyNotifications';
 import CandidateDetailModal from './company/CandidateDetailModal';
 import { updateApplicationStage } from '../../services/applicationService';
 import { isMockMode } from '../../services/apiClient';
+import { LOGIN_PORTAL_ROLES } from '../../services/mockAuth';
 
 const NAV_GROUPS = [
   {
@@ -223,13 +224,7 @@ export default function CompanyDashboard({ theme, onToggleTheme }) {
               {roleMenuOpen && (
                 <div className="absolute right-0 mt-2 w-48 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl p-2 z-50 animate-fadeIn">
                   <p className="px-3 py-1 text-[10px] font-extrabold uppercase text-slate-400">Switch Workspace Role</p>
-                  {[
-                    { id: 'student', label: 'Student Portal' },
-                    { id: 'academician', label: 'Academician Portal' },
-                    { id: 'company', label: 'Company Portal' },
-                    { id: 'institution', label: 'Institution Portal' },
-                    { id: 'mentor', label: 'Mentor Portal' },
-                  ].map((r) => (
+                  {LOGIN_PORTAL_ROLES.map((r) => (
                     <button
                       key={r.id}
                       onClick={() => handleRoleSwitch(r.id)}

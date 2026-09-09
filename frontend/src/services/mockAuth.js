@@ -293,6 +293,44 @@ export const ROLES = [
   },
 ];
 
+export const INSTITUTION_FACULTY_PORTAL = {
+  id: 'institution-faculty',
+  label: 'Institution / Faculty',
+  description: 'Manage placement analytics, departments, and faculty collaboration with industry.',
+  color: 'cyan',
+  gradient: 'from-cyan-500 to-purple-500',
+  border: 'border-cyan-500/40',
+  bg: 'bg-cyan-500/10',
+  text: 'text-cyan-400',
+  subRoles: ['institution', 'academician'],
+  functional: true,
+};
+
+/** Roles exposed on the public login portal (student, institution/faculty, company). */
+export const LOGIN_PORTAL_ROLES = [
+  ROLES.find((r) => r.id === 'student'),
+  INSTITUTION_FACULTY_PORTAL,
+  ROLES.find((r) => r.id === 'company'),
+].filter(Boolean);
+
+export const LOGIN_PORTAL_ROLE_IDS = ['student', 'company', 'institution', 'academician'];
+
+/** Direct login URLs allowed off-portal (e.g. admin bookmark, e2e). */
+export const ALLOWED_LOGIN_ROLE_IDS = [...LOGIN_PORTAL_ROLE_IDS, 'admin'];
+
+export function isLoginPortalRole(roleId) {
+  return roleId === 'institution-faculty' || LOGIN_PORTAL_ROLE_IDS.includes(roleId);
+}
+
+export function isLoginAllowedRole(roleId) {
+  return roleId === 'institution-faculty' || ALLOWED_LOGIN_ROLE_IDS.includes(roleId);
+}
+
+export function getRoleMeta(roleId) {
+  if (roleId === 'institution-faculty') return INSTITUTION_FACULTY_PORTAL;
+  return ROLES.find((r) => r.id === roleId);
+}
+
 /**
  * Get dashboard path for a given role.
  */

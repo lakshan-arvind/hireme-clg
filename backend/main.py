@@ -55,9 +55,12 @@ async def root():
 
 @app.get("/health", tags=["Health Check"])
 async def health():
-    from app.services.llm_service import get_ai_status
-    ai = await get_ai_status()
-    return {"status": "healthy", "ai": ai}
+    return {"status": "healthy", "database": settings.DATABASE_NAME}
+
+
+@app.get("/json/version", include_in_schema=False)
+async def json_version():
+    return {"Browser": "HireMe API", "Protocol-Version": "1.0"}
 
 
 if __name__ == "__main__":

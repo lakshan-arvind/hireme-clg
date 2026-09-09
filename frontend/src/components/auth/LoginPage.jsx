@@ -6,7 +6,7 @@ import {
   AlertCircle, CheckCircle2, ChevronRight, Info
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
-import { ROLES, getDemoCredentials, getDashboardPath } from '../../services/mockAuth';
+import { ROLES, getDemoCredentials, getDashboardPath, getRoleMeta, isLoginAllowedRole, INSTITUTION_FACULTY_PORTAL } from '../../services/mockAuth';
 import { validateEmail, validatePassword } from '../../utils/validation';
 
 const ROLE_ICONS = {
@@ -22,9 +22,13 @@ export default function LoginPage({ theme, onToggleTheme }) {
   const navigate = useNavigate();
   const { login, isAuthenticated, user } = useAuth();
 
-  const roleData = ROLES.find((r) => r.id === role);
-  const Icon = ROLE_ICONS[role] || GraduationCap;
-  const demoCreds = getDemoCredentials(role);
+  const isInstitutionFacultyPortal = role === 'institution-faculty';
+  const [facultyPortalRole, setFacultyPortalRole] = useState(null);
+  const authRole = isInstitutionFacultyPortal ? facultyPortalRole : role;
+  const portalMeta = getRoleMeta(role);
+  const roleData = authRole ? ROLES.find((r) => r.id === authRole) : portalMeta;
+  const Icon = ROLE_ICONS[authRole || role] || Landmark;
+  const demoCreds = authRole ? getDemoCredentials(authRole) : null;
 
   // Redirect if already authenticated
   useEffect(() => {
@@ -34,10 +38,10 @@ export default function LoginPage({ theme, onToggleTheme }) {
   }, [isAuthenticated, user, navigate]);
 
   // Form state
-  const [email, setEmail] = useState(() => localStorage.getItem(`hireme_remember_${role}`) || '');
+  const [email, setEmail] = useState(() => localStorage.getItem(`hireme_remember_${authRole || role}`) || '');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [rememberMe, setRememberMe] = useState(!!localStorage.getItem(`hireme_remember_${role}`));
+  const [rememberMe, setRememberMe] = useState(!!localStorage.getItem(`hireme_remember_${authRole || role}`));
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState(false);
@@ -46,10 +50,82 @@ export default function LoginPage({ theme, onToggleTheme }) {
   const [emailError, setEmailError] = useState('');
   const [passwordError, setPasswordError] = useState('');
 
-  // If invalid role, go back
   useEffect(() => {
-    if (!roleData) navigate('/auth', { replace: true });
-  }, [roleData, navigate]);
+    if (!isLoginAllowedRole(role)) {
+      navigate('/auth', { replace: true });
+    }
+  }, [role, navigate]);
+
+  useEffect(() => {
+    if (isInstitutionFacultyPortal && facultyPortalRole) {
+      setEmail(localStorage.getItem(`hireme_remember_${facultyPortalRole}`) || '');
+      setPassword('');
+      setRememberMe(!!localStorage.getItem(`hireme_remember_${facultyPortalRole}`));
+      setError('');
+      setEmailError('');
+      setPasswordError('');
+    }
+  }, [facultyPortalRole, isInstitutionFacultyPortal]);
+
+  if (!isLoginAllowedRole(role) || !portalMeta) return null;
+
+  if (isInstitutionFacultyPortal && !facultyPortalRole) {
+    return (
+      <div className="min-h-screen bg-section-main flex flex-col relative overflow-hidden">
+        <div className={`absolute top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[400px] rounded-full blur-[120px] pointer-events-none opacity-20 bg-gradient-to-r ${INSTITUTION_FACULTY_PORTAL.gradient}`} />
+
+        <header className="relative z-10 flex items-center justify-between px-6 py-5 max-w-7xl mx-auto w-full">
+          <button
+            onClick={() => navigate('/auth')}
+            className="flex items-center gap-2 px-4 py-2 rounded-xl glass-panel border border-slate-300 dark:border-white/10 text-sm font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-all"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            Change Role
+          </button>
+          <div className="flex items-center gap-3">
+            {onToggleTheme && (
+              <button onClick={onToggleTheme} className="p-2.5 rounded-xl glass-panel border border-slate-300 dark:border-white/10 transition-all" aria-label="Toggle theme">
+                {theme === 'dark' ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-indigo-600" />}
+              </button>
+            )}
+          </div>
+        </header>
+
+        <main className="flex-1 flex items-center justify-center px-4 py-10 relative z-10">
+          <div className="w-full max-w-lg glass-panel rounded-3xl p-8 border border-slate-200 dark:border-white/10 shadow-2xl">
+            <div className="text-center mb-8">
+              <span className={`px-3 py-1 rounded-full ${INSTITUTION_FACULTY_PORTAL.bg} border ${INSTITUTION_FACULTY_PORTAL.border} ${INSTITUTION_FACULTY_PORTAL.text} text-xs font-bold uppercase tracking-widest mb-3 inline-block`}>
+                Institution / Faculty Portal
+              </span>
+              <h1 className="text-2xl font-extrabold text-heading">How are you signing in?</h1>
+              <p className="text-subtext text-sm mt-2">Choose your account type to continue.</p>
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <button
+                type="button"
+                onClick={() => setFacultyPortalRole('institution')}
+                className="text-left p-5 rounded-2xl border border-cyan-500/40 bg-cyan-500/10 hover:bg-cyan-500/15 transition-all"
+              >
+                <Landmark className="w-6 h-6 text-cyan-400 mb-3" />
+                <h2 className="font-bold text-heading">Institution Admin</h2>
+                <p className="text-subtext text-sm mt-1">Placement analytics, departments, and compliance.</p>
+              </button>
+              <button
+                type="button"
+                onClick={() => setFacultyPortalRole('academician')}
+                className="text-left p-5 rounded-2xl border border-purple-500/40 bg-purple-500/10 hover:bg-purple-500/15 transition-all"
+              >
+                <BookOpen className="w-6 h-6 text-purple-400 mb-3" />
+                <h2 className="font-bold text-heading">Faculty Member</h2>
+                <p className="text-subtext text-sm mt-1">Student progress, curriculum gaps, and industry links.</p>
+              </button>
+            </div>
+          </div>
+        </main>
+      </div>
+    );
+  }
 
   if (!roleData) return null;
 
@@ -91,18 +167,18 @@ export default function LoginPage({ theme, onToggleTheme }) {
 
     // Remember me
     if (rememberMe) {
-      localStorage.setItem(`hireme_remember_${role}`, email);
+      localStorage.setItem(`hireme_remember_${authRole}`, email);
     } else {
-      localStorage.removeItem(`hireme_remember_${role}`);
+      localStorage.removeItem(`hireme_remember_${authRole}`);
     }
 
-    const result = await login(role, email, password, rememberMe);
+    const result = await login(authRole, email, password, rememberMe);
     setIsSubmitting(false);
 
     if (result.success) {
       setSuccess(true);
       setTimeout(() => {
-        navigate(getDashboardPath(role), { replace: true });
+        navigate(getDashboardPath(authRole), { replace: true });
       }, 1000);
     } else {
       setError(result.error || 'Authentication failed. Please try again.');
@@ -117,11 +193,11 @@ export default function LoginPage({ theme, onToggleTheme }) {
       {/* Header */}
       <header className="relative z-10 flex items-center justify-between px-6 py-5 max-w-7xl mx-auto w-full">
         <button
-          onClick={() => navigate('/auth')}
+          onClick={() => (isInstitutionFacultyPortal ? setFacultyPortalRole(null) : navigate('/auth'))}
           className="flex items-center gap-2 px-4 py-2 rounded-xl glass-panel border border-slate-300 dark:border-white/10 text-sm font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-all"
         >
           <ArrowLeft className="w-4 h-4" />
-          Change Role
+          {isInstitutionFacultyPortal ? 'Back' : 'Change Role'}
         </button>
 
         <div className="flex items-center gap-3">
@@ -297,7 +373,7 @@ export default function LoginPage({ theme, onToggleTheme }) {
 
                 <p className="text-center text-sm text-subtext pt-2">
                   Don&apos;t have an account?{' '}
-                  <Link to={`/auth/register/${role}`} className="text-blue-500 hover:text-blue-400 font-semibold">
+                  <Link to={`/auth/register/${authRole}`} className="text-blue-500 hover:text-blue-400 font-semibold">
                     Create one
                   </Link>
                 </p>

@@ -7,7 +7,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { INSTITUTION_NOTIFICATIONS } from '../../data/institutionMockData';
-import { ROLES } from '../../services/mockAuth';
+import { LOGIN_PORTAL_ROLES } from '../../services/mockAuth';
 import { getInstitutionProfile } from '../../utils/institutionProfile';
 
 const NAV_ITEMS = [
@@ -223,12 +223,12 @@ export default function InstitutionDashboard({ theme, onToggleTheme }) {
                 {roleMenuOpen && (
                   <div className="absolute right-0 mt-2 w-48 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl p-2 z-50">
                     <p className="px-3 py-1 text-[10px] font-extrabold uppercase text-slate-400">Switch Portal</p>
-                    {ROLES.filter((r) => r.functional || r.id === 'institution').map((r) => (
+                    {LOGIN_PORTAL_ROLES.map((r) => (
                       <button
                         key={r.id}
-                        onClick={() => handleRoleSwitch(r.id)}
+                        onClick={() => handleRoleSwitch(r.id === 'institution-faculty' ? 'institution-faculty' : r.id)}
                         className={`w-full text-left px-3 py-2 rounded-xl text-xs font-semibold transition-colors ${
-                          r.id === 'institution' ? 'bg-cyan-600 text-white' : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                          r.id === 'institution-faculty' ? 'bg-cyan-600 text-white' : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
                         }`}
                       >
                         {r.label}

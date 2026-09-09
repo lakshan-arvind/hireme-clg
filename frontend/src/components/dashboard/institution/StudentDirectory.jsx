@@ -46,7 +46,10 @@ export default function StudentDirectory() {
   const filtered = useMemo(() => {
     return students.filter((s) => {
       const q = search.toLowerCase();
-      const matchSearch = !q || s.name.toLowerCase().includes(q) || s.email.toLowerCase().includes(q) || s.rollNo.toLowerCase().includes(q);
+      const matchSearch = !q
+        || (s.name || '').toLowerCase().includes(q)
+        || (s.email || '').toLowerCase().includes(q)
+        || (s.rollNo || '').toLowerCase().includes(q);
       const matchDept = department === 'All' || s.department === department;
       const matchYear = year === 'All' || s.year === year;
       const matchReadiness = readiness === 'All' || s.placementReadiness === readiness;

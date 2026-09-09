@@ -1,5 +1,7 @@
 """Seed demo users on first startup."""
-from app.services.auth_service import create_user, get_user_by_email
+from datetime import datetime, timezone
+
+from app.services.auth_service import create_user, get_user_by_email, hash_password
 from app.database import get_database
 
 
@@ -38,10 +40,57 @@ DEMO_USERS = [
             "institution": "IIT Bombay",
         },
     },
+    {
+        "name": "Dr. Ananya Mehta",
+        "email": "faculty@hireme.ai",
+        "password": "faculty123",
+        "role": "academician",
+        "extra": {
+            "department": "Computer Science",
+            "designation": "Associate Professor",
+            "institution": "IIT Bombay",
+        },
+    },
+    {
+        "name": "Priya Krishnamurthy",
+        "email": "mentor@hireme.ai",
+        "password": "mentor123",
+        "role": "mentor",
+        "extra": {
+            "expertise": "Full Stack & Cloud Architecture",
+            "experience": "12 years",
+        },
+    },
 ]
+
+ADMIN_USER = {
+    "name": "System Administrator",
+    "email": "admin@hireme.ai",
+    "password": "DemoAdmin2026!",
+    "role": "admin",
+    "extra": {
+        "department": "Platform Operations",
+        "designation": "Platform Administrator",
+    },
+}
+
+
+async def _insert_seed_user(db, user_data: dict) -> None:
+    doc = {
+        "name": user_data["name"],
+        "email": user_data["email"].lower(),
+        "password_hash": hash_password(user_data["password"]),
+        "role": user_data["role"],
+        "created_at": datetime.now(timezone.utc).isoformat(),
+    }
+    if user_data.get("extra"):
+        doc.update(user_data["extra"])
+    await db.users.insert_one(doc)
 
 
 async def seed_demo_users():
+    db = await get_database()
+
     for u in DEMO_USERS:
         existing = await get_user_by_email(u["email"])
         if not existing:
@@ -50,7 +99,10 @@ async def seed_demo_users():
             except ValueError:
                 pass
 
-    db = await get_database()
+    existing_admin = await get_user_by_email(ADMIN_USER["email"])
+    if not existing_admin:
+        await _insert_seed_user(db, ADMIN_USER)
+
     inst = await get_user_by_email("admin@institution.edu")
     student = await get_user_by_email("student@hireme.ai")
     if inst and student:

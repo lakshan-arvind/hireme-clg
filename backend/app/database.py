@@ -1,5 +1,9 @@
 from motor.motor_asyncio import AsyncIOMotorClient
+import logging
+
 from app.config import settings
+
+logger = logging.getLogger(__name__)
 
 class Database:
     client: AsyncIOMotorClient = None
@@ -17,10 +21,18 @@ async def get_database():
         try:
             db.client = AsyncIOMotorClient(
                 settings.MONGODB_URL,
-                serverSelectionTimeoutMS=3000,
+                serverSelectionTimeoutMS=10000,
             )
             await db.client.admin.command("ping")
-        except Exception:
+            logger.info("Connected to MongoDB at %s", settings.DATABASE_NAME)
+        except Exception as exc:
+            using_atlas = "mongodb+srv" in settings.MONGODB_URL or "mongodb.net" in settings.MONGODB_URL
+            if using_atlas:
+                logger.error("MongoDB Atlas connection failed: %s", exc)
+                raise RuntimeError(
+                    "Could not connect to MongoDB Atlas. Check MONGODB_URL, network access, and credentials."
+                ) from exc
+            logger.warning("MongoDB unavailable, using local JSON store fallback: %s", exc)
             db.use_local = True
             db.client = None
             from app.services.local_store import local_db

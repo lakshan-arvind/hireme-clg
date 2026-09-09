@@ -18,6 +18,7 @@ import FacultyMentorship from './academician/FacultyMentorship';
 import GuestLectures from './academician/GuestLectures';
 import TrainingFDP from './academician/TrainingFDP';
 import FacultyNotifications from './academician/FacultyNotifications';
+import { LOGIN_PORTAL_ROLES } from '../../services/mockAuth';
 
 // ── Sidebar Groups ───────────────────────────────────────────────
 const NAV_GROUPS = [
@@ -214,18 +215,12 @@ export default function AcademicianDashboard({ theme, onToggleTheme }) {
               {roleMenuOpen && (
                 <div className="absolute right-0 mt-2 w-48 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl p-2 z-50 animate-fadeIn">
                   <p className="px-3 py-1 text-[10px] font-extrabold uppercase text-slate-400">Switch Workspace Role</p>
-                  {[
-                    { id: 'student', label: 'Student Portal' },
-                    { id: 'academician', label: 'Academician Portal' },
-                    { id: 'company', label: 'Company Portal' },
-                    { id: 'institution', label: 'Institution Portal' },
-                    { id: 'mentor', label: 'Mentor Portal' },
-                  ].map((r) => (
+                  {LOGIN_PORTAL_ROLES.map((r) => (
                     <button
                       key={r.id}
                       onClick={() => handleRoleSwitch(r.id)}
                       className={`w-full text-left px-3 py-2 rounded-xl text-xs font-semibold transition-colors ${
-                        r.id === 'academician'
+                        r.id === 'institution-faculty'
                           ? 'bg-indigo-600 text-white font-bold'
                           : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
                       }`}

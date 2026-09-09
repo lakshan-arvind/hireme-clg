@@ -6,7 +6,7 @@ import {
   AlertCircle, CheckCircle2, ChevronRight, User
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
-import { ROLES, getDashboardPath } from '../../services/mockAuth';
+import { ROLES, getDashboardPath, isLoginPortalRole } from '../../services/mockAuth';
 import { validateEmail, validatePassword, validateRequired } from '../../utils/validation';
 import { listRegisteredInstitutions } from '../../services/institutionService';
 
@@ -83,12 +83,12 @@ export default function RegisterPage({ theme, onToggleTheme }) {
   }, [isAuthenticated, user, navigate]);
 
   useEffect(() => {
-    if (!roleData || role === 'admin') {
+    if (!roleData || !isLoginPortalRole(role)) {
       navigate('/auth', { replace: true });
     }
   }, [roleData, role, navigate]);
 
-  if (!roleData || role === 'admin') return null;
+  if (!roleData || !isLoginPortalRole(role)) return null;
 
   const setExtra = (key, value) => {
     setExtras((prev) => ({ ...prev, [key]: value }));
