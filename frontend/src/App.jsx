@@ -21,6 +21,7 @@ import Footer from './components/Footer';
 // Auth pages
 import RoleSelectionPage from './components/auth/RoleSelectionPage';
 import LoginPage from './components/auth/LoginPage';
+import RegisterPage from './components/auth/RegisterPage';
 
 // Dashboards
 import StudentDashboard from './components/dashboard/StudentDashboard';
@@ -42,6 +43,7 @@ import ApprenticeshipMonitoring from './components/dashboard/institution/Apprent
 import ProjectMonitoring from './components/dashboard/institution/ProjectMonitoring';
 import PlacementReadiness from './components/dashboard/institution/PlacementReadiness';
 import RecruitmentAnalytics from './components/dashboard/institution/RecruitmentAnalytics';
+import PlacementTracking from './components/dashboard/institution/PlacementTracking';
 import IndustryDemand from './components/dashboard/institution/IndustryDemand';
 import Collaborations from './components/dashboard/institution/Collaborations';
 import Reports from './components/dashboard/institution/Reports';
@@ -119,8 +121,9 @@ export default function App() {
           {/* Auth — Role Selection */}
           <Route path="/auth" element={<RoleSelectionPage theme={theme} onToggleTheme={toggleTheme} />} />
 
-          {/* Auth — Role Login */}
+          {/* Auth — Role Login & Register */}
           <Route path="/auth/login/:role" element={<LoginPage theme={theme} onToggleTheme={toggleTheme} />} />
+          <Route path="/auth/register/:role" element={<RegisterPage theme={theme} onToggleTheme={toggleTheme} />} />
 
           {/* Student Dashboard — protected with URL-based navigation */}
           <Route
@@ -175,6 +178,7 @@ export default function App() {
             <Route path="projects" element={<ProjectMonitoring />} />
             <Route path="placement-readiness" element={<PlacementReadiness />} />
             <Route path="recruitment" element={<RecruitmentAnalytics />} />
+            <Route path="placements" element={<PlacementTracking />} />
             <Route path="industry-demand" element={<IndustryDemand />} />
             <Route path="collaborations" element={<Collaborations />} />
             <Route path="reports" element={<Reports />} />

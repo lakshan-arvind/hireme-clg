@@ -1,18 +1,55 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Users, CheckCircle2, ChevronRight, Eye, Calendar, Award, Sparkles,
   ArrowRight, UserCheck, MoveRight
 } from 'lucide-react';
 import { CANDIDATES_PIPELINE, RECRUITMENT_STAGES } from '../../../data/companyMockData';
+import { getCompanyApplications, updateApplicationStage } from '../../../services/applicationService';
+import { isMockMode } from '../../../services/apiClient';
 
 export default function RecruitmentPipelineKanban({ setSelectedCandidate }) {
-  const [candidates, setCandidates] = useState(CANDIDATES_PIPELINE);
+  const [candidates, setCandidates] = useState(isMockMode() ? CANDIDATES_PIPELINE : []);
+  const [loading, setLoading] = useState(!isMockMode());
 
-  const moveStage = (id, nextStage) => {
-    setCandidates(prev =>
-      prev.map(c => c.id === id ? { ...c, stage: nextStage } : c)
+  useEffect(() => {
+    if (isMockMode()) return;
+    (async () => {
+      try {
+        const data = await getCompanyApplications();
+        setCandidates((data.candidates || []).map((c) => ({
+          id: c.id,
+          name: c.student_name,
+          appliedRole: c.job_title,
+          stage: c.stage || 'Applied',
+          aiMatchScore: c.overall_score || c.match_score || 0,
+          location: c.college || 'N/A',
+          email: c.student_email,
+          performance_report: c.performance_report,
+        })));
+      } catch {
+        setCandidates([]);
+      } finally {
+        setLoading(false);
+      }
+    })();
+  }, []);
+
+  const moveStage = async (id, nextStage) => {
+    if (!isMockMode()) {
+      try {
+        await updateApplicationStage(id, nextStage);
+      } catch {
+        return;
+      }
+    }
+    setCandidates((prev) =>
+      prev.map((c) => (c.id === id ? { ...c, stage: nextStage } : c))
     );
   };
+
+  if (loading) {
+    return <div className="p-20 text-center text-sm text-slate-500">Loading recruitment pipeline...</div>;
+  }
 
   return (
     <div className="space-y-8 animate-fadeIn max-w-[1400px] mx-auto">

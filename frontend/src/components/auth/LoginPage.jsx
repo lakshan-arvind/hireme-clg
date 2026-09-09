@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams, Link } from 'react-router-dom';
 import {
   Sparkles, ArrowLeft, Mail, Lock, Eye, EyeOff, Sun, Moon,
   GraduationCap, Building2, BookOpen, Landmark, UserCheck,
@@ -294,6 +294,13 @@ export default function LoginPage({ theme, onToggleTheme }) {
                     </>
                   )}
                 </button>
+
+                <p className="text-center text-sm text-subtext pt-2">
+                  Don&apos;t have an account?{' '}
+                  <Link to={`/auth/register/${role}`} className="text-blue-500 hover:text-blue-400 font-semibold">
+                    Create one
+                  </Link>
+                </p>
               </form>
             )}
           </div>

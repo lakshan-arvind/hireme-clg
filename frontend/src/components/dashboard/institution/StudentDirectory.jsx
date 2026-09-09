@@ -1,17 +1,19 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Users, ChevronRight } from 'lucide-react';
-import { INSTITUTION_STUDENTS, INSTITUTION_PROFILE } from '../../../data/institutionMockData';
+import { getInstitutionStudents } from '../../../services/institutionService';
 import {
   PageHeader, SearchInput, FilterSelect, StatusBadge, EmptyState,
-  LoadingState, Pagination, useSimulatedLoad
+  LoadingState, Pagination,
 } from './InstitutionUI';
 
 const PAGE_SIZE = 6;
 
 export default function StudentDirectory() {
   const [searchParams] = useSearchParams();
-  const { loading } = useSimulatedLoad();
+  const [students, setStudents] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
   const [search, setSearch] = useState(searchParams.get('search') || '');
   const [department, setDepartment] = useState('All');
   const [year, setYear] = useState('All');
@@ -21,8 +23,28 @@ export default function StudentDirectory() {
   const [placement, setPlacement] = useState('All');
   const [page, setPage] = useState(1);
 
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    setError('');
+    getInstitutionStudents()
+      .then((data) => {
+        if (!cancelled) setStudents(data.students || []);
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setStudents([]);
+          setError(err.message || 'Failed to load students');
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => { cancelled = true; };
+  }, []);
+
   const filtered = useMemo(() => {
-    return INSTITUTION_STUDENTS.filter((s) => {
+    return students.filter((s) => {
       const q = search.toLowerCase();
       const matchSearch = !q || s.name.toLowerCase().includes(q) || s.email.toLowerCase().includes(q) || s.rollNo.toLowerCase().includes(q);
       const matchDept = department === 'All' || s.department === department;
@@ -33,13 +55,13 @@ export default function StudentDirectory() {
       const matchPlacement = placement === 'All' || s.placementStatus === placement;
       return matchSearch && matchDept && matchYear && matchReadiness && matchAssessment && matchInternship && matchPlacement;
     });
-  }, [search, department, year, readiness, assessment, internship, placement]);
+  }, [students, search, department, year, readiness, assessment, internship, placement]);
 
   const totalPages = Math.ceil(filtered.length / PAGE_SIZE);
   const paginated = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
-  const departments = ['All', ...INSTITUTION_PROFILE.departments];
-  const years = ['All', ...new Set(INSTITUTION_STUDENTS.map((s) => s.year))];
+  const departments = ['All', ...new Set(students.map((s) => s.department).filter(Boolean))];
+  const years = ['All', ...new Set(students.map((s) => s.year).filter(Boolean))];
 
   if (loading) return <LoadingState message="Loading student directory…" />;
 
@@ -47,9 +69,15 @@ export default function StudentDirectory() {
     <div className="space-y-6 animate-fadeIn">
       <PageHeader
         title="Student Directory"
-        subtitle={`Monitor ${INSTITUTION_STUDENTS.length} students across departments`}
+        subtitle={`Monitor ${students.length} registered student${students.length !== 1 ? 's' : ''} at your institution`}
         icon={Users}
       />
+
+      {error && (
+        <div className="p-4 rounded-2xl bg-red-500/10 border border-red-500/30 text-red-600 dark:text-red-400 text-sm">
+          {error}
+        </div>
+      )}
 
       <div className="p-4 lg:p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
         <SearchInput value={search} onChange={(v) => { setSearch(v); setPage(1); }} placeholder="Search by name, email, or roll number…" />
@@ -66,10 +94,14 @@ export default function StudentDirectory() {
         <p className="text-xs text-slate-500">{filtered.length} student{filtered.length !== 1 ? 's' : ''} found</p>
 
         {filtered.length === 0 ? (
-          <EmptyState title="No students match your filters" />
+          <EmptyState
+            title="No students found"
+            message={students.length === 0
+              ? 'Students who register and select your institution will appear here.'
+              : 'No students match your filters.'}
+          />
         ) : (
           <>
-            {/* Desktop Table */}
             <div className="hidden lg:block overflow-x-auto">
               <table className="w-full text-xs">
                 <thead>
@@ -90,10 +122,10 @@ export default function StudentDirectory() {
                       <td className="py-3 px-2 text-slate-600 dark:text-slate-300">{s.year}</td>
                       <td className="py-3 px-2">
                         <div className="flex flex-wrap gap-1">
-                          {s.skills.slice(0, 3).map((sk) => (
+                          {(s.skills || []).slice(0, 3).map((sk) => (
                             <span key={sk} className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-[10px]">{sk}</span>
                           ))}
-                          {s.skills.length > 3 && <span className="text-[10px] text-slate-400">+{s.skills.length - 3}</span>}
+                          {(s.skills || []).length > 3 && <span className="text-[10px] text-slate-400">+{s.skills.length - 3}</span>}
                         </div>
                       </td>
                       <td className="py-3 px-2 font-bold text-cyan-600">{s.skillScore}</td>
@@ -112,7 +144,6 @@ export default function StudentDirectory() {
               </table>
             </div>
 
-            {/* Mobile Cards */}
             <div className="lg:hidden space-y-3">
               {paginated.map((s) => (
                 <Link
@@ -133,7 +164,7 @@ export default function StudentDirectory() {
                     <StatusBadge status={s.placementStatus} size="xs" />
                   </div>
                   <div className="flex flex-wrap gap-1 mt-2">
-                    {s.skills.slice(0, 4).map((sk) => (
+                    {(s.skills || []).slice(0, 4).map((sk) => (
                       <span key={sk} className="px-1.5 py-0.5 rounded bg-white dark:bg-slate-900 text-[10px] border border-slate-200 dark:border-slate-700">{sk}</span>
                     ))}
                   </div>

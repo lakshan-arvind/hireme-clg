@@ -1,15 +1,19 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Users, Target, Briefcase, Award, TrendingUp, Sparkles, ArrowUpRight,
   Landmark, GraduationCap, BarChart3
 } from 'lucide-react';
 import {
-  INSTITUTION_PROFILE, INSTITUTION_STATS, DASHBOARD_CHARTS, INSTITUTION_NOTIFICATIONS
+  INSTITUTION_STATS, DASHBOARD_CHARTS, INSTITUTION_NOTIFICATIONS
 } from '../../../data/institutionMockData';
+import { useAuth } from '../../../context/AuthContext';
+import { getInstitutionProfile } from '../../../utils/institutionProfile';
 import { KpiCard, BarChartPanel } from './InstitutionUI';
 
 export default function InstitutionHome() {
+  const { user } = useAuth();
+  const institutionProfile = useMemo(() => getInstitutionProfile(user), [user]);
   const studentKpis = [
     { label: 'Total Students', value: INSTITUTION_STATS.totalStudents, icon: Users, color: 'from-cyan-500 to-teal-600' },
     { label: 'Active Students', value: INSTITUTION_STATS.activeStudents, icon: Users, color: 'from-blue-500 to-indigo-600' },
@@ -68,13 +72,16 @@ export default function InstitutionHome() {
         <div className="absolute right-0 top-0 -mr-16 -mt-16 w-96 h-96 rounded-full bg-cyan-500/10 blur-3xl pointer-events-none" />
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div className="flex items-start gap-4">
-            <span className="text-4xl p-3.5 rounded-2xl bg-white/10 backdrop-blur-md border border-white/10">{INSTITUTION_PROFILE.logo}</span>
+            <span className="text-4xl p-3.5 rounded-2xl bg-white/10 backdrop-blur-md border border-white/10">{institutionProfile.logo}</span>
             <div>
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-cyan-500/20 border border-cyan-400/30 text-cyan-300 text-xs font-semibold uppercase tracking-wider">
                 <Landmark className="w-3.5 h-3.5" /> Institution Portal
               </div>
-              <h1 className="text-2xl lg:text-3xl font-extrabold tracking-tight mt-2">{INSTITUTION_PROFILE.name}</h1>
-              <p className="text-slate-300 text-xs mt-1">{INSTITUTION_PROFILE.location} • {INSTITUTION_PROFILE.type}</p>
+              <h1 className="text-2xl lg:text-3xl font-extrabold tracking-tight mt-2">{institutionProfile.name}</h1>
+              <p className="text-slate-300 text-xs mt-1">
+                {institutionProfile.placementOfficer && `${institutionProfile.placementOfficer} • `}
+                {institutionProfile.type}
+              </p>
             </div>
           </div>
           <div className="flex flex-wrap gap-3">

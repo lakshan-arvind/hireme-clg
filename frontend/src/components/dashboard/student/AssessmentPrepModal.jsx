@@ -1,31 +1,38 @@
 import React, { useState } from 'react';
 import {
   X, FileUp, Sparkles, Brain, CheckCircle2, AlertCircle, ArrowRight, ArrowLeft,
-  FileText, Upload, Plus, Trash2, Edit3, ShieldCheck, Award, GraduationCap, Briefcase, Check, Play
+  FileText, ShieldCheck, Edit3, Play
 } from 'lucide-react';
-import { STUDENT } from '../../../data/studentMockData';
+import { useAuth } from '../../../context/AuthContext';
 import { parseResumeDocument } from '../../../utils/aiResumeParser';
-import AIVirtualInterviewRoom from './AIVirtualInterviewRoom';
+import {
+  startApplication,
+  uploadApplicationResume,
+  analyzeApplication,
+} from '../../../services/applicationService';
+import { isMockMode } from '../../../services/apiClient';
+import JobAssessmentWizard from './JobAssessmentWizard';
 
-export default function AssessmentPrepModal({ opportunity, onClose }) {
-  const [step, setStep] = useState(1); // 1: Profile Edit, 2: Resume Upload, 3: AI Parsing Animation, 4: Skill Mapping & Verify, 5: Assessment Ready
-  const [showLiveInterview, setShowLiveInterview] = useState(false);
+export default function AssessmentPrepModal({ opportunity, onClose, onApplicationComplete }) {
+  const { user } = useAuth();
+  const [step, setStep] = useState(1);
+  const [showAssessment, setShowAssessment] = useState(false);
+  const [applicationId, setApplicationId] = useState(null);
+  const [apiError, setApiError] = useState(null);
 
-  // Step 1 State: Profile Data
   const [profile, setProfile] = useState({
-    name: STUDENT.name,
-    email: STUDENT.email,
-    phone: STUDENT.phone,
-    college: STUDENT.college,
-    degree: STUDENT.degree,
-    cgpa: STUDENT.cgpa,
-    careerGoal: STUDENT.careerGoal.role,
-    technicalSkills: ['Python', 'React.js', 'Machine Learning', 'PyTorch', 'FastAPI', 'SQL'],
-    softSkills: ['Problem Solving', 'Communication', 'Team Collaboration'],
-    achievements: STUDENT.achievements,
-    projects: [
-      { title: 'HireMatch AI Engine', tech: 'Python, React, FastAPI', desc: 'Real-time job matching using embeddings.' }
-    ]
+    name: user?.name || 'Student',
+    email: user?.email || '',
+    phone: '',
+    institutionName: user?.institution_name || user?.college || user?.institution || '',
+    college: user?.college || user?.institution_name || user?.institution || '',
+    degree: user?.degree || '',
+    cgpa: user?.cgpa || '',
+    careerGoal: 'Software Engineer',
+    technicalSkills: user?.skills || ['Python', 'React.js', 'FastAPI'],
+    softSkills: ['Problem Solving', 'Communication'],
+    achievements: [],
+    projects: [],
   });
 
   // Step 2 State: Resume File Upload
@@ -68,21 +75,41 @@ export default function AssessmentPrepModal({ opportunity, onClose }) {
     }, 250);
   };
 
-  const handleStartAIParsing = () => {
+  const handleStartAIParsing = async () => {
     setStep(3);
+    setApiError(null);
     setParsingStepText('Extracting layout & structural sections from document...');
 
-    setTimeout(() => {
-      setParsingStepText('Identifying technical stack & verified achievements...');
-    }, 900);
+    try {
+      if (!isMockMode() && opportunity?.id) {
+        const start = await startApplication(opportunity.id, profile);
+        setApplicationId(start.application_id);
+        await uploadApplicationResume(start.application_id, selectedFile);
+        setParsingStepText('Mapping candidate competencies against job requirements...');
+        const analysis = await analyzeApplication(start.application_id);
+        setParsedData({
+          extractedTechnicalSkills: analysis.resume_skills?.length ? analysis.resume_skills : profile.technicalSkills,
+          skillMapping: {
+            matchPercentage: analysis.match_percentage,
+            matchVerdict: analysis.match_verdict,
+            matchedSkills: analysis.matched_skills,
+            missingSkills: analysis.missing_skills,
+          },
+        });
+        setStep(4);
+        return;
+      }
+    } catch (err) {
+      setApiError(err.message || 'Backend analysis failed, using local parser');
+    }
 
+    setTimeout(() => setParsingStepText('Identifying technical stack & verified achievements...'), 900);
     setTimeout(() => {
       setParsingStepText(`Mapping candidate competencies against ${opportunity?.company || 'Job'} requirements...`);
     }, 1700);
-
     setTimeout(() => {
       const result = parseResumeDocument(
-        selectedFile ? selectedFile.name : 'Rahul_Sharma_Resume.pdf',
+        selectedFile ? selectedFile.name : 'resume.pdf',
         selectedFile ? `${(selectedFile.size / (1024 * 1024)).toFixed(1)} MB` : '1.4 MB',
         opportunity
       );
@@ -118,14 +145,22 @@ export default function AssessmentPrepModal({ opportunity, onClose }) {
     }
   };
 
-  if (showLiveInterview) {
+  if (showAssessment && applicationId) {
     return (
-      <AIVirtualInterviewRoom
-        company={opportunity?.company || 'Google'}
-        role={opportunity?.title || 'AI/ML Engineer'}
-        onClose={onClose}
-        onCompleteInterview={() => onClose()}
-      />
+      <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+        <div className="glass-card max-w-3xl w-full rounded-3xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0B0F19] shadow-2xl overflow-hidden my-auto">
+          <div className="p-4 border-b border-slate-200 dark:border-white/10 flex justify-between items-center">
+            <h2 className="text-sm font-bold text-heading">AI Assessment — {opportunity?.title}</h2>
+            <button onClick={onClose} className="p-2 rounded-xl bg-slate-200 dark:bg-white/10"><X className="w-4 h-4" /></button>
+          </div>
+          <JobAssessmentWizard
+            applicationId={applicationId}
+            opportunity={opportunity}
+            onComplete={onClose}
+            onEligibleApply={() => onApplicationComplete?.(opportunity?.id)}
+          />
+        </div>
+      </div>
     );
   }
 
@@ -194,11 +229,27 @@ export default function AssessmentPrepModal({ opportunity, onClose }) {
               </div>
 
               <div>
-                <label className="text-xs text-subtext font-medium block mb-1">Institution & Degree</label>
+                <label className="text-xs text-subtext font-medium block mb-1">Institution Name *</label>
                 <input
                   type="text"
-                  value={`${profile.college} - ${profile.degree}`}
-                  onChange={(e) => setProfile({ ...profile, college: e.target.value })}
+                  value={profile.institutionName}
+                  onChange={(e) => setProfile({
+                    ...profile,
+                    institutionName: e.target.value,
+                    college: e.target.value,
+                  })}
+                  placeholder="e.g. IIT Bombay"
+                  className="w-full p-2.5 rounded-xl bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 text-xs text-heading font-bold"
+                />
+              </div>
+
+              <div>
+                <label className="text-xs text-subtext font-medium block mb-1">Degree / Program</label>
+                <input
+                  type="text"
+                  value={profile.degree}
+                  onChange={(e) => setProfile({ ...profile, degree: e.target.value })}
+                  placeholder="e.g. B.Tech Computer Science"
                   className="w-full p-2.5 rounded-xl bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 text-xs text-heading font-bold"
                 />
               </div>
@@ -491,12 +542,24 @@ export default function AssessmentPrepModal({ opportunity, onClose }) {
 
             <div className="pt-4 flex justify-center gap-3">
               <button
-                onClick={() => setShowLiveInterview(true)}
-                className="px-8 py-3 rounded-2xl bg-gradient-to-r from-blue-600 to-cyan-500 hover:from-blue-500 hover:to-cyan-400 text-white font-black text-xs transition-all shadow-xl shadow-blue-500/25 flex items-center gap-2"
+                onClick={() => {
+                  if (applicationId) {
+                    setShowAssessment(true);
+                  } else if (!isMockMode()) {
+                    setApiError('Complete resume upload first');
+                  } else {
+                    setShowAssessment(true);
+                  }
+                }}
+                disabled={!applicationId && !isMockMode()}
+                className="px-8 py-3 rounded-2xl bg-gradient-to-r from-blue-600 to-cyan-500 hover:from-blue-500 hover:to-cyan-400 text-white font-black text-xs transition-all shadow-xl shadow-blue-500/25 flex items-center gap-2 disabled:opacity-50"
               >
-                <Play className="w-4 h-4 fill-current" /> Start AI Mock Interview Now
+                <Play className="w-4 h-4 fill-current" /> Start AI Assessment (MCQ + Coding + Interview)
               </button>
             </div>
+            {apiError && (
+              <p className="text-xs text-amber-400 text-center">{apiError}</p>
+            )}
           </div>
         )}
       </div>

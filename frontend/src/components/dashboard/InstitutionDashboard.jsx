@@ -6,8 +6,9 @@ import {
   Bell, LogOut, Sun, Moon, Sparkles, Menu, X, ChevronDown, Search, Landmark
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
-import { INSTITUTION_PROFILE, INSTITUTION_NOTIFICATIONS } from '../../data/institutionMockData';
+import { INSTITUTION_NOTIFICATIONS } from '../../data/institutionMockData';
 import { ROLES } from '../../services/mockAuth';
+import { getInstitutionProfile } from '../../utils/institutionProfile';
 
 const NAV_ITEMS = [
   { path: '/institution/dashboard', label: 'Dashboard', icon: LayoutDashboard },
@@ -20,6 +21,7 @@ const NAV_ITEMS = [
   { path: '/institution/projects', label: 'Industry Projects', icon: FolderGit2 },
   { path: '/institution/placement-readiness', label: 'Placement Readiness', icon: Target },
   { path: '/institution/recruitment', label: 'Recruitment', icon: UserCheck },
+  { path: '/institution/placements', label: 'Placements', icon: Target, highlight: true },
   { path: '/institution/industry-demand', label: 'Industry Skill Demand', icon: TrendingUp },
   { path: '/institution/collaborations', label: 'Collaborations', icon: Handshake },
   { path: '/institution/reports', label: 'Reports', icon: FileText },
@@ -37,6 +39,7 @@ const PAGE_TITLES = {
   '/institution/projects': 'Industry Project Monitoring',
   '/institution/placement-readiness': 'Placement Readiness',
   '/institution/recruitment': 'Recruitment Analytics',
+  '/institution/placements': 'Student Placement Tracking',
   '/institution/industry-demand': 'Industry Skill Demand',
   '/institution/collaborations': 'Industry Collaborations',
   '/institution/reports': 'Institutional Reports',
@@ -44,14 +47,19 @@ const PAGE_TITLES = {
 };
 
 export default function InstitutionDashboard({ theme, onToggleTheme }) {
-  const { user, logout } = useAuth();
+  const { user, logout, refreshUser } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const [mobileMenuOpen, setMobileMenuOpen] = React.useState(false);
   const [roleMenuOpen, setRoleMenuOpen] = React.useState(false);
+
+  React.useEffect(() => {
+    refreshUser();
+  }, [refreshUser]);
   const [searchQuery, setSearchQuery] = React.useState('');
   const [showNotifications, setShowNotifications] = React.useState(false);
 
+  const institutionProfile = React.useMemo(() => getInstitutionProfile(user), [user]);
   const unreadCount = INSTITUTION_NOTIFICATIONS.filter((n) => n.unread).length;
 
   const pageTitle = location.pathname.startsWith('/institution/students/')
@@ -123,10 +131,10 @@ export default function InstitutionDashboard({ theme, onToggleTheme }) {
         <div className="p-4 border-t border-slate-200 dark:border-slate-800 space-y-3">
           <div className="flex items-center gap-3 p-2 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/60 dark:border-slate-700/60">
             <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-cyan-500 to-teal-600 flex items-center justify-center text-white text-lg shadow-md">
-              {INSTITUTION_PROFILE.logo}
+              {institutionProfile.logo}
             </div>
             <div className="flex-1 min-w-0">
-              <p className="text-xs font-bold text-slate-900 dark:text-white truncate">{INSTITUTION_PROFILE.shortName}</p>
+              <p className="text-xs font-bold text-slate-900 dark:text-white truncate">{institutionProfile.shortName}</p>
               <p className="text-[10px] text-slate-500 dark:text-slate-400 truncate">{user?.name}</p>
             </div>
           </div>
@@ -153,7 +161,7 @@ export default function InstitutionDashboard({ theme, onToggleTheme }) {
               <div className="min-w-0">
                 <h1 className="text-sm lg:text-lg font-bold text-slate-900 dark:text-white truncate">{pageTitle}</h1>
                 <p className="text-[10px] text-cyan-600 dark:text-cyan-400 font-semibold hidden sm:block truncate">
-                  <Landmark className="w-3 h-3 inline mr-1" />{INSTITUTION_PROFILE.name}
+                  <Landmark className="w-3 h-3 inline mr-1" />{institutionProfile.name}
                 </p>
               </div>
             </div>

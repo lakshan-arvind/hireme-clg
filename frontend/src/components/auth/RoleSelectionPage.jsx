@@ -124,9 +124,16 @@ export default function RoleSelectionPage({ theme, onToggleTheme }) {
                 </ul>
 
                 {/* CTA */}
-                <div className={`flex items-center gap-1.5 text-sm font-bold ${role.text} group-hover:gap-3 transition-all duration-200`}>
-                  Sign In as {role.label}
-                  <ArrowRight className="w-4 h-4" />
+                <div className="flex items-center justify-between gap-2 pt-1">
+                  <span className={`text-sm font-bold ${role.text}`}>Sign In</span>
+                  {role.id !== 'admin' && (
+                    <span
+                      onClick={(e) => { e.stopPropagation(); navigate(`/auth/register/${role.id}`); }}
+                      className="text-[11px] font-semibold text-subtext hover:text-blue-500 transition-colors"
+                    >
+                      Register →
+                    </span>
+                  )}
                 </div>
               </button>
             );
@@ -134,13 +141,20 @@ export default function RoleSelectionPage({ theme, onToggleTheme }) {
         </div>
 
         {/* Footer note */}
-        <p className="mt-10 text-subtext text-xs text-center">
+        <p className="mt-10 text-subtext text-sm text-center">
           New to HireMe?{' '}
+          <button
+            onClick={() => navigate('/auth/register/student')}
+            className="text-blue-500 hover:text-blue-400 font-semibold transition-colors"
+          >
+            Create a free account
+          </button>
+          {' '}or{' '}
           <button
             onClick={() => navigate('/auth/login/student')}
             className="text-blue-500 hover:text-blue-400 font-semibold transition-colors"
           >
-            Try the Student demo →
+            try the demo
           </button>
         </p>
       </main>

@@ -175,7 +175,7 @@ export default function OpportunityDetailModal({ opportunity, onClose, onApply, 
                 Check My Eligibility
               </button>
               <button
-                onClick={() => onApply(opportunity.id)}
+                onClick={() => !isApplied && setShowAssessmentPrep(true)}
                 disabled={isApplied}
                 className={`px-6 py-2.5 rounded-xl font-bold text-xs transition-all flex items-center gap-2 ${
                   isApplied
@@ -184,7 +184,7 @@ export default function OpportunityDetailModal({ opportunity, onClose, onApply, 
                 }`}
               >
                 {isApplied ? (
-                  <><CheckCircle2 className="w-4 h-4" /> Application Submitted</>
+                  <><CheckCircle2 className="w-4 h-4" /> Shortlisted & Submitted</>
                 ) : (
                   <>Apply Now <ArrowRight className="w-4 h-4" /></>
                 )}
@@ -199,6 +199,7 @@ export default function OpportunityDetailModal({ opportunity, onClose, onApply, 
         <AssessmentPrepModal
           opportunity={opportunity}
           onClose={() => setShowAssessmentPrep(false)}
+          onApplicationComplete={(id) => onApply(id)}
         />
       )}
     </>

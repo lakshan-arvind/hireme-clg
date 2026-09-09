@@ -1,18 +1,25 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   Bell, CheckCheck, Briefcase, MessageSquare, Award, BookOpen,
-  Users, Clock, Trash2, Filter, X, GraduationCap, Shield
+  Users, Clock, Trash2, Filter, X, GraduationCap, Shield, Download, Target, Loader2
 } from 'lucide-react';
 import {
-  getNotifications, markNotificationRead, markAllNotificationsRead,
+  getNotifications as getMockNotifications, markNotificationRead, markAllNotificationsRead,
   deleteNotification, NOTIFICATION_CATEGORIES
 } from '../../../services/activityService';
+import {
+  getNotifications as getApiNotifications,
+  markNotificationRead as markApiRead,
+  markAllNotificationsRead as markAllApiRead,
+} from '../../../services/notificationService';
+import { downloadPlacementReport } from '../../../services/applicationService';
+import { isMockMode } from '../../../services/apiClient';
 
 const CATEGORY_ICONS = {
   Applications: Briefcase, Interviews: MessageSquare, Jobs: Briefcase,
   Internships: GraduationCap, Projects: Award, Learning: BookOpen,
   Training: BookOpen, Mentorship: Users, Recruitment: Briefcase,
-  Verification: Shield, System: Bell,
+  Placement: Target, Verification: Shield, System: Bell,
 };
 
 const CATEGORY_COLORS = {
@@ -25,14 +32,46 @@ const CATEGORY_COLORS = {
   Training: 'text-amber-500 bg-amber-500/10',
   Mentorship: 'text-pink-500 bg-pink-500/10',
   Recruitment: 'text-indigo-500 bg-indigo-500/10',
+  Placement: 'text-cyan-500 bg-cyan-500/10',
   Verification: 'text-green-500 bg-green-500/10',
   System: 'text-slate-500 bg-slate-500/10',
 };
 
+function mapApiNotification(n) {
+  return {
+    id: n.id,
+    title: n.title,
+    message: n.message,
+    category: n.category || 'System',
+    read: !n.unread,
+    timestamp: n.created_at ? new Date(n.created_at).toLocaleString() : 'Recently',
+    metadata: n.metadata || {},
+  };
+}
+
 export default function NotificationsPage() {
-  const [notes, setNotes] = useState(() => getNotifications('student'));
+  const [notes, setNotes] = useState([]);
+  const [loading, setLoading] = useState(!isMockMode());
   const [categoryFilter, setCategoryFilter] = useState('All');
   const [showUnreadOnly, setShowUnreadOnly] = useState(false);
+
+  useEffect(() => {
+    if (isMockMode()) {
+      setNotes(getMockNotifications('student'));
+      setLoading(false);
+      return;
+    }
+    (async () => {
+      try {
+        const data = await getApiNotifications();
+        setNotes((data.notifications || []).map(mapApiNotification));
+      } catch {
+        setNotes([]);
+      } finally {
+        setLoading(false);
+      }
+    })();
+  }, []);
 
   const filtered = useMemo(() => {
     let list = notes;
@@ -43,17 +82,37 @@ export default function NotificationsPage() {
 
   const unread = notes.filter((n) => !n.read);
 
-  const handleMarkRead = (id) => {
-    setNotes(markNotificationRead(id, 'student'));
+  const handleMarkRead = async (id) => {
+    if (!isMockMode()) {
+      try { await markApiRead(id); } catch { /* ignore */ }
+    } else {
+      markNotificationRead(id, 'student');
+    }
+    setNotes((prev) => prev.map((n) => (n.id === id ? { ...n, read: true } : n)));
   };
 
-  const handleMarkAllRead = () => {
-    setNotes(markAllNotificationsRead('student'));
+  const handleMarkAllRead = async () => {
+    if (!isMockMode()) {
+      try { await markAllApiRead(); } catch { /* ignore */ }
+    } else {
+      markAllNotificationsRead('student');
+    }
+    setNotes((prev) => prev.map((n) => ({ ...n, read: true })));
   };
 
   const handleDelete = (id, e) => {
     e.stopPropagation();
-    setNotes(deleteNotification(id, 'student'));
+    if (isMockMode()) deleteNotification(id, 'student');
+    setNotes((prev) => prev.filter((n) => n.id !== id));
+  };
+
+  const handleDownloadReport = async (applicationId, e) => {
+    e.stopPropagation();
+    try {
+      await downloadPlacementReport(applicationId);
+    } catch (err) {
+      alert(err.message || 'Could not download report');
+    }
   };
 
   const today = filtered.slice(0, 4);
@@ -66,6 +125,8 @@ export default function NotificationsPage() {
         {items.map((n) => {
           const Icon = CATEGORY_ICONS[n.category] || Bell;
           const colorClass = CATEGORY_COLORS[n.category] || 'text-slate-500 bg-slate-500/10';
+          const appId = n.metadata?.application_id;
+          const canDownload = appId && (n.metadata?.report_type === 'suggestion' || n.metadata?.report_type === 'congratulations');
           return (
             <div
               key={n.id}
@@ -96,6 +157,15 @@ export default function NotificationsPage() {
                   </div>
                 </div>
                 <p className="text-xs text-subtext mt-0.5 leading-relaxed">{n.message}</p>
+                {canDownload && (
+                  <button
+                    onClick={(e) => handleDownloadReport(appId, e)}
+                    className="mt-2 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-cyan-600/10 text-cyan-600 dark:text-cyan-400 text-[10px] font-bold border border-cyan-500/20 hover:bg-cyan-600/20"
+                  >
+                    <Download className="w-3 h-3" />
+                    Download {n.metadata?.report_type === 'congratulations' ? 'Shortlist Letter' : 'Suggestion Report'} (.docx)
+                  </button>
+                )}
                 <div className="flex items-center gap-1 mt-2">
                   <Clock className="w-3 h-3 text-subtext" />
                   <span className="text-[10px] text-subtext">{n.timestamp}</span>
@@ -107,6 +177,15 @@ export default function NotificationsPage() {
       </div>
     </div>
   );
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center p-20">
+        <Loader2 className="w-6 h-6 text-blue-500 animate-spin" />
+        <span className="ml-2 text-sm text-subtext">Loading notifications...</span>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6 max-w-2xl">
@@ -130,7 +209,6 @@ export default function NotificationsPage() {
         </div>
       </div>
 
-      {/* Category filters */}
       <div className="flex gap-1.5 overflow-x-auto pb-1 custom-scrollbar">
         <button
           onClick={() => setCategoryFilter('All')}
@@ -138,7 +216,7 @@ export default function NotificationsPage() {
         >
           All
         </button>
-        {NOTIFICATION_CATEGORIES.map((cat) => (
+        {['Placement', ...NOTIFICATION_CATEGORIES].map((cat) => (
           <button
             key={cat}
             onClick={() => setCategoryFilter(cat)}

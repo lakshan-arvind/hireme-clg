@@ -49,14 +49,16 @@ async function main() {
     }
   }
 
-  // Verify main JS bundle referenced in index
+  // Verify main entry script (production bundle or Vite dev module)
   try {
     const index = await (await fetch(BASE)).text();
-    const assetMatch = index.match(/src="(\/assets\/index-[^"]+\.js)"/);
-    if (!assetMatch) throw new Error('Main JS bundle not found in index.html');
-    const assetRes = await fetch(`${BASE}${assetMatch[1]}`);
-    if (!assetRes.ok) throw new Error(`Bundle ${assetMatch[1]} returned ${assetRes.status}`);
-    console.log(`[PASS] JS bundle ${assetMatch[1]}`);
+    const prodMatch = index.match(/src="(\/assets\/index-[^"?]+\.js)/);
+    const devMatch = index.match(/src="(\/src\/main\.jsx[^"]*)"/);
+    const entry = prodMatch?.[1] || devMatch?.[1];
+    if (!entry) throw new Error('Main entry script not found in index.html');
+    const assetRes = await fetch(`${BASE}${entry}`);
+    if (!assetRes.ok) throw new Error(`Entry ${entry} returned ${assetRes.status}`);
+    console.log(`[PASS] Entry script ${entry}`);
   } catch (err) {
     failed++;
     console.log(`[FAIL] Asset check → ${err.message}`);

@@ -1,7 +1,19 @@
+from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.config import settings
-from app.routers import auth, student, jobs, ai_engine, institution
+from app.routers import auth, student, jobs, ai_engine, institution, applications, notifications
+from app.database import close_database, get_database
+from app.seed import seed_demo_users, ensure_indexes
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    await get_database()
+    await ensure_indexes()
+    await seed_demo_users()
+    yield
+    await close_database()
+
 
 app = FastAPI(
     title=settings.PROJECT_NAME,
@@ -9,6 +21,7 @@ app = FastAPI(
     version="1.0.0",
     docs_url="/docs",
     redoc_url="/redoc",
+    lifespan=lifespan,
 )
 
 origins = [o.strip() for o in settings.CORS_ORIGINS.split(",") if o.strip()]
@@ -24,8 +37,10 @@ app.add_middleware(
 app.include_router(auth.router, prefix=f"{settings.API_V1_STR}/auth", tags=["Authentication & Roles"])
 app.include_router(student.router, prefix=f"{settings.API_V1_STR}/students", tags=["Student Profiles & Skills"])
 app.include_router(jobs.router, prefix=f"{settings.API_V1_STR}/opportunities", tags=["Jobs, Internships & Projects"])
+app.include_router(applications.router, prefix=f"{settings.API_V1_STR}/applications", tags=["Applications & Recruitment"])
 app.include_router(ai_engine.router, prefix=f"{settings.API_V1_STR}/ai", tags=["AI Engine & Mock Interviews"])
 app.include_router(institution.router, prefix=f"{settings.API_V1_STR}/institutions", tags=["Institutional Analytics"])
+app.include_router(notifications.router, prefix=f"{settings.API_V1_STR}/notifications", tags=["Notifications"])
 
 
 @app.get("/", tags=["Health Check"])
@@ -40,7 +55,9 @@ async def root():
 
 @app.get("/health", tags=["Health Check"])
 async def health():
-    return {"status": "healthy"}
+    from app.services.llm_service import get_ai_status
+    ai = await get_ai_status()
+    return {"status": "healthy", "ai": ai}
 
 
 if __name__ == "__main__":

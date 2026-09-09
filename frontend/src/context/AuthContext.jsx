@@ -6,7 +6,8 @@
  * swap mockLogin() for apiClient in mockAuth.js.
  */
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
-import { mockLogin } from '../services/mockAuth';
+import { mockLogin, mockRegister } from '../services/mockAuth';
+import { loginApi, registerApi, getMe, shouldUseMockAuth } from '../services/authService';
 import config from '../config/env';
 import { logAuditEvent, AuditActions } from '../services/auditService';
 
@@ -59,17 +60,58 @@ export function AuthProvider({ children }) {
     }
   }, []);
 
+  const persistSession = useCallback((result, rememberMe = false) => {
+    setUser(result.user);
+    clearStoredSession();
+    localStorage.setItem(config.jwtStorageKey, result.token);
+    sessionStorage.setItem(config.jwtStorageKey, result.token);
+    sessionStorage.setItem(config.userStorageKey, JSON.stringify(result.user));
+    if (rememberMe) {
+      localStorage.setItem(config.userStorageKey, JSON.stringify(result.user));
+    }
+  }, []);
+
+  const updateStoredUser = useCallback((updatedUser) => {
+    setUser(updatedUser);
+    const serialized = JSON.stringify(updatedUser);
+    const hasSessionUser = sessionStorage.getItem(config.userStorageKey) != null;
+    const hasLocalUser = localStorage.getItem(config.userStorageKey) != null;
+    const hasSessionToken = sessionStorage.getItem(config.jwtStorageKey) != null;
+    const hasLocalToken = localStorage.getItem(config.jwtStorageKey) != null;
+
+    if (hasSessionUser || hasSessionToken) {
+      sessionStorage.setItem(config.userStorageKey, serialized);
+    }
+    if (hasLocalUser || hasLocalToken) {
+      localStorage.setItem(config.userStorageKey, serialized);
+    }
+  }, []);
+
+  const refreshUser = useCallback(async () => {
+    if (shouldUseMockAuth()) return null;
+    try {
+      const freshUser = await getMe();
+      if (freshUser) updateStoredUser(freshUser);
+      return freshUser;
+    } catch {
+      return null;
+    }
+  }, [updateStoredUser]);
+
   const login = useCallback(async (role, email, password, rememberMe = false) => {
-    const result = await mockLogin(role, email, password);
-    if (result.success) {
-      setUser(result.user);
-      clearStoredSession();
-      localStorage.setItem(config.jwtStorageKey, result.token);
-      sessionStorage.setItem(config.jwtStorageKey, result.token);
-      sessionStorage.setItem(config.userStorageKey, JSON.stringify(result.user));
-      if (rememberMe) {
-        localStorage.setItem(config.userStorageKey, JSON.stringify(result.user));
+    let result;
+    if (shouldUseMockAuth()) {
+      result = await mockLogin(role, email, password);
+    } else {
+      try {
+        const apiResult = await loginApi(role, email, password);
+        result = { success: true, user: apiResult.user, token: apiResult.token };
+      } catch (err) {
+        result = { success: false, error: err.message || 'Login failed' };
       }
+    }
+    if (result.success) {
+      persistSession(result, rememberMe);
       logAuditEvent({
         user: result.user.name,
         role: result.user.role,
@@ -87,7 +129,41 @@ export function AuthProvider({ children }) {
       });
     }
     return { success: result.success, error: result.error };
-  }, []);
+  }, [persistSession]);
+
+  const register = useCallback(async (payload, rememberMe = false) => {
+    let result;
+    if (shouldUseMockAuth()) {
+      result = await mockRegister(payload);
+    } else {
+      try {
+        const apiResult = await registerApi(payload);
+        result = { success: true, user: apiResult.user, token: apiResult.token };
+      } catch (err) {
+        result = { success: false, error: err.message || 'Registration failed' };
+      }
+    }
+
+    if (result.success) {
+      persistSession(result, rememberMe);
+      logAuditEvent({
+        user: result.user.name,
+        role: result.user.role,
+        action: 'Register',
+        entity: 'Account',
+        status: 'Success',
+      });
+    } else {
+      logAuditEvent({
+        user: payload.email,
+        role: payload.role || 'unknown',
+        action: 'Register',
+        entity: 'Account',
+        status: 'Failed',
+      });
+    }
+    return { success: result.success, error: result.error };
+  }, [persistSession]);
 
   const logout = useCallback(() => {
     if (user) {
@@ -121,7 +197,7 @@ export function AuthProvider({ children }) {
   const isAuthenticated = !!user;
 
   return (
-    <AuthContext.Provider value={{ user, isAuthenticated, isLoading, login, logout, prepareRoleSwitch }}>
+    <AuthContext.Provider value={{ user, isAuthenticated, isLoading, login, register, logout, prepareRoleSwitch, refreshUser }}>
       {children}
     </AuthContext.Provider>
   );

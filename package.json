@@ -4,7 +4,12 @@
   "version": "1.0.0",
   "scripts": {
     "dev": "npm --prefix frontend run dev",
+    "start": "powershell -ExecutionPolicy Bypass -File scripts/start-all.ps1",
+    "backend": "cd backend && python -m uvicorn main:app --host 127.0.0.1 --port 8000 --reload",
     "build": "npm --prefix frontend run build",
-    "install:all": "npm --prefix frontend install"
+    "install:all": "npm --prefix frontend install && pip install -r backend/requirements.txt",
+    "test:backend": "cd backend && python -m pytest tests/ -v",
+    "test:recruitment": "npm --prefix frontend run test:recruitment",
+    "test:smoke": "npm --prefix frontend run test:smoke"
   }
 }

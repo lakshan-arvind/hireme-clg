@@ -61,7 +61,7 @@ const MOCK_USERS = {
       email: 'admin@institution.edu',
       role: 'institution',
       avatar: null,
-      institution: 'National Institute of Technology',
+      institution: 'IIT Bombay',
     },
   },
   mentor: {
@@ -95,6 +95,9 @@ const MOCK_USERS = {
 // Simulated network delay (ms)
 const NETWORK_DELAY = 1200;
 
+/** In-memory store for mock registrations (email+role → { password, user }) */
+const registeredUsers = new Map();
+
 /**
  * Generates a mock JWT-like token (base64 encoded payload).
  * In production: replace with real JWT from backend.
@@ -125,6 +128,16 @@ export async function mockLogin(role, email, password) {
   await new Promise((resolve) => setTimeout(resolve, NETWORK_DELAY));
 
   const record = MOCK_USERS[role];
+  const regKey = `${email.trim().toLowerCase()}_${role}`;
+  const registered = registeredUsers.get(regKey);
+
+  if (registered) {
+    if (password !== registered.password) {
+      return { success: false, error: 'Invalid email or password.' };
+    }
+    const token = generateMockToken(registered.user);
+    return { success: true, user: registered.user, token };
+  }
 
   if (!record) {
     return { success: false, error: 'Invalid role selected.' };
@@ -142,6 +155,55 @@ export async function mockLogin(role, email, password) {
 
   const token = generateMockToken(record.user);
   return { success: true, user: record.user, token };
+}
+
+/**
+ * Mock registration — stores user in memory for subsequent mock logins.
+ */
+export async function mockRegister(payload) {
+  await new Promise((resolve) => setTimeout(resolve, NETWORK_DELAY));
+
+  const { name, email, password, role } = payload;
+  const normalizedEmail = email.trim().toLowerCase();
+  const regKey = `${normalizedEmail}_${role}`;
+
+  if (role === 'admin') {
+    return { success: false, error: 'Admin accounts cannot be self-registered.' };
+  }
+
+  if (!ROLES.find((r) => r.id === role)) {
+    return { success: false, error: 'Invalid role selected.' };
+  }
+
+  if (registeredUsers.has(regKey)) {
+    return { success: false, error: 'Email already registered for this role.' };
+  }
+
+  const demoRecord = MOCK_USERS[role];
+  if (demoRecord && normalizedEmail === demoRecord.email.toLowerCase()) {
+    return { success: false, error: 'Email already registered.' };
+  }
+
+  const user = {
+    id: `usr_${Date.now()}`,
+    name: name.trim(),
+    email: normalizedEmail,
+    role,
+    avatar: null,
+    ...(payload.college && { college: payload.college }),
+    ...(payload.institution_id && { institution_id: payload.institution_id }),
+    ...(payload.institution_name && { institution_name: payload.institution_name }),
+    ...(payload.organization && { organization: payload.organization }),
+    ...(payload.institution && { institution: payload.institution }),
+    ...(payload.department && { department: payload.department }),
+    ...(payload.designation && { designation: payload.designation }),
+    ...(payload.expertise && { expertise: payload.expertise }),
+    ...(role === 'student' && { profileCompleteness: 25 }),
+  };
+
+  registeredUsers.set(regKey, { password, user });
+  const token = generateMockToken(user);
+  return { success: true, user, token };
 }
 
 /**

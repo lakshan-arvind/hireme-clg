@@ -1,9 +1,11 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Briefcase, Plus, Search, Filter, Calendar, MapPin, Award, CheckCircle2,
-  X, Layers, Sparkles, Send, Trash2, Code2, Tag, BookOpen
+  X, Layers, Sparkles, Send, Trash2, Code2, Tag, BookOpen, Loader2
 } from 'lucide-react';
 import { POSTED_OPPORTUNITIES as INITIAL_OPPORTUNITIES } from '../../../data/companyMockData';
+import { createJob, getMyPostings, deleteJob, normalizePostedJob } from '../../../services/opportunityService';
+import { isMockMode } from '../../../services/apiClient';
 
 const CLASSIFICATIONS = [
   'All Classifications',
@@ -16,10 +18,25 @@ const CLASSIFICATIONS = [
 ];
 
 export default function OpportunityManagement() {
-  const [opportunities, setOpportunities] = useState(INITIAL_OPPORTUNITIES);
+  const [opportunities, setOpportunities] = useState(isMockMode() ? INITIAL_OPPORTUNITIES : []);
+  const [loading, setLoading] = useState(!isMockMode());
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedClassification, setSelectedClassification] = useState('All Classifications');
   const [isPostModalOpen, setIsPostModalOpen] = useState(false);
+
+  useEffect(() => {
+    if (isMockMode()) return;
+    (async () => {
+      try {
+        const data = await getMyPostings();
+        setOpportunities((data.opportunities || []).map(normalizePostedJob));
+      } catch {
+        setOpportunities([]);
+      } finally {
+        setLoading(false);
+      }
+    })();
+  }, []);
 
   // Form State for Structured Posting Form
   const [formData, setFormData] = useState({
@@ -44,19 +61,66 @@ export default function OpportunityManagement() {
   });
 
   const [postSuccess, setPostSuccess] = useState(false);
+  const [postError, setPostError] = useState('');
 
   const filteredOpportunities = opportunities.filter((opp) => {
     const matchesSearch =
       opp.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      opp.category.toLowerCase().includes(searchQuery.toLowerCase());
+      (opp.category || '').toLowerCase().includes(searchQuery.toLowerCase());
     const matchesClass =
       selectedClassification === 'All Classifications' || opp.classification === selectedClassification;
     return matchesSearch && matchesClass;
   });
 
-  const handlePostSubmit = (e) => {
+  const handlePostSubmit = async (e) => {
     e.preventDefault();
     if (!formData.title.trim()) return;
+
+    if (!isMockMode()) {
+      setPostError('');
+      try {
+        const result = await createJob(formData);
+        const newOpp = normalizePostedJob(result.job || {
+          id: result.job_id,
+          title: formData.title,
+          classification: formData.classification,
+          category: formData.category,
+          workMode: formData.workMode,
+          location: formData.location,
+          salary: formData.salaryOrStipend,
+          deadline: formData.deadline,
+          description: formData.description,
+          status: 'Active',
+          applicantsCount: 0,
+          skill_requirements: {
+            mandatory_skills: formData.mandatorySkills.split(',').map((s) => s.trim()).filter(Boolean),
+            preferred_skills: formData.preferredSkills.split(',').map((s) => s.trim()).filter(Boolean),
+            proficiency_level: formData.proficiencyLevel,
+            qualification: formData.qualification,
+            experience: formData.experience,
+            soft_skills: formData.softSkills.split(',').map((s) => s.trim()).filter(Boolean),
+          },
+        });
+        setOpportunities([newOpp, ...opportunities]);
+        setPostSuccess(true);
+        setTimeout(() => {
+          setPostSuccess(false);
+          setIsPostModalOpen(false);
+          setFormData({
+            title: '', classification: 'Entry-level job', category: 'Full-time Software Engineering',
+            workMode: 'Hybrid', location: 'Bangalore, KA', salaryOrStipend: '', duration: 'Full Time',
+            deadline: '', description: '', responsibilities: '', mandatorySkills: 'Python',
+            preferredSkills: 'Docker', proficiencyLevel: 'Intermediate',
+            qualification: 'B.Tech / M.Tech in CS or related', certifications: '',
+            experience: '0 - 2 Years', softSkills: 'Communication, Teamwork',
+          });
+        }, 1800);
+        return;
+      } catch (err) {
+        setPostError(err.message || 'Failed to post job. Ensure you are logged in as Company.');
+        return;
+      }
+    }
 
     const newOpp = {
       id: `opp_${Date.now()}`,
@@ -91,9 +155,24 @@ export default function OpportunityManagement() {
     }, 1800);
   };
 
-  const deletePosting = (id) => {
-    setOpportunities(prev => prev.filter(o => o.id !== id));
+  const deletePosting = async (id) => {
+    if (!isMockMode()) {
+      try {
+        await deleteJob(id);
+      } catch {
+        return;
+      }
+    }
+    setOpportunities((prev) => prev.filter((o) => o.id !== id));
   };
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center p-20">
+        <Loader2 className="w-8 h-8 text-indigo-500 animate-spin" />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-8 animate-fadeIn max-w-7xl mx-auto">
@@ -142,6 +221,13 @@ export default function OpportunityManagement() {
         </div>
       </div>
 
+      {filteredOpportunities.length === 0 && (
+        <div className="p-10 rounded-3xl bg-white dark:bg-slate-900 border border-dashed border-slate-300 dark:border-slate-700 text-center space-y-3">
+          <Briefcase className="w-10 h-10 text-slate-300 mx-auto" />
+          <p className="text-sm text-slate-500">No postings yet. Click &quot;Create New Posting&quot; to add your first job.</p>
+        </div>
+      )}
+
       {/* Opportunities Catalog Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {filteredOpportunities.map((opp) => (
@@ -181,7 +267,7 @@ export default function OpportunityManagement() {
               <div className="space-y-1">
                 <span className="text-[10px] font-bold uppercase text-slate-400">Mandatory Skills:</span>
                 <div className="flex flex-wrap gap-1.5">
-                  {opp.skillRequirements.mandatorySkills.map((sk, i) => (
+                  {(opp.skillRequirements?.mandatorySkills || opp.required_skills || []).map((sk, i) => (
                     <span key={i} className="px-2 py-0.5 rounded text-[10px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
                       {sk}
                     </span>
@@ -226,6 +312,11 @@ export default function OpportunityManagement() {
               </div>
             ) : (
               <form onSubmit={handlePostSubmit} className="space-y-6">
+                {postError && (
+                  <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-600 text-xs">
+                    {postError}
+                  </div>
+                )}
                 {/* Basic Information */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="md:col-span-2">

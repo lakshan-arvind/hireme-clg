@@ -1,37 +1,71 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Bell, Sparkles, CheckCircle2, Clock, Trash2, Filter
 } from 'lucide-react';
 import { COMPANY_NOTIFICATIONS as INITIAL_NOTIFS } from '../../../data/companyMockData';
+import { getNotifications, markNotificationRead, markAllNotificationsRead } from '../../../services/notificationService';
+import { isMockMode } from '../../../services/apiClient';
 
 export default function CompanyNotifications() {
-  const [notifications, setNotifications] = useState(INITIAL_NOTIFS);
+  const [notifications, setNotifications] = useState(isMockMode() ? INITIAL_NOTIFS : []);
   const [filter, setFilter] = useState('All');
+  const [loading, setLoading] = useState(!isMockMode());
 
-  const markAllRead = () => {
-    setNotifications(prev => prev.map(n => ({ ...n, unread: false })));
+  useEffect(() => {
+    if (isMockMode()) return;
+    (async () => {
+      try {
+        const data = await getNotifications();
+        setNotifications((data.notifications || []).map((n) => ({
+          id: n.id,
+          title: n.title,
+          message: n.message,
+          time: n.created_at ? new Date(n.created_at).toLocaleString() : 'Just now',
+          unread: n.unread,
+          category: n.category,
+          metadata: n.metadata,
+        })));
+      } catch {
+        setNotifications([]);
+      } finally {
+        setLoading(false);
+      }
+    })();
+  }, []);
+
+  const markAllRead = async () => {
+    if (!isMockMode()) await markAllNotificationsRead();
+    setNotifications((prev) => prev.map((n) => ({ ...n, unread: false })));
   };
 
   const deleteNotif = (id) => {
-    setNotifications(prev => prev.filter(n => n.id !== id));
+    setNotifications((prev) => prev.filter((n) => n.id !== id));
   };
 
-  const filtered = notifications.filter(n => {
+  const handleRead = async (id) => {
+    if (!isMockMode()) await markNotificationRead(id);
+    setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, unread: false } : n)));
+  };
+
+  const filtered = notifications.filter((n) => {
     if (filter === 'All') return true;
     if (filter === 'Unread') return n.unread;
     return true;
   });
 
+  if (loading) {
+    return <div className="p-20 text-center text-sm text-slate-500">Loading notifications...</div>;
+  }
+
   return (
     <div className="space-y-8 animate-fadeIn max-w-4xl mx-auto">
-      {/* Header Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
         <div>
           <h1 className="text-2xl font-black text-slate-900 dark:text-white flex items-center gap-2">
             <Bell className="w-7 h-7 text-indigo-500" /> Company Recruitment Notifications
           </h1>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-            New candidate applications, AI shortlist batches, interview reminders & offer updates
+            Eligible candidates, AI assessment reports, and application updates
           </p>
         </div>
 
@@ -43,7 +77,6 @@ export default function CompanyNotifications() {
         </button>
       </div>
 
-      {/* Filter Chips */}
       <div className="flex border-b border-slate-200 dark:border-slate-800 gap-2 pb-2">
         {['All', 'Unread'].map((f) => (
           <button
@@ -60,12 +93,14 @@ export default function CompanyNotifications() {
         ))}
       </div>
 
-      {/* Notifications List */}
       <div className="space-y-3">
-        {filtered.map((note) => (
+        {filtered.length === 0 ? (
+          <p className="text-center text-sm text-slate-500 py-10">No notifications yet. You'll be notified when eligible candidates apply.</p>
+        ) : filtered.map((note) => (
           <div
             key={note.id}
-            className={`p-5 rounded-2xl border transition-all flex items-start justify-between gap-4 ${
+            onClick={() => handleRead(note.id)}
+            className={`p-5 rounded-2xl border transition-all flex items-start justify-between gap-4 cursor-pointer ${
               note.unread
                 ? 'bg-indigo-50/50 dark:bg-indigo-950/20 border-indigo-200 dark:border-indigo-800/60'
                 : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800'
@@ -78,23 +113,19 @@ export default function CompanyNotifications() {
                 <Bell className="w-4 h-4" />
               </span>
 
-              <div className="space-y-1">
-                <div className="flex items-center gap-2">
-                  <h3 className="text-sm font-bold text-slate-900 dark:text-white">{note.title}</h3>
-                  {note.unread && (
-                    <span className="w-2 h-2 rounded-full bg-indigo-500 animate-pulse" />
-                  )}
-                </div>
-                <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">{note.message}</p>
-                <span className="text-[10px] text-slate-400 block pt-1">{note.time}</span>
+              <div>
+                <h3 className="text-sm font-bold text-slate-900 dark:text-white">{note.title}</h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">{note.message}</p>
+                {note.metadata?.score && (
+                  <p className="text-[10px] text-emerald-600 font-bold mt-1">AI Score: {note.metadata.score}%</p>
+                )}
+                <p className="text-[10px] text-slate-400 mt-2 flex items-center gap-1">
+                  <Clock className="w-3 h-3" /> {note.time}
+                </p>
               </div>
             </div>
 
-            <button
-              onClick={() => deleteNotif(note.id)}
-              className="text-slate-400 hover:text-red-500 transition-colors p-1"
-              title="Dismiss notification"
-            >
+            <button onClick={(e) => { e.stopPropagation(); deleteNotif(note.id); }} className="text-slate-400 hover:text-rose-500">
               <Trash2 className="w-4 h-4" />
             </button>
           </div>

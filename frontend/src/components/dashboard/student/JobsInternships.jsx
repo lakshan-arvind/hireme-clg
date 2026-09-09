@@ -2,9 +2,12 @@ import React, { useState, useMemo, useEffect } from 'react';
 import {
   Search, Filter, Briefcase, MapPin, Clock, TrendingUp, Sparkles,
   Bookmark, BookmarkCheck, ChevronRight, X, CheckCircle2, SlidersHorizontal,
-  Building2, Users, Star, ArrowUpRight, Brain, RotateCcw
+  Building2, Users, Star, ArrowUpRight, Brain, RotateCcw, Loader2
 } from 'lucide-react';
 import { getPersonalizedRecommendations } from '../../../utils/aiMatchingEngine';
+import { listJobs, mapJobToOpportunity } from '../../../services/opportunityService';
+import { getMyApplications } from '../../../services/applicationService';
+import { isMockMode } from '../../../services/apiClient';
 import OpportunityOnboarding from './OpportunityOnboarding';
 import OpportunityDetailModal from './OpportunityDetailModal';
 
@@ -26,16 +29,44 @@ export default function JobsInternships() {
   const [selectedType, setSelectedType] = useState('All'); // 'All', 'Full-time Job', 'Internship'
   const [selectedMode, setSelectedMode] = useState('All'); // 'All', 'Hybrid', 'Remote', 'On-site'
   const [sortBy, setSortBy] = useState('match'); // 'match', 'newest', 'package'
-  const [minMatch, setMinMatch] = useState(70);
+  const [minMatch, setMinMatch] = useState(0);
 
   const [selectedOpp, setSelectedOpp] = useState(null);
-  const [appliedIds, setAppliedIds] = useState(['opp_amazon_01']);
+  const [appliedIds, setAppliedIds] = useState([]);
   const [savedIds, setSavedIds] = useState(['opp_google_01']);
+  const [apiJobs, setApiJobs] = useState([]);
+  const [loadingJobs, setLoadingJobs] = useState(!isMockMode());
+
+  useEffect(() => {
+    if (isMockMode()) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const [jobsRes, appsRes] = await Promise.all([
+          listJobs({ search: searchTerm }),
+          getMyApplications(),
+        ]);
+        if (!cancelled) {
+          setApiJobs((jobsRes.opportunities || []).map(mapJobToOpportunity));
+          const applied = (appsRes.applications || [])
+            .filter((a) => a.submitted)
+            .map((a) => a.opportunity_id);
+          setAppliedIds(applied);
+        }
+      } catch {
+        if (!cancelled) setApiJobs([]);
+      } finally {
+        if (!cancelled) setLoadingJobs(false);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [searchTerm]);
 
   // Calculate AI Recommendations
   const recommendations = useMemo(() => {
+    if (!isMockMode()) return apiJobs;
     return getPersonalizedRecommendations(userPrefs);
-  }, [userPrefs]);
+  }, [userPrefs, apiJobs]);
 
   // Filter & Sort Logic
   const filteredOpportunities = useMemo(() => {
@@ -44,7 +75,7 @@ export default function JobsInternships() {
         const matchesSearch =
           item.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
           item.company.toLowerCase().includes(searchTerm.toLowerCase()) ||
-          item.skills.some(s => s.toLowerCase().includes(searchTerm.toLowerCase()));
+          (item.skills || []).some(s => s.toLowerCase().includes(searchTerm.toLowerCase()));
 
         const matchesType = selectedType === 'All' || item.type === selectedType;
         const matchesMode = selectedMode === 'All' || item.workMode === selectedMode;
@@ -87,9 +118,18 @@ export default function JobsInternships() {
 
   const handleApply = (id) => {
     if (!appliedIds.includes(id)) {
-      setAppliedIds(prev => [...prev, id]);
+      setAppliedIds((prev) => [...prev, id]);
     }
   };
+
+  if (loadingJobs) {
+    return (
+      <div className="flex items-center justify-center p-20">
+        <Loader2 className="w-8 h-8 text-blue-500 animate-spin" />
+        <span className="ml-3 text-sm text-subtext">Loading job openings from companies...</span>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">

@@ -1,0 +1,133 @@
+from datetime import datetime, timedelta, timezone
+from typing import Optional
+from bson import ObjectId
+import bcrypt
+from jose import JWTError, jwt
+from app.config import settings
+from app.database import get_database
+
+ROLE_ALIASES = {
+    "industry": "company",
+    "company": "company",
+}
+
+REGISTERABLE_ROLES = {"student", "company", "academician", "institution", "mentor"}
+
+
+def normalize_role(role: str) -> str:
+    return ROLE_ALIASES.get(role, role)
+
+
+def hash_password(password: str) -> str:
+    return bcrypt.hashpw(password.encode("utf-8"), bcrypt.gensalt()).decode("utf-8")
+
+
+def verify_password(plain: str, hashed: str) -> bool:
+    try:
+        return bcrypt.checkpw(plain.encode("utf-8"), hashed.encode("utf-8"))
+    except Exception:
+        return False
+
+
+def create_access_token(data: dict, expires_delta: Optional[timedelta] = None) -> str:
+    to_encode = data.copy()
+    expire = datetime.now(timezone.utc) + (
+        expires_delta or timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
+    )
+    to_encode.update({"exp": expire})
+    return jwt.encode(to_encode, settings.SECRET_KEY, algorithm=settings.ALGORITHM)
+
+
+def decode_token(token: str) -> Optional[dict]:
+    try:
+        return jwt.decode(token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])
+    except JWTError:
+        return None
+
+
+def serialize_user(doc: dict) -> dict:
+    if not doc:
+        return {}
+    user = {
+        "id": str(doc["_id"]),
+        "name": doc.get("name", ""),
+        "email": doc.get("email", ""),
+        "role": doc.get("role", ""),
+        "avatar": doc.get("avatar"),
+    }
+    for field in (
+        "college",
+        "degree",
+        "year",
+        "cgpa",
+        "skills",
+        "profileCompleteness",
+        "organization",
+        "industry",
+        "institution",
+        "institution_id",
+        "institution_name",
+        "department",
+        "designation",
+    ):
+        if field in doc:
+            user[field] = doc[field]
+    return user
+
+
+async def get_user_by_email(email: str) -> Optional[dict]:
+    db = await get_database()
+    return await db.users.find_one({"email": email.lower()})
+
+
+async def get_user_by_id(user_id: str) -> Optional[dict]:
+    db = await get_database()
+    try:
+        doc = await db.users.find_one({"_id": ObjectId(user_id)})
+    except Exception:
+        doc = await db.users.find_one({"_id": user_id})
+    if not doc:
+        doc = await db.users.find_one({"_id": str(user_id)})
+    return serialize_user(doc) if doc else None
+
+
+async def create_user(
+    name: str,
+    email: str,
+    password: str,
+    role: str,
+    extra: Optional[dict] = None,
+) -> dict:
+    db = await get_database()
+    role = normalize_role(role)
+    if role not in REGISTERABLE_ROLES:
+        raise ValueError(f"Registration is not available for role '{role}'")
+    if len(password) < 6:
+        raise ValueError("Password must be at least 6 characters")
+    existing = await get_user_by_email(email)
+    if existing:
+        raise ValueError("Email already registered")
+
+    doc = {
+        "name": name,
+        "email": email.lower(),
+        "password_hash": hash_password(password),
+        "role": role,
+        "created_at": datetime.now(timezone.utc).isoformat(),
+    }
+    if extra:
+        doc.update(extra)
+
+    result = await db.users.insert_one(doc)
+    inserted_id = result.inserted_id
+    doc["_id"] = inserted_id if isinstance(inserted_id, str) else str(inserted_id)
+    return serialize_user(doc)
+
+
+async def authenticate_user(email: str, password: str, role: str) -> Optional[dict]:
+    db = await get_database()
+    role = normalize_role(role)
+    doc = await db.users.find_one({"email": email.lower(), "role": role})
+    if not doc or not verify_password(password, doc.get("password_hash", "")):
+        return None
+    return serialize_user(doc)

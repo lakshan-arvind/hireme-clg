@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard, Building2, Briefcase, Users, Sparkles, UserCheck,
   Calendar, Award, TrendingUp, Bell, LogOut, Sun, Moon, Menu, X,
-  ChevronDown
+  ChevronDown, FileText
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { COMPANY_PROFILE, COMPANY_NOTIFICATIONS } from '../../data/companyMockData';
@@ -12,6 +12,7 @@ import { COMPANY_PROFILE, COMPANY_NOTIFICATIONS } from '../../data/companyMockDa
 import CompanyHome from './company/CompanyHome';
 import OrganizationProfile from './company/OrganizationProfile';
 import OpportunityManagement from './company/OpportunityManagement';
+import PostedJobsDashboard from './company/PostedJobsDashboard';
 import CandidateSearch from './company/CandidateSearch';
 import AiCandidateRecommendation from './company/AiCandidateRecommendation';
 import RecruitmentPipelineKanban from './company/RecruitmentPipelineKanban';
@@ -20,12 +21,15 @@ import PlacementTracker from './company/PlacementTracker';
 import IndustryAnalytics from './company/IndustryAnalytics';
 import CompanyNotifications from './company/CompanyNotifications';
 import CandidateDetailModal from './company/CandidateDetailModal';
+import { updateApplicationStage } from '../../services/applicationService';
+import { isMockMode } from '../../services/apiClient';
 
 const NAV_GROUPS = [
   {
     label: 'Overview',
     items: [
       { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
+      { id: 'jobs-posted', label: 'Jobs Posted', icon: FileText, highlight: true },
       { id: 'notifications', label: 'Notifications', icon: Bell, badge: true },
     ],
   },
@@ -56,6 +60,7 @@ const NAV_GROUPS = [
 
 const PAGE_TITLES = {
   dashboard: 'Industry Dashboard',
+  'jobs-posted': 'Jobs Posted & Applicant Tracking',
   notifications: 'Company Notifications',
   profile: 'Organization Profile Manager',
   opportunities: 'Opportunity Management & Posting',
@@ -284,6 +289,12 @@ export default function CompanyDashboard({ theme, onToggleTheme }) {
               setSelectedCandidate={setSelectedCandidateModal}
             />
           )}
+          {activeTab === 'jobs-posted' && (
+            <PostedJobsDashboard
+              setActiveTab={setActiveTab}
+              setSelectedCandidate={setSelectedCandidateModal}
+            />
+          )}
           {activeTab === 'profile' && <OrganizationProfile />}
           {activeTab === 'opportunities' && <OpportunityManagement />}
           {activeTab === 'candidates' && (
@@ -313,9 +324,15 @@ export default function CompanyDashboard({ theme, onToggleTheme }) {
           <CandidateDetailModal
             candidate={selectedCandidateModal}
             onClose={() => setSelectedCandidateModal(null)}
-            onUpdateStage={(id, newStage) => {
-              // Update selected candidate stage
-              setSelectedCandidateModal(prev => prev ? { ...prev, stage: newStage } : null);
+            onUpdateStage={async (id, newStage) => {
+              if (!isMockMode()) {
+                try {
+                  await updateApplicationStage(id, newStage);
+                } catch {
+                  return;
+                }
+              }
+              setSelectedCandidateModal((prev) => (prev ? { ...prev, stage: newStage } : null));
             }}
           />
         )}

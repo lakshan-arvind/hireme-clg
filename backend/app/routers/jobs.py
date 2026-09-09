@@ -1,62 +1,207 @@
-from fastapi import APIRouter
-from pydantic import BaseModel
+from datetime import datetime, timezone
 from typing import List, Optional
+from bson import ObjectId
+from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel
+from app.database import get_database
+from app.dependencies import get_current_user, require_roles, get_optional_user
+from app.services.ai_assessment_service import analyze_resume_vs_job
 
 router = APIRouter()
+
+RECRUITMENT_STAGES = [
+    "Applied", "Screening", "Shortlisted", "Interview", "Selected", "Rejected", "Placed"
+]
+
+
+class SkillRequirements(BaseModel):
+    mandatory_skills: List[str] = []
+    preferred_skills: List[str] = []
+    proficiency_level: str = "Intermediate"
+    qualification: str = ""
+    certifications: List[str] = []
+    experience: str = ""
+    soft_skills: List[str] = []
+
 
 class JobPost(BaseModel):
     title: str
     description: str
-    required_skills: List[str]
-    location: str
+    required_skills: List[str] = []
+    location: str = "Remote"
     salary: Optional[str] = None
-    opportunity_type: str  # job | internship | apprenticeship | project
+    opportunity_type: str = "job"
+    classification: str = "Entry-level job"
+    category: str = ""
+    work_mode: str = "Hybrid"
+    duration: str = "Full Time"
+    deadline: str = ""
+    responsibilities: List[str] = []
+    skill_requirements: Optional[SkillRequirements] = None
+
+
+def _serialize_job(doc: dict) -> dict:
+    return {
+        "id": str(doc["_id"]),
+        "title": doc.get("title", ""),
+        "description": doc.get("description", ""),
+        "company": doc.get("company_name", ""),
+        "company_id": doc.get("company_id", ""),
+        "required_skills": doc.get("required_skills", []),
+        "skills": doc.get("required_skills", []),
+        "location": doc.get("location", ""),
+        "salary": doc.get("salary", ""),
+        "package": doc.get("salary", ""),
+        "opportunity_type": doc.get("opportunity_type", "job"),
+        "type": _map_type(doc.get("opportunity_type", "job")),
+        "classification": doc.get("classification", ""),
+        "category": doc.get("category", ""),
+        "work_mode": doc.get("work_mode", "Hybrid"),
+        "workMode": doc.get("work_mode", "Hybrid"),
+        "duration": doc.get("duration", ""),
+        "deadline": doc.get("deadline", ""),
+        "status": doc.get("status", "Active"),
+        "applicants_count": doc.get("applicants_count", 0),
+        "applicantsCount": doc.get("applicants_count", 0),
+        "responsibilities": doc.get("responsibilities", []),
+        "overview": doc.get("description", ""),
+        "skill_requirements": doc.get("skill_requirements", {}),
+        "skillRequirements": {
+            "mandatorySkills": doc.get("skill_requirements", {}).get("mandatory_skills", doc.get("required_skills", [])),
+            "preferredSkills": doc.get("skill_requirements", {}).get("preferred_skills", []),
+            "proficiencyLevel": doc.get("skill_requirements", {}).get("proficiency_level", "Intermediate"),
+            "qualification": doc.get("skill_requirements", {}).get("qualification", ""),
+            "experience": doc.get("skill_requirements", {}).get("experience", "0-2 Years"),
+            "softSkills": doc.get("skill_requirements", {}).get("soft_skills", []),
+        },
+        "created_at": doc.get("created_at", ""),
+        "industry": doc.get("industry", "Technology"),
+        "experience": doc.get("skill_requirements", {}).get("experience", "0-2 Years") if doc.get("skill_requirements") else "0-2 Years",
+        "logo": "🏢",
+        "match_score": 85,
+        "matchPercentage": 85,
+    }
+
+
+def _map_type(opp_type: str) -> str:
+    mapping = {
+        "job": "Full-time Job",
+        "internship": "Internship",
+        "apprenticeship": "Apprenticeship",
+        "project": "Live Project",
+    }
+    return mapping.get(opp_type, "Full-time Job")
+
+
+def _calc_match(job_skills: list, student_skills: list) -> int:
+    if not job_skills:
+        return 75
+    student_set = {s.lower() for s in student_skills}
+    matched = sum(1 for s in job_skills if any(s.lower() in us or us in s.lower() for us in student_set))
+    return round((matched / len(job_skills)) * 100)
+
 
 @router.get("/jobs")
-async def list_jobs(skip: int = 0, limit: int = 20):
-    """List all available jobs and internships (FRD FR-15, FR-17)."""
-    return {
-        "total": 2,
-        "opportunities": [
-            {
-                "id": "job_001",
-                "type": "job",
-                "title": "Associate AI Engineer",
-                "company": "TechCorp AI Labs",
-                "required_skills": ["Python", "PyTorch", "FastAPI"],
-                "salary": "12 LPA",
-                "location": "Bangalore",
-                "match_score": 96
-            },
-            {
-                "id": "int_002",
-                "type": "internship",
-                "title": "Backend Systems Apprentice",
-                "company": "CloudScale Systems",
-                "required_skills": ["Docker", "AWS", "Python"],
-                "stipend": "25,000/month",
-                "location": "Remote",
-                "match_score": 89
-            }
-        ]
-    }
+async def list_jobs(
+    skip: int = 0,
+    limit: int = 50,
+    search: str = "",
+    opportunity_type: str = "",
+    user=Depends(get_optional_user),
+):
+    db = await get_database()
+    query = {"status": "Active"}
+    if opportunity_type:
+        query["opportunity_type"] = opportunity_type
+
+    cursor = db.jobs.find(query).sort("created_at", -1).skip(skip).limit(limit)
+    opportunities = []
+    student_skills = user.get("skills", []) if user and user.get("role") == "student" else []
+
+    async for doc in cursor:
+        job = _serialize_job(doc)
+        if search:
+            hay = f"{job['title']} {job['company']} {' '.join(job['required_skills'])}".lower()
+            if search.lower() not in hay:
+                continue
+        if student_skills:
+            score = _calc_match(job["required_skills"], student_skills)
+            job["match_score"] = score
+            job["matchPercentage"] = score
+        opportunities.append(job)
+
+    total = await db.jobs.count_documents(query)
+    return {"total": total, "opportunities": opportunities}
+
+
+@router.get("/jobs/{job_id}")
+async def get_job(job_id: str, user=Depends(get_optional_user)):
+    db = await get_database()
+    try:
+        doc = await db.jobs.find_one({"_id": ObjectId(job_id)})
+    except Exception:
+        raise HTTPException(status_code=404, detail="Job not found")
+    if not doc:
+        raise HTTPException(status_code=404, detail="Job not found")
+    job = _serialize_job(doc)
+    if user and user.get("role") == "student":
+        score = _calc_match(job["required_skills"], user.get("skills", []))
+        job["match_score"] = score
+        job["matchPercentage"] = score
+    return job
+
 
 @router.post("/jobs")
-async def create_job(job: JobPost):
-    """Industry posts a new job/internship/project (FRD FR-15)."""
-    return {
-        "status": "created",
-        "job_id": "job_sim_003",
-        "title": job.title,
-        "type": job.opportunity_type
-    }
+async def create_job(job: JobPost, user=Depends(require_roles("company", "industry"))):
+    db = await get_database()
+    skill_req = job.skill_requirements.model_dump() if job.skill_requirements else {}
+    all_skills = list(job.required_skills)
+    if skill_req.get("mandatory_skills"):
+        all_skills.extend(skill_req["mandatory_skills"])
+    all_skills = list(dict.fromkeys([s.strip() for s in all_skills if s.strip()]))
 
-@router.post("/apply/{opportunity_id}")
-async def apply_for_opportunity(opportunity_id: str, student_id: str):
-    """Student applies for a job or internship (FRD FR-18)."""
-    return {
-        "status": "applied",
-        "application_id": "app_sim_2026",
-        "opportunity_id": opportunity_id,
-        "stage": "Applied"
+    doc = {
+        "title": job.title,
+        "description": job.description,
+        "required_skills": all_skills,
+        "location": job.location,
+        "salary": job.salary or "",
+        "opportunity_type": job.opportunity_type,
+        "classification": job.classification,
+        "category": job.category,
+        "work_mode": job.work_mode,
+        "duration": job.duration,
+        "deadline": job.deadline,
+        "responsibilities": job.responsibilities,
+        "skill_requirements": skill_req,
+        "company_id": user["id"],
+        "company_name": user.get("organization", user.get("name", "Company")),
+        "industry": user.get("industry", "Technology"),
+        "status": "Active",
+        "applicants_count": 0,
+        "created_at": datetime.now(timezone.utc).isoformat(),
     }
+    result = await db.jobs.insert_one(doc)
+    return {"status": "created", "job_id": str(result.inserted_id), "job": _serialize_job({**doc, "_id": result.inserted_id})}
+
+
+@router.get("/my-postings")
+async def my_postings(user=Depends(require_roles("company", "industry"))):
+    db = await get_database()
+    cursor = db.jobs.find({"company_id": user["id"]}).sort("created_at", -1)
+    items = []
+    async for doc in cursor:
+        items.append(_serialize_job(doc))
+    return {"opportunities": items, "total": len(items)}
+
+
+@router.delete("/jobs/{job_id}")
+async def delete_job(job_id: str, user=Depends(require_roles("company", "industry"))):
+    db = await get_database()
+    try:
+        result = await db.jobs.delete_one({"_id": ObjectId(job_id), "company_id": user["id"]})
+    except Exception:
+        raise HTTPException(status_code=404, detail="Job not found")
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Job not found or not authorized")
+    return {"status": "deleted"}
