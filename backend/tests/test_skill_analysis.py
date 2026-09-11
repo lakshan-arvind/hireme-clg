@@ -1,0 +1,108 @@
+"""Skill analysis journey API smoke tests."""
+import pytest
+from io import BytesIO
+from docx import Document
+from fastapi.testclient import TestClient
+
+from main import app
+from app.database import db
+
+
+def _resume_bytes():
+    doc = Document()
+    doc.add_paragraph("Python React Machine Learning FastAPI Docker experience")
+    buf = BytesIO()
+    doc.save(buf)
+    return buf.getvalue()
+
+
+@pytest.fixture
+def client(tmp_path, monkeypatch):
+    data_dir = tmp_path / "data_store"
+    upload_dir = tmp_path / "uploads"
+    upload_dir.mkdir(parents=True)
+    data_dir.mkdir(parents=True)
+    monkeypatch.setattr("app.services.local_store.DATA_DIR", data_dir)
+    monkeypatch.setattr("app.services.resume_storage.settings.RESUME_UPLOAD_DIR", str(upload_dir))
+    monkeypatch.setattr("app.config.settings.RESUME_UPLOAD_DIR", str(upload_dir))
+    monkeypatch.setattr("app.config.settings.MONGODB_URL", "mongodb://invalid:27017")
+    db.client = None
+    db.use_local = True
+    with TestClient(app) as c:
+        yield c
+
+
+def _student_token(client):
+    res = client.post(
+        "/api/v1/auth/login",
+        json={"email": "student@hireme.ai", "password": "student123", "role": "student"},
+    )
+    assert res.status_code == 200
+    return res.json()["access_token"]
+
+
+def test_skill_analysis_flow(client):
+    token = _student_token(client)
+    headers = {"Authorization": f"Bearer {token}"}
+
+    start = client.post("/api/v1/skill-analysis/sessions", headers=headers)
+    assert start.status_code == 200
+    session_id = start.json()["session_id"]
+
+    patch = client.patch(
+        f"/api/v1/skill-analysis/sessions/{session_id}/interests",
+        headers=headers,
+        json={"interests": ["Full-Stack Web Development"], "target_roles": ["Software Engineer"]},
+    )
+    assert patch.status_code == 200
+
+    files = {"file": ("resume.docx", _resume_bytes(), "application/vnd.openxmlformats-officedocument.wordprocessingml.document")}
+    up = client.post(f"/api/v1/skill-analysis/sessions/{session_id}/resume", headers=headers, files=files)
+    assert up.status_code == 200
+
+    gen = client.post(f"/api/v1/skill-analysis/sessions/{session_id}/generate-assessment", headers=headers)
+    assert gen.status_code == 200
+    assessment = gen.json()["assessment"]
+    assert assessment.get("mcq")
+
+    mcq_answers = {q["id"]: 0 for q in assessment["mcq"]}
+    client.post(
+        f"/api/v1/skill-analysis/sessions/{session_id}/submit/mcq",
+        headers=headers,
+        json={"answers": mcq_answers},
+    )
+
+    coding = {
+        q["id"]: "def two_sum(nums, target):\n    seen = {}\n    for i, n in enumerate(nums):\n        if target - n in seen:\n            return [seen[target - n], i]\n        seen[n] = i\n    return []\n"
+        if "two_sum" in q.get("question", "")
+        else "def is_palindrome(s):\n    return s == s[::-1]\n"
+        for q in assessment.get("coding", [])
+    }
+    iv_start = client.post(
+        f"/api/v1/skill-analysis/sessions/{session_id}/submit/coding",
+        headers=headers,
+        json={"answers": coding},
+    )
+    assert iv_start.status_code == 200
+    question = iv_start.json()["interview"]["question"]
+    assert question
+
+    for _ in range(3):
+        resp = client.post(
+            f"/api/v1/skill-analysis/sessions/{session_id}/interview/respond",
+            headers=headers,
+            json={"transcript": "I built a scalable project using modern stack with metrics and tests.", "question": question},
+        )
+        assert resp.status_code == 200
+        if resp.json()["interview"].get("completed"):
+            report = resp.json().get("report")
+            assert report
+            assert "overall_score" in report
+            assert report.get("performance_report") is not None
+            assert "eligible_companies" in report
+            assert "improvement_areas_for_opportunities" in report
+            assert report.get("skill_gaps")
+            assert report.get("course_recommendations")
+            assert report.get("skill_profile_update")
+            break
+        question = resp.json()["interview"].get("question") or question

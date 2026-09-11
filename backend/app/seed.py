@@ -128,3 +128,4 @@ async def ensure_indexes():
     await db.applications.create_index("opportunity_id")
     await db.applications.create_index("company_id")
     await db.notifications.create_index("user_id")
+    await db.skill_analysis_sessions.create_index("student_id")

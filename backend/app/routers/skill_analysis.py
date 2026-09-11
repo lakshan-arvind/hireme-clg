@@ -1,0 +1,340 @@
+from datetime import datetime, timezone
+from typing import List, Optional
+
+from bson import ObjectId
+from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
+from pydantic import BaseModel, Field
+
+from app.database import get_database
+from app.dependencies import require_roles
+from app.services import resume_storage
+from app.services.resume_parser import parse_resume
+from app.config import settings
+from app.services.skill_journey_service import (
+    INTEREST_PRESETS,
+    build_personalized_assessment,
+    finalize_session,
+    new_session_doc,
+    next_interview_turn,
+    strip_hidden_assessment,
+)
+
+router = APIRouter()
+
+
+class InterestsUpdate(BaseModel):
+    interests: List[str] = Field(default_factory=list)
+    target_roles: List[str] = Field(default_factory=list)
+
+
+class McqAnswers(BaseModel):
+    answers: dict
+
+
+class CodingAnswers(BaseModel):
+    answers: dict
+
+
+class InterviewAnswer(BaseModel):
+    transcript: str = ""
+    question: str = ""
+
+
+async def _find_session(db, session_id: str, student_id: str):
+    doc = await db.skill_analysis_sessions.find_one({"_id": session_id, "student_id": student_id})
+    if doc:
+        return doc
+    try:
+        return await db.skill_analysis_sessions.find_one({"_id": ObjectId(session_id), "student_id": student_id})
+    except Exception:
+        return None
+
+
+async def _save_session(db, session_id: str, student_id: str, updates: dict):
+    updates["updated_at"] = datetime.now(timezone.utc).isoformat()
+    res = await db.skill_analysis_sessions.update_one(
+        {"_id": session_id, "student_id": student_id},
+        {"$set": updates},
+    )
+    if res.modified_count:
+        return await _find_session(db, session_id, student_id)
+    try:
+        await db.skill_analysis_sessions.update_one(
+            {"_id": ObjectId(session_id), "student_id": student_id},
+            {"$set": updates},
+        )
+    except Exception:
+        pass
+    return await _find_session(db, session_id, student_id)
+
+
+@router.get("/interest-presets")
+async def list_interest_presets(user=Depends(require_roles("student"))):
+    return {"presets": INTEREST_PRESETS}
+
+
+@router.post("/sessions")
+async def start_skill_analysis(user=Depends(require_roles("student"))):
+    db = await get_database()
+    doc = new_session_doc(user["id"], user.get("name", "Student"))
+    result = await db.skill_analysis_sessions.insert_one(doc)
+    session_id = str(result.inserted_id)
+    return {"session_id": session_id, "step": "interests", "status": "started"}
+
+
+@router.get("/sessions/{session_id}")
+async def get_session(session_id: str, user=Depends(require_roles("student"))):
+    db = await get_database()
+    doc = await _find_session(db, session_id, user["id"])
+    if not doc:
+        raise HTTPException(status_code=404, detail="Session not found")
+    assessment_public = strip_hidden_assessment(doc.get("assessment") or {}) if doc.get("assessment") else None
+    return {
+        "session_id": str(doc["_id"]),
+        "step": doc.get("step", "interests"),
+        "status": doc.get("status", "started"),
+        "interests": doc.get("interests", []),
+        "target_roles": doc.get("target_roles", []),
+        "resume_skills": doc.get("resume_skills", []),
+        "has_resume": bool(doc.get("resume_analysis")),
+        "assessment": assessment_public,
+        "report": doc.get("report"),
+        "interview_turn": doc.get("interview_index", 0),
+    }
+
+
+@router.patch("/sessions/{session_id}/interests")
+async def update_interests(session_id: str, body: InterestsUpdate, user=Depends(require_roles("student"))):
+    if not body.interests:
+        raise HTTPException(status_code=400, detail="Select at least one interest area")
+    db = await get_database()
+    doc = await _find_session(db, session_id, user["id"])
+    if not doc:
+        raise HTTPException(status_code=404, detail="Session not found")
+    updated = await _save_session(
+        db,
+        session_id,
+        user["id"],
+        {
+            "interests": body.interests,
+            "target_roles": body.target_roles,
+            "step": "resume",
+        },
+    )
+    return {"session_id": session_id, "step": updated.get("step"), "interests": updated.get("interests")}
+
+
+@router.post("/sessions/{session_id}/resume")
+async def upload_session_resume(
+    session_id: str,
+    file: UploadFile = File(...),
+    user=Depends(require_roles("student")),
+):
+    db = await get_database()
+    doc = await _find_session(db, session_id, user["id"])
+    if not doc:
+        raise HTTPException(status_code=404, detail="Session not found")
+
+    if not file.filename:
+        raise HTTPException(status_code=400, detail="Filename is required")
+    ext = file.filename.lower().rsplit(".", 1)[-1] if "." in file.filename else ""
+    if ext not in {"pdf", "doc", "docx"}:
+        raise HTTPException(status_code=400, detail="Supported formats: pdf, doc, docx")
+
+    content = await file.read()
+    max_bytes = settings.MAX_UPLOAD_SIZE_MB * 1024 * 1024
+    if len(content) > max_bytes:
+        raise HTTPException(status_code=400, detail=f"File exceeds {settings.MAX_UPLOAD_SIZE_MB}MB limit")
+
+    target_role = doc.get("target_roles", [""])[0] if doc.get("target_roles") else "Software Engineer"
+    analysis = parse_resume(content, file.filename, target_role=target_role)
+    record = resume_storage.save_resume_file(user["id"], file.filename, content)
+    resume_storage.save_analysis(user["id"], analysis)
+
+    skills = analysis.get("technical_skills", [])
+    await _save_session(
+        db,
+        session_id,
+        user["id"],
+        {
+            "resume_analysis": analysis,
+            "resume_skills": skills,
+            "resume_file": record.get("stored_filename"),
+            "step": "assessment_build",
+        },
+    )
+    return {
+        "session_id": session_id,
+        "parsed_skills": skills,
+        "ats_score": analysis.get("ats_score"),
+        "step": "assessment_build",
+    }
+
+
+@router.post("/sessions/{session_id}/use-existing-resume")
+async def use_existing_resume(session_id: str, user=Depends(require_roles("student"))):
+    db = await get_database()
+    doc = await _find_session(db, session_id, user["id"])
+    if not doc:
+        raise HTTPException(status_code=404, detail="Session not found")
+
+    record = resume_storage.get_resume_record(user["id"])
+    if not record or not record.get("analysis"):
+        raise HTTPException(status_code=404, detail="Upload a resume first from Resume page or here")
+
+    analysis = record["analysis"]
+    skills = analysis.get("technical_skills", [])
+    await _save_session(
+        db,
+        session_id,
+        user["id"],
+        {
+            "resume_analysis": analysis,
+            "resume_skills": skills,
+            "step": "assessment_build",
+        },
+    )
+    return {"session_id": session_id, "parsed_skills": skills, "step": "assessment_build"}
+
+
+@router.post("/sessions/{session_id}/generate-assessment")
+async def generate_session_assessment(session_id: str, user=Depends(require_roles("student"))):
+    db = await get_database()
+    doc = await _find_session(db, session_id, user["id"])
+    if not doc:
+        raise HTTPException(status_code=404, detail="Session not found")
+    if not doc.get("interests"):
+        raise HTTPException(status_code=400, detail="Complete interests step first")
+
+    assessment = await build_personalized_assessment(doc.get("interests", []), doc.get("resume_skills", []))
+    updated = await _save_session(
+        db,
+        session_id,
+        user["id"],
+        {
+            "assessment": assessment,
+            "step": "mcq",
+            "status": "in_progress",
+            "interview_index": 0,
+            "interview_transcript": [],
+            "answers": {"mcq": {}, "coding": {}, "interview": {}},
+        },
+    )
+    return {
+        "session_id": session_id,
+        "assessment": strip_hidden_assessment(updated.get("assessment", {})),
+        "focus_skills": assessment.get("focus_skills", []),
+    }
+
+
+@router.post("/sessions/{session_id}/submit/mcq")
+async def submit_mcq(session_id: str, body: McqAnswers, user=Depends(require_roles("student"))):
+    db = await get_database()
+    doc = await _find_session(db, session_id, user["id"])
+    if not doc or not doc.get("assessment"):
+        raise HTTPException(status_code=404, detail="Assessment not ready")
+
+    answers = doc.get("answers") or {"mcq": {}, "coding": {}, "interview": {}}
+    answers["mcq"] = body.answers
+    updated = await _save_session(db, session_id, user["id"], {"answers": answers, "step": "coding"})
+    return {"session_id": session_id, "step": "coding"}
+
+
+@router.post("/sessions/{session_id}/submit/coding")
+async def submit_coding(session_id: str, body: CodingAnswers, user=Depends(require_roles("student"))):
+    db = await get_database()
+    doc = await _find_session(db, session_id, user["id"])
+    if not doc or not doc.get("assessment"):
+        raise HTTPException(status_code=404, detail="Assessment not ready")
+
+    answers = doc.get("answers") or {"mcq": {}, "coding": {}, "interview": {}}
+    answers["coding"] = body.answers
+    updated = await _save_session(
+        db,
+        session_id,
+        user["id"],
+        {"answers": answers, "step": "interview", "interview_index": 0, "interview_transcript": []},
+    )
+    first = await next_interview_turn(updated, answer_text="")
+    await _save_session(
+        db,
+        session_id,
+        user["id"],
+        {
+            "interview_transcript": updated.get("interview_transcript", []),
+            "interview_index": updated.get("interview_index", 0),
+        },
+    )
+    return {"session_id": session_id, "step": "interview", "interview": first}
+
+
+@router.post("/sessions/{session_id}/interview/respond")
+async def interview_respond(session_id: str, body: InterviewAnswer, user=Depends(require_roles("student"))):
+    db = await get_database()
+    doc = await _find_session(db, session_id, user["id"])
+    if not doc:
+        raise HTTPException(status_code=404, detail="Session not found")
+
+    transcript = doc.get("interview_transcript") or []
+    if transcript and body.transcript:
+        transcript[-1]["answer"] = body.transcript
+
+    doc["interview_transcript"] = transcript
+    turn = await next_interview_turn(doc, answer_text=body.transcript)
+    updates = {
+        "interview_transcript": doc.get("interview_transcript", []),
+        "interview_index": doc.get("interview_index", 0),
+    }
+    if turn.get("completed"):
+        updates["step"] = "report_pending"
+    doc = await _save_session(db, session_id, user["id"], updates) or doc
+
+    if turn.get("completed"):
+        jobs = await db.jobs.find({}).to_list(length=200)
+        report = await finalize_session(doc, jobs)
+        await _save_session(
+            db,
+            session_id,
+            user["id"],
+            {"report": report, "step": "report", "status": "completed"},
+        )
+        turn["report"] = report
+        return {"session_id": session_id, "interview": turn, "report": report}
+
+    return {"session_id": session_id, "interview": turn}
+
+
+@router.post("/sessions/{session_id}/finalize")
+async def finalize_report(session_id: str, user=Depends(require_roles("student"))):
+    db = await get_database()
+    doc = await _find_session(db, session_id, user["id"])
+    if not doc:
+        raise HTTPException(status_code=404, detail="Session not found")
+    if doc.get("report"):
+        return {"session_id": session_id, "report": doc["report"]}
+
+    jobs = await db.jobs.find({}).to_list(length=200)
+    report = await finalize_session(doc, jobs)
+    await _save_session(
+        db,
+        session_id,
+        user["id"],
+        {"report": report, "step": "report", "status": "completed"},
+    )
+    return {"session_id": session_id, "report": report}
+
+
+@router.get("/sessions/{session_id}/matched-jobs")
+async def matched_jobs(session_id: str, user=Depends(require_roles("student"))):
+    db = await get_database()
+    doc = await _find_session(db, session_id, user["id"])
+    if not doc:
+        raise HTTPException(status_code=404, detail="Session not found")
+    report = doc.get("report") or {}
+    return {
+        "session_id": session_id,
+        "eligible_companies": report.get("eligible_companies", []),
+        "companies_unlock_with_improvement": report.get("companies_unlock_with_improvement", []),
+        "improvement_areas": report.get("improvement_areas_for_opportunities", []),
+        "performance_report": report.get("performance_report"),
+    }

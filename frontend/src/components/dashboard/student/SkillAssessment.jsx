@@ -1,142 +1,343 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Brain, AlertCircle, Loader2 } from 'lucide-react';
+import { useAuth } from '../../../context/AuthContext';
+import { validateFile } from '../../../utils/validation';
 import {
-  Brain, CheckCircle2, Clock, Play, Award, Zap, BarChart2, AlertCircle, RefreshCw, ChevronRight
-} from 'lucide-react';
-import { SKILLS } from '../../../data/studentMockData';
+  startSkillAnalysisSession,
+  getInterestPresets,
+  updateInterests,
+  uploadSessionResume,
+  useExistingResume,
+  generateSessionAssessment,
+  submitMcq,
+  submitCoding,
+  respondInterview,
+  finalizeReport,
+} from '../../../services/skillAnalysisService';
+import { saveReportToLocalProfile } from '../../../services/skillProfileService';
+import AssessmentReportView from './skillAssessment/AssessmentReportView';
+import {
+  JourneyStepper,
+  IntroHero,
+  InterestsPicker,
+  ResumeDropzone,
+  McqWizard,
+  CodingStudio,
+  InterviewStudio,
+} from './skillAssessment/AssessmentFlowUI';
 
-const ASSESSMENTS = [
-  { id: 1, title: 'Python Advanced Concepts & OOP', category: 'Technical', duration: '30 mins', questions: 25, difficulty: 'Advanced', score: 92, status: 'Passed', icon: Brain, color: 'blue' },
-  { id: 2, title: 'Machine Learning & Neural Networks', category: 'Domain', duration: '45 mins', questions: 35, difficulty: 'Intermediate', score: 78, status: 'Passed', icon: Zap, color: 'purple' },
-  { id: 3, title: 'System Design & Scalability', category: 'Domain', duration: '40 mins', questions: 30, difficulty: 'Advanced', score: null, status: 'Recommended', icon: BarChart2, color: 'amber' },
-  { id: 4, title: 'React.js & State Management', category: 'Technical', duration: '25 mins', questions: 20, difficulty: 'Intermediate', score: 85, status: 'Passed', icon: Brain, color: 'cyan' },
-  { id: 5, title: 'Cloud Engineering & Docker Basics', category: 'Technical', duration: '30 mins', questions: 25, difficulty: 'Beginner', score: null, status: 'Pending', icon: Clock, color: 'emerald' },
+const DEFAULT_PRESETS = [
+  'Artificial Intelligence / ML',
+  'Full-Stack Web Development',
+  'Cloud & DevOps',
+  'Data Science & Analytics',
 ];
 
 export default function SkillAssessment({ setCurrentPage }) {
-  const [selectedFilter, setSelectedFilter] = useState('All');
-  const [activeQuiz, setActiveQuiz] = useState(null);
+  const { user } = useAuth();
+  const [step, setStep] = useState('intro');
+  const [sessionId, setSessionId] = useState(null);
+  const [presets, setPresets] = useState(DEFAULT_PRESETS);
+  const [selectedInterests, setSelectedInterests] = useState([]);
+  const [customInterest, setCustomInterest] = useState('');
+  const [resumeSkills, setResumeSkills] = useState([]);
+  const [assessment, setAssessment] = useState(null);
+  const [mcqAnswers, setMcqAnswers] = useState({});
+  const [codingAnswers, setCodingAnswers] = useState({});
+  const [interviewQuestion, setInterviewQuestion] = useState('');
+  const [interviewTurn, setInterviewTurn] = useState({ turn: 0, total: 3 });
+  const [answerDraft, setAnswerDraft] = useState('');
+  const [report, setReport] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [listening, setListening] = useState(false);
+  const recognitionRef = useRef(null);
 
-  const filtered = ASSESSMENTS.filter(a => selectedFilter === 'All' || a.status === selectedFilter);
+  useEffect(() => {
+    getInterestPresets().then((r) => {
+      if (r?.presets?.length) setPresets(r.presets);
+    }).catch(() => {});
+  }, []);
+
+  const speak = useCallback((text) => {
+    if (!text || !window.speechSynthesis) return;
+    window.speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.rate = 1;
+    window.speechSynthesis.speak(u);
+  }, []);
+
+  const toggleListen = () => {
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) {
+      setError('Speech recognition is not supported in this browser. Type your answer instead.');
+      return;
+    }
+    if (listening && recognitionRef.current) {
+      recognitionRef.current.stop();
+      setListening(false);
+      return;
+    }
+    const rec = new SR();
+    rec.continuous = false;
+    rec.interimResults = true;
+    rec.onresult = (e) => {
+      const text = Array.from(e.results).map((r) => r[0].transcript).join(' ');
+      setAnswerDraft(text);
+    };
+    rec.onend = () => setListening(false);
+    rec.onerror = () => setListening(false);
+    recognitionRef.current = rec;
+    rec.start();
+    setListening(true);
+  };
+
+  const startJourney = async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const res = await startSkillAnalysisSession();
+      setSessionId(res.session_id);
+      setStep('interests');
+    } catch (e) {
+      setError(e.message || 'Could not start session. Log in as a student and ensure the backend is running.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const toggleInterest = (item) => {
+    setSelectedInterests((prev) =>
+      prev.includes(item) ? prev.filter((x) => x !== item) : [...prev, item]
+    );
+  };
+
+  const saveInterests = async () => {
+    const interests = [...selectedInterests];
+    if (customInterest.trim()) interests.push(customInterest.trim());
+    if (!interests.length) {
+      setError('Select at least one interest.');
+      return;
+    }
+    setLoading(true);
+    setError('');
+    try {
+      await updateInterests(sessionId, interests);
+      setStep('resume');
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const onResumeUpload = async (e) => {
+    const file = e.target.files?.[0];
+    const err = validateFile(file, { allowedTypes: ['pdf', 'doc', 'docx'] });
+    if (err) {
+      setError(err);
+      return;
+    }
+    setLoading(true);
+    setError('');
+    try {
+      const res = await uploadSessionResume(sessionId, file);
+      setResumeSkills(res.parsed_skills || []);
+      await buildAssessment();
+    } catch (ex) {
+      setError(ex.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const skipWithExistingResume = async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const res = await useExistingResume(sessionId);
+      setResumeSkills(res.parsed_skills || []);
+      await buildAssessment();
+    } catch (ex) {
+      setError(ex.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const buildAssessment = async () => {
+    const res = await generateSessionAssessment(sessionId);
+    setAssessment(res.assessment);
+    const starters = {};
+    (res.assessment?.coding || []).forEach((c) => {
+      starters[c.id] = c.starter_code || '';
+    });
+    setCodingAnswers(starters);
+    setStep('mcq');
+  };
+
+  const submitMcqStep = async () => {
+    setLoading(true);
+    setError('');
+    try {
+      await submitMcq(sessionId, mcqAnswers);
+      setStep('coding');
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const submitCodingStep = async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const res = await submitCoding(sessionId, codingAnswers);
+      const iv = res.interview;
+      setInterviewQuestion(iv.question);
+      setInterviewTurn({ turn: iv.turn, total: iv.total_turns });
+      speak(iv.tts_text);
+      setStep('interview');
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const sendInterviewAnswer = async () => {
+    if (!answerDraft.trim()) {
+      setError('Provide an answer (voice or text).');
+      return;
+    }
+    setLoading(true);
+    setError('');
+    try {
+      const res = await respondInterview(sessionId, answerDraft, interviewQuestion);
+      const iv = res.interview;
+      if (iv.completed) {
+        let rep = res.report;
+        if (!rep) {
+          const fin = await finalizeReport(sessionId);
+          rep = fin.report;
+        }
+        setReport(rep);
+        saveReportToLocalProfile(user?.id, rep);
+        setStep('report');
+      } else {
+        setInterviewQuestion(iv.question);
+        setInterviewTurn({ turn: iv.turn, total: iv.total_turns });
+        speak(iv.tts_text);
+        setAnswerDraft('');
+      }
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const showStepper = step !== 'intro';
 
   return (
     <div className="space-y-6">
-      {/* Top Banner */}
-      <div className="glass-card p-6 rounded-2xl border border-slate-200 dark:border-white/10 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-        <div>
-          <h2 className="text-xl font-extrabold text-heading flex items-center gap-2">
-            <Brain className="w-6 h-6 text-purple-500" />
-            AI Skill Assessment Engine
-          </h2>
-          <p className="text-sm text-subtext mt-1">
-            Validate your technical proficiency with adaptive AI tests and earn verified skill badges.
-          </p>
-        </div>
-        <div className="flex items-center gap-4 bg-purple-500/10 px-4 py-2.5 rounded-xl border border-purple-500/20">
-          <Award className="w-5 h-5 text-purple-400" />
+      <div className="glass-card p-5 md:p-6 rounded-2xl border border-slate-200 dark:border-white/10 space-y-4">
+        <div className="flex flex-col gap-4">
           <div>
-            <p className="text-xs text-subtext">Verified Badges</p>
-            <p className="text-sm font-bold text-heading">5 Active Badges</p>
-          </div>
-        </div>
-      </div>
-
-      {/* Filter Tabs */}
-      <div className="flex items-center gap-2 border-b border-slate-200 dark:border-white/10 pb-3">
-        {['All', 'Passed', 'Recommended', 'Pending'].map((f) => (
-          <button
-            key={f}
-            onClick={() => setSelectedFilter(f)}
-            className={`px-4 py-2 rounded-xl text-xs font-semibold transition-all ${
-              selectedFilter === f
-                ? 'bg-purple-600 text-white shadow-lg shadow-purple-500/20'
-                : 'text-subtext hover:bg-slate-100 dark:hover:bg-white/5'
-            }`}
-          >
-            {f} Assessments
-          </button>
-        ))}
-      </div>
-
-      {/* Grid of Assessments */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-        {filtered.map((item) => {
-          const ItemIcon = item.icon;
-          return (
-            <div key={item.id} className="glass-card p-5 rounded-2xl border border-slate-200 dark:border-white/10 flex flex-col justify-between hover:border-purple-500/40 transition-all space-y-4">
-              <div className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <div className="w-10 h-10 rounded-xl bg-purple-500/10 border border-purple-500/20 flex items-center justify-center text-purple-400">
-                    <ItemIcon className="w-5 h-5" />
-                  </div>
-                  <span className={`text-xs font-bold px-2.5 py-1 rounded-full ${
-                    item.status === 'Passed' ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20' :
-                    item.status === 'Recommended' ? 'bg-amber-500/10 text-amber-400 border border-amber-500/20' :
-                    'bg-slate-500/10 text-subtext border border-slate-500/20'
-                  }`}>
-                    {item.status}
-                  </span>
-                </div>
-
-                <div>
-                  <h3 className="font-bold text-heading text-sm line-clamp-1">{item.title}</h3>
-                  <p className="text-xs text-subtext mt-0.5">{item.category} • {item.difficulty}</p>
-                </div>
-
-                <div className="flex items-center gap-4 text-xs text-subtext pt-2 border-t border-slate-200 dark:border-white/5">
-                  <span className="flex items-center gap-1"><Clock className="w-3.5 h-3.5" /> {item.duration}</span>
-                  <span>{item.questions} Questions</span>
-                </div>
-              </div>
-
-              {item.status === 'Passed' ? (
-                <div className="flex items-center justify-between bg-emerald-500/10 p-3 rounded-xl border border-emerald-500/20">
-                  <span className="text-xs text-emerald-400 font-semibold flex items-center gap-1">
-                    <CheckCircle2 className="w-4 h-4" /> Score: {item.score}%
-                  </span>
-                  <button className="text-xs font-bold text-emerald-400 hover:underline">
-                    View Cert
-                  </button>
-                </div>
-              ) : (
-                <button
-                  onClick={() => setActiveQuiz(item)}
-                  className="w-full py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs flex items-center justify-center gap-2 transition-all shadow-md shadow-purple-500/20"
-                >
-                  <Play className="w-3.5 h-3.5 fill-current" />
-                  Start Assessment
-                </button>
-              )}
-            </div>
-          );
-        })}
-      </div>
-
-      {/* Quiz Modal Mock */}
-      {activeQuiz && (
-        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="glass-card max-w-lg w-full p-6 rounded-2xl border border-slate-200 dark:border-white/10 space-y-5 bg-white dark:bg-[#0E1322]">
-            <div className="flex justify-between items-center border-b border-slate-200 dark:border-white/10 pb-3">
-              <h3 className="text-base font-bold text-heading">{activeQuiz.title}</h3>
-              <button onClick={() => setActiveQuiz(null)} className="text-subtext hover:text-heading">✕</button>
-            </div>
-            <p className="text-xs text-subtext">
-              You are about to start a timed adaptive test of {activeQuiz.questions} questions in {activeQuiz.duration}. Ensure stable network connection.
+            <h2 className="text-xl font-extrabold text-heading flex items-center gap-2">
+              <Brain className="w-6 h-6 text-purple-500" />
+              Skill Analysis Studio
+            </h2>
+            <p className="text-sm text-subtext mt-1">
+              Immersive assessment flow with a visual performance dashboard at the end.
             </p>
-            <div className="p-4 rounded-xl bg-purple-500/10 border border-purple-500/20 text-xs text-purple-300 space-y-1">
-              <p className="font-bold">Important Instructions:</p>
-              <p>• Tab switching is monitored by proctoring engine.</p>
-              <p>• Negative marking applies for incorrect answers.</p>
-            </div>
-            <div className="flex gap-3">
-              <button onClick={() => setActiveQuiz(null)} className="flex-1 py-2 rounded-xl bg-slate-200 dark:bg-white/5 text-subtext text-xs font-bold">
-                Cancel
-              </button>
-              <button onClick={() => { alert('Assessment engine initialized. Redirecting to test module...'); setActiveQuiz(null); }} className="flex-1 py-2 rounded-xl bg-purple-600 text-white text-xs font-bold">
-                Begin Now
-              </button>
-            </div>
           </div>
+          {showStepper && <JourneyStepper current={step} />}
         </div>
+        {error && (
+          <div className="flex items-start gap-2 text-xs text-red-400 bg-red-500/10 border border-red-500/20 rounded-xl p-3">
+            <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5" />
+            <span>{error}</span>
+          </div>
+        )}
+        {loading && step !== 'intro' && step !== 'report' && (
+          <div className="flex items-center gap-2 text-xs text-purple-300">
+            <Loader2 className="w-4 h-4 animate-spin" /> Processing…
+          </div>
+        )}
+      </div>
+
+      {step === 'intro' && (
+        <IntroHero onStart={startJourney} loading={loading} user={user} />
+      )}
+
+      {step === 'interests' && (
+        <div className="glass-card p-6 md:p-8 rounded-3xl border border-slate-200 dark:border-white/10">
+          <InterestsPicker
+            presets={presets}
+            selected={selectedInterests}
+            onToggle={toggleInterest}
+            custom={customInterest}
+            onCustom={setCustomInterest}
+            onContinue={saveInterests}
+            loading={loading}
+          />
+        </div>
+      )}
+
+      {step === 'resume' && (
+        <div className="glass-card p-6 md:p-8 rounded-3xl border border-slate-200 dark:border-white/10">
+          <ResumeDropzone
+            onUpload={onResumeUpload}
+            onExisting={skipWithExistingResume}
+            loading={loading}
+            skills={resumeSkills}
+          />
+        </div>
+      )}
+
+      {step === 'mcq' && assessment && (
+        <div className="glass-card p-6 md:p-8 rounded-3xl border border-slate-200 dark:border-white/10">
+          <McqWizard
+            questions={assessment.mcq || []}
+            answers={mcqAnswers}
+            onAnswer={(id, i) => setMcqAnswers((prev) => ({ ...prev, [id]: i }))}
+            onFinish={submitMcqStep}
+            loading={loading}
+          />
+        </div>
+      )}
+
+      {step === 'coding' && assessment && (
+        <CodingStudio
+          problems={assessment.coding || []}
+          answers={codingAnswers}
+          onChange={(id, code) => setCodingAnswers((prev) => ({ ...prev, [id]: code }))}
+          onSubmit={submitCodingStep}
+          loading={loading}
+        />
+      )}
+
+      {step === 'interview' && (
+        <div className="glass-card p-6 md:p-8 rounded-3xl border border-slate-200 dark:border-white/10">
+          <InterviewStudio
+            question={interviewQuestion}
+            turn={interviewTurn.turn}
+            total={interviewTurn.total}
+            answer={answerDraft}
+            onAnswer={setAnswerDraft}
+            onSubmit={sendInterviewAnswer}
+            onSpeak={() => speak(interviewQuestion)}
+            listening={listening}
+            onToggleListen={toggleListen}
+            loading={loading}
+          />
+        </div>
+      )}
+
+      {step === 'report' && report && (
+        <AssessmentReportView report={report} setCurrentPage={setCurrentPage} />
       )}
     </div>
   );

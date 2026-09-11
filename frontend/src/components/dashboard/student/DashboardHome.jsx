@@ -99,12 +99,20 @@ export default function DashboardHome({ setCurrentPage }) {
               CGPA: <strong>{STUDENT.cgpa}</strong> • {JOBS.filter(j => j.applied).length} active applications • {unread.length} new notifications
             </p>
           </div>
-          <button
-            onClick={() => setCurrentPage('jobs')}
-            className="flex-shrink-0 flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white text-blue-600 font-bold text-sm hover:shadow-lg transition-all"
-          >
-            <Zap className="w-4 h-4" /> Explore Jobs & Matching
-          </button>
+          <div className="flex flex-col sm:flex-row gap-2 flex-shrink-0">
+            <button
+              onClick={() => setCurrentPage('skill-assessment')}
+              className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/95 text-purple-700 font-bold text-sm hover:shadow-lg transition-all"
+            >
+              <Brain className="w-4 h-4" /> Analyze My Skills
+            </button>
+            <button
+              onClick={() => setCurrentPage('jobs')}
+              className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white text-blue-600 font-bold text-sm hover:shadow-lg transition-all"
+            >
+              <Zap className="w-4 h-4" /> Explore Jobs & Matching
+            </button>
+          </div>
         </div>
       </div>
 

@@ -1,12 +1,34 @@
-import React, { useState } from 'react';
-import { BarChart3, CheckCircle2, ShieldCheck, Plus, Sparkles, AlertCircle } from 'lucide-react';
+import React, { useState, useEffect, useCallback } from 'react';
+import { BarChart3, ShieldCheck, Plus, Sparkles } from 'lucide-react';
 import { SKILLS } from '../../../data/studentMockData';
+import { useAuth } from '../../../context/AuthContext';
+import { fetchSkillDashboard, getMergedSkills, mergeSkillLists } from '../../../services/skillProfileService';
 
-export default function SkillProfile() {
+export default function SkillProfile({ setCurrentPage }) {
+  const { user } = useAuth();
   const [activeCategory, setActiveCategory] = useState('technical');
   const [skillsList, setSkillsList] = useState(SKILLS);
+  const [lastAssessment, setLastAssessment] = useState(null);
   const [showAddModal, setShowAddModal] = useState(false);
   const [newSkill, setNewSkill] = useState({ name: '', level: 70, category: 'technical' });
+
+  const loadProfile = useCallback(async () => {
+    const data = await fetchSkillDashboard(user?.id);
+    setSkillsList(getMergedSkills(data));
+    if (data.last_assessment_score != null) {
+      setLastAssessment({
+        score: data.last_assessment_score,
+        at: data.last_assessment_at,
+      });
+    }
+  }, [user?.id]);
+
+  useEffect(() => {
+    loadProfile();
+    const onUpdate = () => loadProfile();
+    window.addEventListener('hireme:skill-profile-updated', onUpdate);
+    return () => window.removeEventListener('hireme:skill-profile-updated', onUpdate);
+  }, [loadProfile]);
 
   const categories = [
     { id: 'technical', label: 'Technical Skills', count: skillsList.technical.length },
@@ -17,23 +39,29 @@ export default function SkillProfile() {
   const handleAddSkill = (e) => {
     e.preventDefault();
     if (!newSkill.name) return;
-    const updated = {
-      ...skillsList,
+    const updated = mergeSkillLists(skillsList, {
       [newSkill.category]: [
-        ...skillsList[newSkill.category],
-        { name: newSkill.name, level: Number(newSkill.level), verified: false, lastAssessed: 'Just added', color: 'blue' }
-      ]
-    };
+        {
+          name: newSkill.name,
+          level: Number(newSkill.level),
+          verified: false,
+          lastAssessed: 'Self-added',
+          color: 'blue',
+        },
+      ],
+    });
     setSkillsList(updated);
     setShowAddModal(false);
     setNewSkill({ name: '', level: 70, category: 'technical' });
   };
 
   const currentSkills = skillsList[activeCategory] || [];
+  const assessedCount = [...skillsList.technical, ...skillsList.soft, ...skillsList.domain].filter(
+    (s) => s.verified || s.source === 'skill_assessment'
+  ).length;
 
   return (
     <div className="space-y-6">
-      {/* Header Banner */}
       <div className="glass-card p-6 rounded-2xl border border-slate-200 dark:border-white/10 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
         <div>
           <h2 className="text-xl font-extrabold text-heading flex items-center gap-2">
@@ -41,18 +69,32 @@ export default function SkillProfile() {
             Skill Matrix & Proficiency Profile
           </h2>
           <p className="text-sm text-subtext mt-1">
-            Comprehensive mapping of your technical stack, soft skills, and domain competencies.
+            Auto-updated from your latest skill assessment. {assessedCount} verified skills on record.
           </p>
+          {lastAssessment && (
+            <p className="text-xs text-purple-400 mt-2 flex items-center gap-1">
+              <Sparkles className="w-3.5 h-3.5" />
+              Last assessment: {lastAssessment.score}% · {lastAssessment.at ? new Date(lastAssessment.at).toLocaleDateString() : 'recent'}
+            </p>
+          )}
         </div>
-        <button
-          onClick={() => setShowAddModal(true)}
-          className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white font-bold text-xs shadow-lg shadow-cyan-500/20 transition-all"
-        >
-          <Plus className="w-4 h-4" /> Add Skill
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => setCurrentPage && setCurrentPage('skill-gaps')}
+            className="px-4 py-2.5 rounded-xl bg-amber-600/20 border border-amber-500/30 text-amber-300 font-bold text-xs"
+          >
+            Close skill gaps
+          </button>
+          <button
+            onClick={() => setShowAddModal(true)}
+            className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white font-bold text-xs"
+          >
+            <Plus className="w-4 h-4" /> Add Skill
+          </button>
+        </div>
       </div>
 
-      {/* Category Selection Tabs */}
       <div className="flex items-center gap-3 border-b border-slate-200 dark:border-white/10 pb-3">
         {categories.map((cat) => (
           <button
@@ -72,16 +114,15 @@ export default function SkillProfile() {
         ))}
       </div>
 
-      {/* Skill Cards Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
         {currentSkills.map((sk, idx) => (
-          <div key={idx} className="glass-card p-5 rounded-2xl border border-slate-200 dark:border-white/10 space-y-4 hover:border-cyan-500/40 transition-all">
+          <div key={`${sk.name}-${idx}`} className="glass-card p-5 rounded-2xl border border-slate-200 dark:border-white/10 space-y-4 hover:border-cyan-500/40 transition-all">
             <div className="flex justify-between items-start">
               <div>
                 <h3 className="font-bold text-heading text-sm flex items-center gap-1.5">
                   {sk.name}
-                  {sk.verified && (
-                    <ShieldCheck className="w-4 h-4 text-cyan-400" title="Verified Skill" />
+                  {(sk.verified || sk.source === 'skill_assessment') && (
+                    <ShieldCheck className="w-4 h-4 text-cyan-400" title="Assessment verified" />
                   )}
                 </h3>
                 <p className="text-[11px] text-subtext mt-0.5">Assessed: {sk.lastAssessed}</p>
@@ -94,78 +135,41 @@ export default function SkillProfile() {
                 {sk.level}%
               </span>
             </div>
-
-            {/* Proficiency Bar */}
-            <div className="space-y-1.5">
-              <div className="w-full bg-slate-200 dark:bg-white/10 h-2 rounded-full overflow-hidden">
-                <div
-                  className="bg-gradient-to-r from-cyan-500 to-blue-600 h-full rounded-full transition-all duration-500"
-                  style={{ width: `${sk.level}%` }}
-                />
-              </div>
-              <div className="flex justify-between text-[10px] text-subtext">
-                <span>Beginner</span>
-                <span>Intermediate</span>
-                <span>Expert</span>
-              </div>
+            <div className="w-full bg-slate-200 dark:bg-white/10 h-2 rounded-full overflow-hidden">
+              <div
+                className="bg-gradient-to-r from-cyan-500 to-blue-600 h-full rounded-full transition-all duration-500"
+                style={{ width: `${sk.level}%` }}
+              />
             </div>
           </div>
         ))}
       </div>
 
-      {/* Add Skill Modal */}
       {showAddModal && (
         <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
           <form onSubmit={handleAddSkill} className="glass-card max-w-md w-full p-6 rounded-2xl border border-slate-200 dark:border-white/10 space-y-4 bg-white dark:bg-[#0E1322]">
-            <div className="flex justify-between items-center border-b border-slate-200 dark:border-white/10 pb-3">
-              <h3 className="text-sm font-bold text-heading">Add New Skill</h3>
-              <button type="button" onClick={() => setShowAddModal(false)} className="text-subtext hover:text-heading">✕</button>
-            </div>
-
-            <div>
-              <label className="text-xs text-subtext font-medium block mb-1">Skill Name</label>
-              <input
-                type="text"
-                required
-                placeholder="e.g. Docker, GraphQL, System Architecture"
-                value={newSkill.name}
-                onChange={(e) => setNewSkill({ ...newSkill, name: e.target.value })}
-                className="w-full p-2.5 rounded-xl bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 text-xs text-heading focus:outline-none focus:border-cyan-500"
-              />
-            </div>
-
-            <div>
-              <label className="text-xs text-subtext font-medium block mb-1">Category</label>
-              <select
-                value={newSkill.category}
-                onChange={(e) => setNewSkill({ ...newSkill, category: e.target.value })}
-                className="w-full p-2.5 rounded-xl bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 text-xs text-heading focus:outline-none focus:border-cyan-500"
-              >
-                <option value="technical">Technical Skills</option>
-                <option value="soft">Soft Skills</option>
-                <option value="domain">Domain Knowledge</option>
-              </select>
-            </div>
-
-            <div>
-              <label className="text-xs text-subtext font-medium block mb-1">Self Rating ({newSkill.level}%)</label>
-              <input
-                type="range"
-                min="10"
-                max="100"
-                value={newSkill.level}
-                onChange={(e) => setNewSkill({ ...newSkill, level: e.target.value })}
-                className="w-full accent-cyan-500"
-              />
-            </div>
-
-            <div className="flex gap-2 pt-2">
-              <button type="button" onClick={() => setShowAddModal(false)} className="flex-1 py-2 rounded-xl bg-slate-200 dark:bg-white/5 text-subtext text-xs font-bold">
-                Cancel
-              </button>
-              <button type="submit" className="flex-1 py-2 rounded-xl bg-cyan-600 text-white text-xs font-bold">
-                Save Skill
-              </button>
+            <h3 className="text-sm font-bold text-heading">Add New Skill</h3>
+            <input
+              type="text"
+              required
+              placeholder="Skill name"
+              value={newSkill.name}
+              onChange={(e) => setNewSkill({ ...newSkill, name: e.target.value })}
+              className="w-full p-2.5 rounded-xl bg-slate-100 dark:bg-white/5 border text-xs"
+            />
+            <select
+              value={newSkill.category}
+              onChange={(e) => setNewSkill({ ...newSkill, category: e.target.value })}
+              className="w-full p-2.5 rounded-xl bg-slate-100 dark:bg-white/5 border text-xs"
+            >
+              <option value="technical">Technical</option>
+              <option value="soft">Soft</option>
+              <option value="domain">Domain</option>
+            </select>
+            <input type="range" min="10" max="100" value={newSkill.level} onChange={(e) => setNewSkill({ ...newSkill, level: e.target.value })} className="w-full" />
+            <div className="flex gap-2">
+              <button type="button" onClick={() => setShowAddModal(false)} className="flex-1 py-2 rounded-xl bg-slate-200 dark:bg-white/5 text-xs font-bold">Cancel</button>
+              <button type="submit" className="flex-1 py-2 rounded-xl bg-cyan-600 text-white text-xs font-bold">Save</button>
             </div>
           </form>
         </div>

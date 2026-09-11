@@ -2,7 +2,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.config import settings
-from app.routers import auth, student, jobs, ai_engine, institution, applications, notifications
+from app.routers import auth, student, jobs, ai_engine, institution, applications, notifications, skill_analysis
 from app.database import close_database, get_database
 from app.seed import seed_demo_users, ensure_indexes
 
@@ -41,6 +41,11 @@ app.include_router(applications.router, prefix=f"{settings.API_V1_STR}/applicati
 app.include_router(ai_engine.router, prefix=f"{settings.API_V1_STR}/ai", tags=["AI Engine & Mock Interviews"])
 app.include_router(institution.router, prefix=f"{settings.API_V1_STR}/institutions", tags=["Institutional Analytics"])
 app.include_router(notifications.router, prefix=f"{settings.API_V1_STR}/notifications", tags=["Notifications"])
+app.include_router(
+    skill_analysis.router,
+    prefix=f"{settings.API_V1_STR}/skill-analysis",
+    tags=["Skill Analysis Journey"],
+)
 
 
 @app.get("/", tags=["Health Check"])

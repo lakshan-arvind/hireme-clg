@@ -107,7 +107,15 @@ export function AuthProvider({ children }) {
         const apiResult = await loginApi(role, email, password);
         result = { success: true, user: apiResult.user, token: apiResult.token };
       } catch (err) {
-        result = { success: false, error: err.message || 'Login failed' };
+        const mockResult = await mockLogin(role, email, password);
+        if (mockResult.success) {
+          result = mockResult;
+        } else {
+          result = {
+            success: false,
+            error: err.message || 'Login failed. Start the backend (python main.py) or check credentials.',
+          };
+        }
       }
     }
     if (result.success) {

@@ -1,13 +1,27 @@
-from fastapi import APIRouter, UploadFile, File, HTTPException, Query
+from bson import ObjectId
+from fastapi import APIRouter, UploadFile, File, HTTPException, Query, Depends
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 from typing import List, Optional
 
 from app.config import settings
+from app.dependencies import require_roles
+from app.database import get_database
 from app.services.resume_parser import parse_resume
 from app.services import resume_storage
 
 router = APIRouter()
+
+
+async def _get_user_doc(user_id: str):
+    db = await get_database()
+    try:
+        doc = await db.users.find_one({"_id": ObjectId(user_id)})
+    except Exception:
+        doc = None
+    if not doc:
+        doc = await db.users.find_one({"_id": user_id})
+    return doc
 
 
 class StudentProfile(BaseModel):
@@ -111,6 +125,23 @@ async def upload_resume(
         "experience_years": 1.0,
         "extracted_education": analysis.get("education", [{}])[0].get("degree", ""),
         "ats_score": analysis.get("ats_score"),
+    }
+
+
+@router.get("/skill-profile")
+async def get_skill_profile_dashboard(user=Depends(require_roles("student"))):
+    """Skill matrix, gaps, and course recommendations from latest skill assessment."""
+    doc = await _get_user_doc(user["id"])
+    if not doc:
+        raise HTTPException(status_code=404, detail="User not found")
+    return {
+        "student_id": user["id"],
+        "skill_profile": doc.get("skill_profile") or {"technical": [], "soft": [], "domain": []},
+        "skill_gaps": doc.get("skill_gaps", []),
+        "course_recommendations": doc.get("course_recommendations", []),
+        "last_assessment_score": doc.get("last_assessment_score"),
+        "last_assessment_at": doc.get("last_assessment_at"),
+        "last_assessment_session_id": doc.get("last_assessment_session_id"),
     }
 
 

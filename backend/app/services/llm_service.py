@@ -22,6 +22,42 @@ def _chat_url() -> str:
     return f"{base}/chat/completions"
 
 
+def _fallback_model_names() -> list:
+    names = [settings.MODEL_NAME]
+    extra = [m.strip() for m in (settings.FALLBACK_MODELS or "").split(",") if m.strip()]
+    for m in extra:
+        if m not in names:
+            names.append(m)
+    return names
+
+
+async def _openai_compatible_chat(
+    model: str,
+    messages: list,
+    temperature: float,
+    max_tokens: int,
+) -> Optional[str]:
+    async with httpx.AsyncClient(timeout=60) as client:
+        resp = await client.post(
+            _chat_url(),
+            headers={
+                "Authorization": f"Bearer {settings.OPENAI_API_KEY}",
+                "Content-Type": "application/json",
+            },
+            json={
+                "model": model,
+                "messages": messages,
+                "temperature": temperature,
+                "max_tokens": max_tokens,
+            },
+        )
+        if resp.status_code == 200:
+            data = resp.json()
+            return data["choices"][0]["message"]["content"].strip()
+        logger.warning("Model %s failed (%s): %s", model, resp.status_code, resp.text[:200])
+    return None
+
+
 async def call_llm(
     prompt: str,
     system: str = "You are HireMe AI, an expert career coach and technical recruiter.",
@@ -33,31 +69,58 @@ async def call_llm(
 
     messages = [{"role": "system", "content": system}, {"role": "user", "content": prompt}]
     try:
-        async with httpx.AsyncClient(timeout=60) as client:
-            resp = await client.post(
-                _chat_url(),
-                headers={
-                    "Authorization": f"Bearer {settings.OPENAI_API_KEY}",
-                    "Content-Type": "application/json",
-                },
-                json={
-                    "model": settings.MODEL_NAME,
-                    "messages": messages,
-                    "temperature": temperature,
-                    "max_tokens": max_tokens,
-                },
-            )
-            if resp.status_code == 200:
-                data = resp.json()
-                return data["choices"][0]["message"]["content"].strip()
-
-            logger.warning("LLM request failed (%s): %s", resp.status_code, resp.text[:300])
+        for model in _fallback_model_names():
+            text = await _openai_compatible_chat(model, messages, temperature, max_tokens)
+            if text:
+                return text
     except Exception as exc:
-        logger.warning("LLM request error: %s", exc)
+        logger.warning("OpenAI-compatible LLM error: %s", exc)
+
+    claude = await _call_claude(prompt, system=system, temperature=temperature, max_tokens=max_tokens)
+    if claude:
+        return claude
 
     if settings.GEMINI_API_KEY and "your-google" not in settings.GEMINI_API_KEY:
         return await _call_gemini(prompt)
 
+    return None
+
+
+async def _call_claude(
+    prompt: str,
+    system: str = "",
+    temperature: float = 0.4,
+    max_tokens: int = 1200,
+) -> Optional[str]:
+    key = (settings.ANTHROPIC_API_KEY or "").strip()
+    if not key or key in _PLACEHOLDER_KEYS:
+        return None
+    messages = [{"role": "user", "content": prompt}]
+    try:
+        async with httpx.AsyncClient(timeout=60) as client:
+            resp = await client.post(
+                "https://api.anthropic.com/v1/messages",
+                headers={
+                    "x-api-key": key,
+                    "anthropic-version": "2023-06-01",
+                    "Content-Type": "application/json",
+                },
+                json={
+                    "model": settings.CLAUDE_MODEL,
+                    "max_tokens": max_tokens,
+                    "temperature": temperature,
+                    "system": system or "You are HireMe AI, an expert career coach and technical recruiter.",
+                    "messages": messages,
+                },
+            )
+            if resp.status_code == 200:
+                data = resp.json()
+                parts = data.get("content") or []
+                if parts and parts[0].get("text"):
+                    return parts[0]["text"].strip()
+            logger.warning("Claude fallback failed (%s): %s", resp.status_code, resp.text[:300])
+    except Exception as exc:
+        logger.warning("Claude fallback error: %s", exc)
     return None
 
 
@@ -104,11 +167,16 @@ async def call_llm_json(
 
 
 async def get_ai_status() -> dict:
+    from app.services.embedding_service import embedding_provider_status
+
+    emb = embedding_provider_status()
     status = {
         "configured": is_llm_configured(),
         "provider": "experiential" if "experientiallabs" in (settings.OPENAI_BASE_URL or "") else "openai",
         "base_url": settings.OPENAI_BASE_URL,
         "model": settings.MODEL_NAME,
+        "claude_fallback": bool((settings.ANTHROPIC_API_KEY or "").strip()),
+        "embeddings": emb,
         "healthy": False,
         "message": "",
     }

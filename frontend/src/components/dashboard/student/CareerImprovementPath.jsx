@@ -1,9 +1,15 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   TrendingUp, BookOpen, Building2, CheckCircle2, AlertTriangle, ArrowRight,
-  Sparkles, Award, Play, Target, Check, RotateCcw, ExternalLink, ShieldCheck, Layers, ChevronRight
+  Sparkles, Award, Play, Target, Check, RotateCcw, ExternalLink, ShieldCheck, Layers, ChevronRight, Brain
 } from 'lucide-react';
 import { STUDENT } from '../../../data/studentMockData';
+import { useAuth } from '../../../context/AuthContext';
+import {
+  fetchSkillDashboard,
+  getActiveSkillGaps,
+  gapsToLearningResources,
+} from '../../../services/skillProfileService';
 
 const MAPPED_LEARNING_RESOURCES = [
   {
@@ -153,9 +159,31 @@ const ROADMAP_STEPS = [
 ];
 
 export default function CareerImprovementPath({ setCurrentPage }) {
+  const { user } = useAuth();
   const [targetCompany, setTargetCompany] = useState('Google India');
   const [enrolledCourseIds, setEnrolledCourseIds] = useState([]);
   const [selectedAltCompany, setSelectedAltCompany] = useState(null);
+  const [learningGroups, setLearningGroups] = useState(MAPPED_LEARNING_RESOURCES);
+  const [skillGaps, setSkillGaps] = useState([]);
+  const [assessmentDriven, setAssessmentDriven] = useState(false);
+
+  const loadGaps = useCallback(async () => {
+    const data = await fetchSkillDashboard(user?.id);
+    const gaps = getActiveSkillGaps(data);
+    setSkillGaps(gaps);
+    const mapped = gapsToLearningResources(data);
+    if (mapped?.length) {
+      setLearningGroups(mapped);
+      setAssessmentDriven(true);
+    }
+  }, [user?.id]);
+
+  useEffect(() => {
+    loadGaps();
+    const onUpdate = () => loadGaps();
+    window.addEventListener('hireme:skill-profile-updated', onUpdate);
+    return () => window.removeEventListener('hireme:skill-profile-updated', onUpdate);
+  }, [loadGaps]);
 
   const handleEnroll = (id, link) => {
     if (!enrolledCourseIds.includes(id)) {
@@ -189,7 +217,25 @@ export default function CareerImprovementPath({ setCurrentPage }) {
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          {assessmentDriven && (
+            <span className="text-[10px] font-bold px-3 py-1.5 rounded-full bg-purple-500/20 text-purple-300 border border-purple-500/30">
+              From latest skill assessment
+            </span>
+          )}
+          <button
+            type="button"
+            onClick={() => setCurrentPage && setCurrentPage('skill-assessment')}
+            className="flex items-center gap-2 px-4 py-2.5 rounded-xl border border-purple-500/40 text-purple-300 font-bold text-xs"
+          >
+            <Brain className="w-4 h-4" /> Retake assessment
+          </button>
+          <button
+            onClick={() => setCurrentPage && setCurrentPage('skill-profile')}
+            className="flex items-center gap-2 px-4 py-2.5 rounded-xl border border-cyan-500/40 text-cyan-300 font-bold text-xs"
+          >
+            <ShieldCheck className="w-4 h-4" /> Skill profile
+          </button>
           <button
             onClick={() => setCurrentPage && setCurrentPage('jobs')}
             className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs shadow-lg shadow-blue-500/20 transition-all"
@@ -198,6 +244,25 @@ export default function CareerImprovementPath({ setCurrentPage }) {
           </button>
         </div>
       </div>
+
+      {skillGaps.length > 0 && assessmentDriven && (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          {skillGaps.slice(0, 6).map((g) => (
+            <div key={g.skill} className="p-4 rounded-2xl border border-amber-500/20 bg-amber-500/5 text-xs">
+              <p className="font-bold text-heading">{g.skill}</p>
+              <p className="text-subtext mt-1">Current {g.current}% → need {g.required}%</p>
+              <div className="mt-2 h-1.5 rounded-full bg-slate-200 dark:bg-white/10 overflow-hidden">
+                <div className="h-full bg-amber-500" style={{ width: `${g.current}%` }} />
+              </div>
+              <span className={`inline-block mt-2 px-2 py-0.5 rounded text-[10px] font-bold ${
+                g.severity === 'critical' ? 'bg-red-500/20 text-red-300' : 'bg-amber-500/20 text-amber-300'
+              }`}>
+                {g.severity} gap (−{g.gap}%)
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
 
       {/* SECTION 1: PERSONALIZED LEARNING RECOMMENDATIONS MAPPED TO SKILL GAPS */}
       <div className="space-y-4">
@@ -212,7 +277,7 @@ export default function CareerImprovementPath({ setCurrentPage }) {
         </div>
 
         <div className="space-y-5">
-          {MAPPED_LEARNING_RESOURCES.map((group, idx) => (
+          {learningGroups.map((group, idx) => (
             <div key={idx} className="glass-card p-6 rounded-2xl border border-slate-200 dark:border-white/10 space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-200 dark:border-white/10 pb-3">
                 <div className="flex items-center gap-2">
