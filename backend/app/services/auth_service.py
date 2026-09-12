@@ -59,6 +59,7 @@ def serialize_user(doc: dict) -> dict:
         "college",
         "degree",
         "year",
+        "semester",
         "cgpa",
         "skills",
         "profileCompleteness",
@@ -69,10 +70,69 @@ def serialize_user(doc: dict) -> dict:
         "institution_name",
         "department",
         "designation",
+        "expertise",
+        "phone",
+        "location",
+        "linkedin",
+        "github",
+        "portfolio",
+        "branch",
+        "roll_no",
+        "languages",
+        "interests",
+        "achievements",
+        "career_goal",
     ):
         if field in doc:
             user[field] = doc[field]
     return user
+
+
+async def update_user_profile(user_id: str, updates: dict) -> Optional[dict]:
+    db = await get_database()
+    allowed = {
+        "name",
+        "college",
+        "degree",
+        "year",
+        "semester",
+        "cgpa",
+        "organization",
+        "industry",
+        "institution",
+        "department",
+        "designation",
+        "expertise",
+        "phone",
+        "location",
+        "linkedin",
+        "github",
+        "portfolio",
+        "branch",
+        "roll_no",
+        "languages",
+        "interests",
+        "achievements",
+        "skills",
+        "career_goal",
+    }
+    payload = {k: v for k, v in updates.items() if k in allowed and v is not None}
+    if not payload:
+        return await get_user_by_id(user_id)
+
+    try:
+        oid = ObjectId(user_id)
+    except Exception:
+        oid = user_id
+
+    await db.users.update_one({"_id": oid}, {"$set": payload})
+    await db.users.update_one({"_id": user_id}, {"$set": payload})
+    if payload.get("name") or payload.get("college") or payload.get("degree"):
+        completeness = min(100, 40 + len([f for f in ("name", "college", "degree", "phone") if payload.get(f)]))
+        completeness_payload = {"profileCompleteness": max(completeness, 55)}
+        await db.users.update_one({"_id": oid}, {"$set": completeness_payload})
+        await db.users.update_one({"_id": user_id}, {"$set": completeness_payload})
+    return await get_user_by_id(user_id)
 
 
 async def get_user_by_email(email: str) -> Optional[dict]:
@@ -126,8 +186,11 @@ async def create_user(
 
 async def authenticate_user(email: str, password: str, role: str) -> Optional[dict]:
     db = await get_database()
-    role = normalize_role(role)
-    doc = await db.users.find_one({"email": email.lower(), "role": role})
+    role = normalize_role(role.lower() if role else role)
+    doc = await db.users.find_one({"email": email.lower()})
     if not doc or not verify_password(password, doc.get("password_hash", "")):
+        return None
+    doc_role = normalize_role(str(doc.get("role", "")).lower())
+    if doc_role != role:
         return None
     return serialize_user(doc)

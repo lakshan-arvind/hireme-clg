@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { useAuth } from '../../../context/AuthContext';
 import {
   Building2, Globe, MapPin, Users, Phone, Mail, CheckCircle2, Save,
   Sparkles, Code2, ShieldCheck, Tag, Plus, Trash2
@@ -6,14 +7,42 @@ import {
 import { COMPANY_PROFILE as INITIAL_PROFILE } from '../../../data/companyMockData';
 
 export default function OrganizationProfile() {
+  const { user, updateUser } = useAuth();
   const [profile, setProfile] = useState(INITIAL_PROFILE);
   const [savedSuccess, setSavedSuccess] = useState(false);
+  const [saveError, setSaveError] = useState('');
+
+  useEffect(() => {
+    if (!user) return;
+    setProfile((prev) => ({
+      ...prev,
+      name: user.organization || user.name || prev.name,
+      industry: user.industry || prev.industry,
+      phone: user.phone || prev.contactInfo?.phone,
+      contactInfo: {
+        ...prev.contactInfo,
+        email: user.email || prev.contactInfo?.email,
+        phone: user.phone || prev.contactInfo?.phone,
+      },
+    }));
+  }, [user]);
   const [newDomain, setNewDomain] = useState('');
   const [newTech, setNewTech] = useState('');
   const [newBenefit, setNewBenefit] = useState('');
 
-  const handleSave = (e) => {
+  const handleSave = async (e) => {
     e.preventDefault();
+    setSaveError('');
+    const result = await updateUser({
+      organization: profile.name,
+      industry: profile.industry,
+      phone: profile.contactInfo?.phone || profile.phone,
+      location: profile.headquarters,
+    });
+    if (!result.success) {
+      setSaveError(result.error || 'Could not save profile');
+      return;
+    }
     setSavedSuccess(true);
     setTimeout(() => setSavedSuccess(false), 3000);
   };
@@ -41,7 +70,8 @@ export default function OrganizationProfile() {
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3 flex-wrap justify-end">
+          {saveError && <span className="text-xs text-rose-600">{saveError}</span>}
           {savedSuccess && (
             <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 flex items-center gap-1 bg-emerald-500/10 px-3 py-1.5 rounded-xl border border-emerald-500/20">
               <CheckCircle2 className="w-4 h-4" /> Profile Updated!

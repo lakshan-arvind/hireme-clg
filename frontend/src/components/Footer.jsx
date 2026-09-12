@@ -62,17 +62,17 @@ export default function Footer() {
             <div className="text-xs font-bold text-heading uppercase tracking-wider">Stakeholder Access</div>
             <ul className="space-y-2.5">
               <li>
-                <button onClick={() => navigate('/auth/login/student')} className="hover:text-blue-500 transition-colors text-left">
+                <button onClick={() => navigate('/auth?role=student')} className="hover:text-blue-500 transition-colors text-left">
                   Student Portal
                 </button>
               </li>
               <li>
-                <button onClick={() => navigate('/auth/login/company')} className="hover:text-blue-500 transition-colors text-left">
+                <button onClick={() => navigate('/auth?role=company')} className="hover:text-blue-500 transition-colors text-left">
                   Industry Employer Portal
                 </button>
               </li>
               <li>
-                <button onClick={() => navigate('/auth/login/institution-faculty')} className="hover:text-blue-500 transition-colors text-left">
+                <button onClick={() => navigate('/auth?role=institution')} className="hover:text-blue-500 transition-colors text-left">
                   Institution / Faculty Portal
                 </button>
               </li>

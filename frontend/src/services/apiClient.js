@@ -4,6 +4,8 @@
  */
 
 import config from '../config/env';
+import { isMockAuthToken } from './authService';
+import { dispatchAuthForbidden } from './authSessionEvents';
 
 export class ApiError extends Error {
   constructor(message, status = 0, data = null) {
@@ -15,7 +17,11 @@ export class ApiError extends Error {
 }
 
 function getAuthToken() {
-  return localStorage.getItem(config.jwtStorageKey) || sessionStorage.getItem(config.jwtStorageKey);
+  const token = localStorage.getItem(config.jwtStorageKey) || sessionStorage.getItem(config.jwtStorageKey);
+  if (token && isMockAuthToken(token)) {
+    return null;
+  }
+  return token;
 }
 
 /**
@@ -27,15 +33,24 @@ export async function apiRequest(path, options = {}) {
   const { body, headers = {}, ...rest } = options;
   const url = `${config.apiBaseUrl}${path.startsWith('/') ? path : `/${path}`}`;
 
-  const response = await fetch(url, {
-    ...rest,
-    headers: {
-      'Content-Type': 'application/json',
-      ...(getAuthToken() ? { Authorization: `Bearer ${getAuthToken()}` } : {}),
-      ...headers,
-    },
-    body: body ? JSON.stringify(body) : undefined,
-  });
+  let response;
+  try {
+    response = await fetch(url, {
+      ...rest,
+      headers: {
+        'Content-Type': 'application/json',
+        ...(getAuthToken() ? { Authorization: `Bearer ${getAuthToken()}` } : {}),
+        ...headers,
+      },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+  } catch {
+    throw new ApiError(
+      'Cannot reach the API. Start the backend (python main.py) and try again.',
+      0,
+      null,
+    );
+  }
 
   let data = null;
   try {
@@ -50,7 +65,18 @@ export async function apiRequest(path, options = {}) {
       : Array.isArray(data?.detail)
         ? data.detail.map((d) => d.msg || d.message || JSON.stringify(d)).join(', ')
         : data?.message;
-    throw new ApiError(detail || 'Request failed', response.status, data);
+    const message = detail || 'Request failed';
+    if (
+      response.status === 403
+      && typeof message === 'string'
+      && /insufficient permissions/i.test(message)
+    ) {
+      dispatchAuthForbidden(message);
+    }
+    if (response.status === 401 && getAuthToken()) {
+      dispatchAuthForbidden('Your session expired. Please sign in again.');
+    }
+    throw new ApiError(message, response.status, data);
   }
 
   return data;

@@ -5,6 +5,9 @@ import {
   Landmark, UserCheck, Sun, Moon, ArrowRight, CheckCircle, Shield
 } from 'lucide-react';
 import { LOGIN_PORTAL_ROLES } from '../../services/mockAuth';
+import { motion, useReducedMotion } from 'framer-motion';
+import { fadeUp } from '../ui/motionPresets';
+import { StaggerReveal, StaggerItem } from '../ui/StaggerReveal';
 
 const ROLE_ICONS = {
   student: GraduationCap,
@@ -23,6 +26,10 @@ const ROLE_FEATURES = {
 
 export default function RoleSelectionPage({ theme, onToggleTheme }) {
   const navigate = useNavigate();
+  const reduced = useReducedMotion();
+  const titleMotion = reduced
+    ? {}
+    : { initial: fadeUp.initial, animate: fadeUp.animate, transition: fadeUp.transition };
 
   return (
     <div className="min-h-screen bg-section-main flex flex-col relative overflow-hidden">
@@ -68,7 +75,7 @@ export default function RoleSelectionPage({ theme, onToggleTheme }) {
       <main className="flex-1 flex flex-col items-center justify-center px-4 py-10 relative z-10">
 
         {/* Title */}
-        <div className="text-center mb-10 max-w-2xl">
+        <motion.div className="text-center mb-10 max-w-2xl" {...titleMotion}>
           <span className="inline-block px-4 py-1.5 rounded-full bg-blue-500/10 border border-blue-500/20 text-blue-500 text-xs font-semibold uppercase tracking-widest mb-4">
             Step 1 of 2 — Choose Your Role
           </span>
@@ -78,18 +85,19 @@ export default function RoleSelectionPage({ theme, onToggleTheme }) {
           <p className="text-subtext text-base sm:text-lg">
             Select your role to access a personalized dashboard built for your goals.
           </p>
-        </div>
+        </motion.div>
 
         {/* Role Cards Grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 w-full max-w-5xl">
+        <StaggerReveal className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 w-full max-w-5xl">
           {LOGIN_PORTAL_ROLES.map((role) => {
             const Icon = ROLE_ICONS[role.id === 'institution-faculty' ? 'institution' : role.id] || GraduationCap;
             const features = ROLE_FEATURES[role.id] || [];
             return (
+              <StaggerItem key={role.id}>
               <button
-                key={role.id}
+                type="button"
                 onClick={() => navigate(`/auth/login/${role.id}`)}
-                className={`group relative text-left p-6 rounded-2xl border glass-panel glass-panel-hover transition-all duration-300 ${role.border} overflow-hidden`}
+                className={`group relative w-full text-left p-6 rounded-2xl border glass-panel glass-panel-hover transition-all duration-300 ${role.border} overflow-hidden`}
               >
                 {/* Gradient top bar */}
                 <div className={`absolute top-0 left-0 right-0 h-1 bg-gradient-to-r ${role.gradient} rounded-t-2xl`} />
@@ -138,9 +146,10 @@ export default function RoleSelectionPage({ theme, onToggleTheme }) {
                   )}
                 </div>
               </button>
+              </StaggerItem>
             );
           })}
-        </div>
+        </StaggerReveal>
 
         {/* Footer note */}
         <p className="mt-10 text-subtext text-sm text-center">

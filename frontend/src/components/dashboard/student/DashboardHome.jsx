@@ -5,11 +5,14 @@ import {
   Zap, Star, BookOpen, MessageSquare, Play, Layers, Code2, Users
 } from 'lucide-react';
 import {
-  STUDENT, EMPLOYABILITY_BREAKDOWN, SKILL_GAPS, JOBS,
+  EMPLOYABILITY_BREAKDOWN, SKILL_GAPS, JOBS,
   INTERVIEWS
 } from '../../../data/studentMockData';
+import { useAuth } from '../../../context/AuthContext';
+import { mergeStudentDisplay, studentFirstName } from '../../../utils/studentProfile';
 import { getApplications, getNotifications, getActivities } from '../../../services/activityService';
 import MyJourneyMap from './MyJourneyMap';
+import { StaggerReveal, StaggerItem } from '../../ui/StaggerReveal';
 
 function StatCard({ icon: Icon, label, value, delta, barValue, barColor, iconBg, iconText }) {
   return (
@@ -72,6 +75,8 @@ const STAGE_COLORS = {
 };
 
 export default function DashboardHome({ setCurrentPage }) {
+  const { user } = useAuth();
+  const student = mergeStudentDisplay(user);
   const applications = getApplications();
   const topJobs = JOBS.filter(j => !j.applied).slice(0, 3);
   const criticalGaps = SKILL_GAPS.filter(g => g.severity === 'critical').slice(0, 2);
@@ -90,13 +95,13 @@ export default function DashboardHome({ setCurrentPage }) {
         <div className="relative z-10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div>
             <p className="text-blue-100 text-sm font-semibold mb-1">
-              🎓 {STUDENT.degree} • {STUDENT.college} • {STUDENT.year}
+              🎓 {student.degree} • {student.college} • {student.year}
             </p>
             <h2 className="text-xl sm:text-2xl font-extrabold mb-1">
-              Welcome back, {STUDENT.name.split(' ')[0]}! 👋
+              Welcome back, {studentFirstName(user)}! 👋
             </h2>
             <p className="text-blue-100 text-sm">
-              CGPA: <strong>{STUDENT.cgpa}</strong> • {JOBS.filter(j => j.applied).length} active applications • {unread.length} new notifications
+              CGPA: <strong>{student.cgpa}</strong> • {JOBS.filter(j => j.applied).length} active applications • {unread.length} new notifications
             </p>
           </div>
           <div className="flex flex-col sm:flex-row gap-2 flex-shrink-0">
@@ -121,7 +126,7 @@ export default function DashboardHome({ setCurrentPage }) {
 
         {/* Score ring */}
         <div className="md:col-span-1 glass-panel rounded-2xl p-5 border border-slate-200 dark:border-white/8 flex flex-col items-center justify-center">
-          <EmployabilityRing score={STUDENT.employabilityScore} />
+          <EmployabilityRing score={student.employabilityScore} />
           <div className="mt-4 w-full space-y-2">
             {EMPLOYABILITY_BREAKDOWN.slice(0, 3).map(item => (
               <div key={item.label}>
@@ -138,17 +143,20 @@ export default function DashboardHome({ setCurrentPage }) {
         </div>
 
         {/* Stat cards */}
-        <div className="md:col-span-2 lg:col-span-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <StaggerReveal className="md:col-span-2 lg:col-span-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <StaggerItem>
           <StatCard
             icon={Target}
             label="Target Goal Readiness"
-            value={`${STUDENT.careerGoal.readiness}%`}
+            value={`${student.careerGoal.readiness}%`}
             delta="AI/ML Engineer"
-            barValue={STUDENT.careerGoal.readiness}
+            barValue={student.careerGoal.readiness}
             barColor="bg-blue-500"
             iconBg="bg-blue-500/10"
             iconText="text-blue-500"
           />
+          </StaggerItem>
+          <StaggerItem>
           <StatCard
             icon={Briefcase}
             label="Active Applications"
@@ -159,6 +167,8 @@ export default function DashboardHome({ setCurrentPage }) {
             iconBg="bg-emerald-500/10"
             iconText="text-emerald-500"
           />
+          </StaggerItem>
+          <StaggerItem>
           <StatCard
             icon={Brain}
             label="Skills Assessed"
@@ -169,17 +179,20 @@ export default function DashboardHome({ setCurrentPage }) {
             iconBg="bg-purple-500/10"
             iconText="text-purple-500"
           />
+          </StaggerItem>
+          <StaggerItem>
           <StatCard
             icon={Award}
             label="Profile Completeness"
-            value={`${STUDENT.profileCompleteness}%`}
+            value={`${student.profileCompleteness}%`}
             delta="+5% this week"
-            barValue={STUDENT.profileCompleteness}
+            barValue={student.profileCompleteness}
             barColor="bg-cyan-500"
             iconBg="bg-cyan-500/10"
             iconText="text-cyan-500"
           />
-        </div>
+          </StaggerItem>
+        </StaggerReveal>
       </div>
 
       {/* Main 2-column grid */}

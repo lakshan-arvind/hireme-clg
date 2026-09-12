@@ -23,6 +23,22 @@ import {
 import { logAuditEvent, AuditActions } from './auditService';
 
 const PRIVACY_KEY = 'hireme_portfolio_privacy';
+const portfolioProfileKey = (userId) => `hireme_portfolio_profile_${userId || 'guest'}`;
+
+export function getPortfolioProfileOverrides(userId) {
+  try {
+    const raw = localStorage.getItem(portfolioProfileKey(userId));
+    return raw ? JSON.parse(raw) : {};
+  } catch {
+    return {};
+  }
+}
+
+export function savePortfolioProfileOverrides(userId, partial) {
+  const merged = { ...getPortfolioProfileOverrides(userId), ...partial };
+  localStorage.setItem(portfolioProfileKey(userId), JSON.stringify(merged));
+  return merged;
+}
 
 /** Build unified skill list with verification metadata */
 function buildPortfolioSkills() {
@@ -74,30 +90,35 @@ export function savePortfolioPrivacy(settings) {
 }
 
 /** Full portfolio bundle — single source for portfolio & preview */
-export function getPortfolioData() {
+export function getPortfolioData(user = null) {
   const skills = buildPortfolioSkills();
-  const graduationYear = '2027';
+  const overrides = user?.id ? getPortfolioProfileOverrides(user.id) : {};
+  const name = user?.name || STUDENT.name;
+  const graduationYear = overrides.graduationYear || '2027';
+  const careerRole = overrides.careerGoal || user?.career_goal || STUDENT.careerGoal.role;
+  const targetCompanies = overrides.targetCompanies || STUDENT.careerGoal.targetCompanies;
 
   return {
     profile: {
-      id: STUDENT.id,
-      name: STUDENT.name,
-      avatar: STUDENT.avatar,
-      initials: STUDENT.name.split(' ').map((n) => n[0]).join('').slice(0, 2),
-      email: STUDENT.email,
-      careerGoal: STUDENT.careerGoal.role,
-      targetRole: STUDENT.careerGoal.role,
-      targetCompanies: STUDENT.careerGoal.targetCompanies,
-      institution: STUDENT.college,
-      department: STUDENT.branch,
+      id: user?.id || STUDENT.id,
+      name,
+      avatar: user?.avatar ?? STUDENT.avatar,
+      initials: name.split(' ').map((n) => n[0]).join('').slice(0, 2),
+      email: user?.email || STUDENT.email,
+      careerGoal: careerRole,
+      targetRole: careerRole,
+      targetCompanies,
+      institution: user?.college || user?.institution_name || STUDENT.college,
+      department: user?.branch || user?.department || STUDENT.branch,
       graduationYear,
-      degree: STUDENT.degree,
-      year: STUDENT.year,
-      location: STUDENT.location,
-      linkedin: STUDENT.linkedin,
-      github: STUDENT.github,
-      portfolioUrl: STUDENT.portfolio,
-      employabilityScore: STUDENT.employabilityScore,
+      degree: user?.degree || STUDENT.degree,
+      year: user?.year || STUDENT.year,
+      location: user?.location || STUDENT.location,
+      linkedin: user?.linkedin || STUDENT.linkedin,
+      github: user?.github || STUDENT.github,
+      portfolioUrl: user?.portfolio || STUDENT.portfolio,
+      employabilityScore: user?.employabilityScore ?? STUDENT.employabilityScore,
+      bio: overrides.bio || '',
     },
     resume: {
       lastUpdated: 'Sep 1, 2026',

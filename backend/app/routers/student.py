@@ -69,15 +69,21 @@ async def get_resume(student_id: str):
 
 
 @router.get("/resume/files/{stored_filename}")
-async def download_resume_file(stored_filename: str):
-    """Serve uploaded resume file for preview/download."""
+async def download_resume_file(stored_filename: str, download: bool = False):
+    """Serve resume inline for preview; use ?download=true to force attachment."""
     file_path = resume_storage.get_resume_file_path(stored_filename)
     if not file_path:
         raise HTTPException(status_code=404, detail="Resume file not found")
 
     record_meta = resume_storage.get_resume_record_by_filename(stored_filename)
     media_type = record_meta.get("content_type", "application/octet-stream") if record_meta else "application/octet-stream"
-    return FileResponse(path=file_path, media_type=media_type, filename=record_meta.get("original_filename") if record_meta else stored_filename)
+    original = (record_meta.get("original_filename") if record_meta else stored_filename) or stored_filename
+    disposition = "attachment" if download else "inline"
+    return FileResponse(
+        path=file_path,
+        media_type=media_type,
+        headers={"Content-Disposition": f'{disposition}; filename="{original}"'},
+    )
 
 
 @router.post("/resume/upload")

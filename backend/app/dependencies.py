@@ -30,6 +30,10 @@ async def get_current_user(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="User not found",
         )
+    # Prefer DB role; fall back to JWT claim if legacy records omit role
+    token_role = payload.get("role")
+    db_role = user.get("role") or token_role or ""
+    user["role"] = ROLE_ALIASES.get(str(db_role).lower(), str(db_role).lower())
     return user
 
 
@@ -45,14 +49,20 @@ async def get_optional_user(
 
 
 def require_roles(*roles: str):
-    allowed = {ROLE_ALIASES.get(r, r) for r in roles}
+    allowed = {ROLE_ALIASES.get(r.lower(), r.lower()) for r in roles}
 
     async def checker(user=Depends(get_current_user)):
-        user_role = ROLE_ALIASES.get(user.get("role", ""), user.get("role", ""))
+        raw_role = str(user.get("role", "")).lower()
+        user_role = ROLE_ALIASES.get(raw_role, raw_role)
         if user_role not in allowed:
+            needed = ", ".join(sorted(allowed))
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail="Insufficient permissions",
+                detail=(
+                    f"Insufficient permissions. Required role(s): {needed}. "
+                    f"You are signed in as '{user_role or 'unknown'}'. "
+                    "Sign out and sign in again with the correct role from the login dropdown."
+                ),
             )
         return user
 

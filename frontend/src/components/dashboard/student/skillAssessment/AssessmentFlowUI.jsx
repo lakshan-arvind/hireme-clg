@@ -5,6 +5,55 @@ import {
   Volume2, Mic, MicOff, Loader2, Check
 } from 'lucide-react';
 
+const JOB_STEP_META = [
+  { id: 'brief', icon: Sparkles, label: 'Brief' },
+  { id: 'mcq', icon: Brain, label: 'Quiz' },
+  { id: 'coding', icon: Code2, label: 'Code' },
+  { id: 'interview', icon: MessageSquare, label: 'Interview' },
+  { id: 'report', icon: Check, label: 'Report' },
+];
+
+export function JobJourneyStepper({ current }) {
+  const idx = JOB_STEP_META.findIndex((s) => s.id === current);
+  const progress = idx <= 0 ? 0 : (idx / (JOB_STEP_META.length - 1)) * 100;
+
+  return (
+    <div className="w-full space-y-3">
+      <div className="h-1.5 rounded-full bg-slate-200 dark:bg-white/10 overflow-hidden">
+        <motion.div
+          className="h-full bg-gradient-to-r from-blue-600 to-cyan-500"
+          initial={{ width: 0 }}
+          animate={{ width: `${progress}%` }}
+          transition={{ duration: 0.4 }}
+        />
+      </div>
+      <div className="flex justify-between gap-1">
+        {JOB_STEP_META.map((s, i) => {
+          const Icon = s.icon;
+          const active = i === idx;
+          const done = i < idx;
+          return (
+            <div key={s.id} className={`flex flex-col items-center flex-1 ${i > idx ? 'opacity-40' : ''}`}>
+              <div
+                className={`w-8 h-8 rounded-xl flex items-center justify-center border ${
+                  active
+                    ? 'bg-blue-600 border-blue-400 text-white shadow-lg shadow-blue-500/30'
+                    : done
+                      ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-400'
+                      : 'border-slate-200 dark:border-white/10 text-subtext'
+                }`}
+              >
+                <Icon className="w-3.5 h-3.5" />
+              </div>
+              <span className="text-[8px] font-bold mt-1 text-subtext uppercase hidden sm:block">{s.label}</span>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 const STEP_META = [
   { id: 'intro', icon: Sparkles, label: 'Start' },
   { id: 'interests', icon: Brain, label: 'Interests' },
@@ -298,8 +347,15 @@ export function CodingStudio({ problems, answers, onChange, onSubmit, loading })
 
 export function InterviewStudio({
   question, turn, total, answer, onAnswer, onSubmit, onSpeak, listening, onToggleListen, loading,
+  speaking = false, speakOnLoad = true,
 }) {
   const pct = total ? (turn / total) * 100 : 0;
+
+  React.useEffect(() => {
+    if (!speakOnLoad || !question || !onSpeak) return;
+    const t = window.setTimeout(() => onSpeak(), 400);
+    return () => window.clearTimeout(t);
+  }, [question, speakOnLoad, onSpeak]);
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -312,10 +368,21 @@ export function InterviewStudio({
               strokeDasharray={264} strokeDashoffset={264 - (pct / 100) * 264} strokeLinecap="round"
             />
           </svg>
-          <MessageSquare className="absolute inset-0 m-auto w-10 h-10 text-cyan-400" />
+          <motion.div
+            className="absolute inset-0 m-auto w-14 h-14 rounded-full bg-cyan-500/20 flex items-center justify-center"
+            animate={speaking ? { scale: [1, 1.08, 1], opacity: [0.7, 1, 0.7] } : { scale: 1, opacity: 1 }}
+            transition={{ repeat: speaking ? Infinity : 0, duration: 1.2 }}
+          >
+            <MessageSquare className="w-8 h-8 text-cyan-400" />
+          </motion.div>
         </div>
         <p className="text-xs font-bold text-subtext uppercase">Round {turn} of {total}</p>
-        <p className="text-[10px] text-subtext">Speak or type — AI evaluates depth & clarity</p>
+        <p className="text-[10px] text-subtext">
+          {speaking ? 'AI interviewer is speaking…' : 'Listen, then respond by voice or text'}
+        </p>
+        {listening && (
+          <span className="text-[10px] font-bold text-red-400 animate-pulse">Recording your answer…</span>
+        )}
       </div>
       <div className="lg:col-span-2 space-y-4">
         <div className="flex gap-3">

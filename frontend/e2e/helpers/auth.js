@@ -7,11 +7,6 @@ export const CREDENTIALS = {
   admin: { email: 'admin@hireme.ai', password: 'DemoAdmin2026!', dashboard: '/admin/dashboard' },
 };
 
-const INSTITUTION_FACULTY_SUBROLES = {
-  institution: 'Institution Admin',
-  academician: 'Faculty Member',
-};
-
 /**
  * Login via UI for a given role.
  * Uses Auto-fill when available, otherwise fills credentials manually.
@@ -20,15 +15,10 @@ export async function loginAs(page, role) {
   const creds = CREDENTIALS[role];
   if (!creds) throw new Error(`Unknown role: ${role}`);
 
-  if (role === 'institution' || role === 'academician') {
-    await page.goto('/auth/login/institution-faculty');
-    await page.waitForLoadState('networkidle');
-    await page.getByRole('button', { name: INSTITUTION_FACULTY_SUBROLES[role] }).click();
-  } else {
-    await page.goto(`/auth/login/${role}`);
-  }
-
+  await page.goto(`/auth?role=${role}`);
   await page.waitForLoadState('networkidle');
+
+  await page.locator('#sign-in-role').selectOption(role);
 
   const autoFill = page.getByRole('button', { name: 'Auto-fill' });
   if (await autoFill.isVisible().catch(() => false)) {
@@ -38,7 +28,7 @@ export async function loginAs(page, role) {
     await page.locator('#password').fill(creds.password);
   }
 
-  await page.getByRole('button', { name: /Sign In as/i }).click();
+  await page.getByRole('button', { name: /^Sign in$/i }).click();
   await page.waitForURL(`**${creds.dashboard}**`, { timeout: 20_000 });
 }
 

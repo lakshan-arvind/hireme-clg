@@ -126,6 +126,7 @@ def generate_assessment(skills: List[str], job_title: str, job_description: str 
             "hint": item["hint"],
             "test_cases": item["test_cases"],
             "skill": primary_skill,
+            "starter_code": "def solution():\n    # Write your solution here\n    pass\n",
         })
 
     interview = []
@@ -259,6 +260,31 @@ def evaluate_assessment(assessment: dict, answers: dict) -> dict:
             + ("Eligible to apply." if eligible else "Not yet eligible — minimum 65% required.")
         ),
     }
+
+
+async def generate_ai_learning_summary(report: dict, job_title: str, student_name: str) -> str:
+    gaps = report.get("skill_gaps") or []
+    gap_lines = ", ".join(f"{g.get('skill')} (−{g.get('gap')}%)" for g in gaps[:5])
+    prompt = (
+        f"You are a career coach. Student {student_name} completed a job assessment for {job_title}. "
+        f"Overall score: {report.get('overall_score')}%. "
+        f"Section scores: {report.get('section_scores')}. "
+        f"Top skill gaps: {gap_lines or 'none listed'}. "
+        "Write 4-6 short paragraphs in plain language: (1) overall verdict, "
+        "(2) what they did well, (3) what to learn next with specific topics, "
+        "(4) how gaps affect this role, (5) a simple weekly study plan. "
+        "Use bullet lines where helpful. No markdown headers."
+    )
+    llm_text = await call_llm(prompt)
+    if llm_text:
+        return llm_text
+    strengths = "; ".join(report.get("strengths") or [])
+    improve = "; ".join(report.get("improvements") or [])
+    return (
+        f"{student_name}, you scored {report.get('overall_score')}% for {job_title}. "
+        f"Strengths: {strengths}. Focus areas: {improve}. "
+        f"Priority skills to study: {gap_lines or 'review section scores and practice weak areas'}."
+    )
 
 
 async def generate_ai_performance_narrative(report: dict, job_title: str, student_name: str) -> str:

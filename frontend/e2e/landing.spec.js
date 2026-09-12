@@ -16,7 +16,7 @@ test.describe('Landing Page', () => {
     const authBtn = page.getByRole('button', { name: /Get Started Free|Sign In to Platform/i }).first();
     await authBtn.click();
     await expect(page).toHaveURL(/\/auth$/);
-    await expectPageHealthy(page, /Who are you on/i);
+    await expectPageHealthy(page, /Sign in to HireMe/i);
   });
 
   test('theme toggle works on landing page', async ({ page }) => {

@@ -9,6 +9,7 @@ import { useAuth } from '../../context/AuthContext';
 import { ROLES, getDashboardPath, isLoginPortalRole } from '../../services/mockAuth';
 import { validateEmail, validatePassword, validateRequired } from '../../utils/validation';
 import { listRegisteredInstitutions } from '../../services/institutionService';
+import MotionAuthCard from '../ui/MotionAuthCard';
 
 const ROLE_ICONS = {
   student: GraduationCap,
@@ -186,7 +187,7 @@ export default function RegisterPage({ theme, onToggleTheme }) {
 
       <main className="flex-1 flex items-center justify-center px-4 py-10 relative z-10">
         <div className="w-full max-w-md">
-          <div className="glass-panel rounded-3xl p-8 border border-slate-200 dark:border-white/10 shadow-2xl">
+          <MotionAuthCard className="glass-panel rounded-3xl p-8 border border-slate-200 dark:border-white/10 shadow-2xl">
             <div className="flex flex-col items-center text-center mb-8">
               <div className={`w-full h-1 bg-gradient-to-r ${roleData.gradient} rounded-full mb-6`} />
               <div className={`w-16 h-16 rounded-2xl ${roleData.bg} border ${roleData.border} flex items-center justify-center mb-4`}>
@@ -338,13 +339,13 @@ export default function RegisterPage({ theme, onToggleTheme }) {
 
                 <p className="text-center text-sm text-subtext pt-2">
                   Already have an account?{' '}
-                  <Link to={`/auth/login/${role}`} className="text-blue-500 hover:text-blue-400 font-semibold">
+                  <Link to={`/auth?role=${role}`} className="text-blue-500 hover:text-blue-400 font-semibold">
                     Sign in
                   </Link>
                 </p>
               </form>
             )}
-          </div>
+          </MotionAuthCard>
         </div>
       </main>
     </div>
@@ -365,15 +366,11 @@ function Field({ label, icon: Icon, error, children }) {
 }
 
 function inputClass(hasError) {
-  return `w-full ${hasError ? '' : ''} pl-10 pr-4 py-3 rounded-xl text-sm bg-slate-100 dark:bg-white/5 border transition-colors outline-none text-heading placeholder:text-slate-400 ${
-    hasError ? 'border-red-500' : 'border-slate-300 dark:border-white/10 focus:border-blue-500'
-  }`;
+  return `input-hireme pl-10 pr-4 py-3 ${hasError ? 'input-hireme--error' : ''}`;
 }
 
 function selectClass(hasError) {
-  return `w-full pl-10 pr-4 py-3 rounded-xl text-sm bg-slate-100 dark:bg-white/5 border transition-colors outline-none text-heading appearance-none ${
-    hasError ? 'border-red-500' : 'border-slate-300 dark:border-white/10 focus:border-blue-500'
-  }`;
+  return `select-hireme pl-10 pr-4 py-3 ${hasError ? 'select-hireme--error' : ''}`;
 }
 
 function PasswordToggle({ show, onToggle }) {

@@ -1,63 +1,212 @@
-import React, { useState } from 'react';
+import React, { useState, useCallback, useRef, useEffect } from 'react';
 import {
-  CheckCircle2, AlertCircle, Brain, Code2, MessageSquare, ArrowRight, ArrowLeft, Send, Trophy
+  Brain, AlertCircle, Loader2, Briefcase, Building2, CheckCircle2,
 } from 'lucide-react';
+import { motion } from 'framer-motion';
+import { useAuth } from '../../../context/AuthContext';
+import { isMockMode } from '../../../services/apiClient';
 import {
   generateAssessment,
   submitAssessment,
   finalizeApplication,
 } from '../../../services/applicationService';
+import { mockGenerateJobAssessment, mockEvaluateJobAssessment } from '../../../services/jobAssessmentMock';
+import {
+  saveReportToLocalProfile,
+  fetchSkillDashboard,
+} from '../../../services/skillProfileService';
+import {
+  JobJourneyStepper,
+  McqWizard,
+  CodingStudio,
+  InterviewStudio,
+} from './skillAssessment/AssessmentFlowUI';
+import JobAssessmentReportView from './JobAssessmentReportView';
 
 export default function JobAssessmentWizard({
   applicationId,
   opportunity,
   onComplete,
   onEligibleApply,
+  onNavigatePage,
 }) {
-  const [phase, setPhase] = useState('loading'); // loading | assessment | report | done
+  const { user } = useAuth();
+  const isDemo = applicationId === 'demo' || isMockMode();
+
+  const [step, setStep] = useState('loading');
   const [assessment, setAssessment] = useState(null);
-  const [answers, setAnswers] = useState({ mcq: {}, coding: {}, interview: {} });
+  const [mcqAnswers, setMcqAnswers] = useState({});
+  const [codingAnswers, setCodingAnswers] = useState({});
+  const [interviewIndex, setInterviewIndex] = useState(0);
+  const [interviewAnswers, setInterviewAnswers] = useState({});
+  const [answerDraft, setAnswerDraft] = useState('');
   const [report, setReport] = useState(null);
   const [error, setError] = useState(null);
   const [submitting, setSubmitting] = useState(false);
-  const [section, setSection] = useState('mcq');
+  const [listening, setListening] = useState(false);
+  const [speaking, setSpeaking] = useState(false);
+  const [phaseDone, setPhaseDone] = useState(false);
+  const recognitionRef = useRef(null);
 
-  React.useEffect(() => {
+  const interviewQuestions = assessment?.interview || [];
+  const currentInterviewQ = interviewQuestions[interviewIndex];
+
+  useEffect(() => {
     let cancelled = false;
     (async () => {
       try {
+        if (isDemo) {
+          const data = mockGenerateJobAssessment(opportunity);
+          if (!cancelled) {
+            setAssessment(data);
+            const starters = {};
+            (data.coding || []).forEach((c) => {
+              starters[c.id] = c.starter_code || '';
+            });
+            setCodingAnswers(starters);
+            setStep('brief');
+          }
+          return;
+        }
         const data = await generateAssessment(applicationId);
         if (!cancelled) {
           setAssessment(data);
-          setPhase('assessment');
+          const starters = {};
+          (data.coding || []).forEach((c) => {
+            starters[c.id] = c.starter_code || '';
+          });
+          setCodingAnswers(starters);
+          setStep('brief');
         }
       } catch (err) {
-        if (!cancelled) setError(err.message || 'Failed to generate assessment');
+        if (!cancelled) {
+          const data = mockGenerateJobAssessment(opportunity);
+          setAssessment(data);
+          const starters = {};
+          (data.coding || []).forEach((c) => {
+            starters[c.id] = c.starter_code || '';
+          });
+          setCodingAnswers(starters);
+          setStep('brief');
+          setError(err.message || 'Using offline demo assessment');
+        }
       }
     })();
     return () => { cancelled = true; };
-  }, [applicationId]);
+  }, [applicationId, opportunity, isDemo]);
 
-  const handleSubmitAssessment = async () => {
+  const speak = useCallback((text) => {
+    if (!text || !window.speechSynthesis) return;
+    window.speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.rate = 0.95;
+    u.pitch = 1;
+    u.onstart = () => setSpeaking(true);
+    u.onend = () => setSpeaking(false);
+    u.onerror = () => setSpeaking(false);
+    window.speechSynthesis.speak(u);
+  }, []);
+
+  const toggleListen = () => {
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) {
+      setError('Speech recognition not supported — type your answer.');
+      return;
+    }
+    if (listening && recognitionRef.current) {
+      recognitionRef.current.stop();
+      setListening(false);
+      return;
+    }
+    const rec = new SR();
+    rec.continuous = false;
+    rec.interimResults = true;
+    rec.onresult = (e) => {
+      const text = Array.from(e.results).map((r) => r[0].transcript).join(' ');
+      setAnswerDraft(text);
+    };
+    rec.onend = () => setListening(false);
+    rec.onerror = () => setListening(false);
+    recognitionRef.current = rec;
+    rec.start();
+    setListening(true);
+  };
+
+  const finishMcq = () => setStep('coding');
+
+  const finishCoding = () => {
+    setInterviewIndex(0);
+    setAnswerDraft(interviewAnswers[currentInterviewQ?.id] || '');
+    setStep('interview');
+  };
+
+  const sendInterviewAnswer = () => {
+    if (!currentInterviewQ) return;
+    const text = answerDraft.trim();
+    if (!text) {
+      setError('Provide an answer (voice or text).');
+      return;
+    }
+    setError(null);
+    const nextAnswers = { ...interviewAnswers, [currentInterviewQ.id]: text };
+    setInterviewAnswers(nextAnswers);
+
+    if (interviewIndex < interviewQuestions.length - 1) {
+      const next = interviewIndex + 1;
+      setInterviewIndex(next);
+      setAnswerDraft(nextAnswers[interviewQuestions[next].id] || '');
+      return;
+    }
+    handleSubmitAssessment(nextAnswers);
+  };
+
+  const handleSubmitAssessment = async (finalInterviewAnswers) => {
     setSubmitting(true);
     setError(null);
+    const payload = {
+      mcq: mcqAnswers,
+      coding: codingAnswers,
+      interview: finalInterviewAnswers || interviewAnswers,
+    };
     try {
-      const result = await submitAssessment(applicationId, answers);
+      let result;
+      if (isDemo) {
+        result = mockEvaluateJobAssessment(assessment, payload, opportunity);
+      } else {
+        result = await submitAssessment(applicationId, payload);
+      }
       setReport(result);
-      setPhase('report');
+      saveReportToLocalProfile(user?.id, result);
+      if (user?.id && !isDemo) {
+        fetchSkillDashboard(user.id).catch(() => {});
+      }
+      setStep('report');
     } catch (err) {
-      setError(err.message || 'Failed to submit assessment');
+      if (assessment) {
+        const result = mockEvaluateJobAssessment(assessment, payload, opportunity);
+        setReport(result);
+        saveReportToLocalProfile(user?.id, result);
+        setStep('report');
+      } else {
+        setError(err.message || 'Failed to submit assessment');
+      }
     } finally {
       setSubmitting(false);
     }
   };
 
   const handleFinalize = async () => {
+    if (isDemo) {
+      onEligibleApply?.();
+      setPhaseDone(true);
+      onComplete?.();
+      return;
+    }
     setSubmitting(true);
     setError(null);
     try {
       await finalizeApplication(applicationId);
-      setPhase('done');
+      setPhaseDone(true);
       onEligibleApply?.();
       onComplete?.();
     } catch (err) {
@@ -67,197 +216,140 @@ export default function JobAssessmentWizard({
     }
   };
 
-  if (phase === 'loading') {
+  if (step === 'loading') {
     return (
-      <div className="p-8 text-center space-y-4">
-        <Brain className="w-10 h-10 text-blue-500 mx-auto animate-pulse" />
-        <p className="text-sm font-bold text-heading">Generating personalized assessment...</p>
-        <p className="text-xs text-subtext">MCQs, coding challenges & AI interview questions based on job skills</p>
+      <div className="p-10 text-center space-y-4">
+        <Brain className="w-12 h-12 text-blue-500 mx-auto animate-pulse" />
+        <p className="text-sm font-bold text-heading">Building your role assessment studio…</p>
+        <p className="text-xs text-subtext">MCQ · Coding sandbox · Voice AI interview</p>
       </div>
     );
   }
 
-  if (phase === 'report' && report) {
-    const eligible = report.eligible;
+  if (phaseDone) {
     return (
-      <div className="p-6 space-y-5 max-h-[70vh] overflow-y-auto">
-        <div className={`p-5 rounded-2xl border ${eligible ? 'bg-emerald-500/10 border-emerald-500/30' : 'bg-amber-500/10 border-amber-500/30'}`}>
-          <div className="flex items-center gap-3">
-            <Trophy className={`w-8 h-8 ${eligible ? 'text-emerald-400' : 'text-amber-400'}`} />
-            <div>
-              <h3 className="text-lg font-black text-heading">Performance Report — {report.overall_score}%</h3>
-              <p className="text-xs text-subtext">{report.recommendation}</p>
-            </div>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-3 gap-3">
-          {Object.entries(report.section_scores || {}).map(([key, score]) => (
-            <div key={key} className="p-3 rounded-xl bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 text-center">
-              <p className="text-xl font-black text-blue-500">{score}%</p>
-              <p className="text-[10px] text-subtext uppercase">{key}</p>
-            </div>
-          ))}
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div className="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/20">
-            <h4 className="text-xs font-bold text-emerald-400 mb-2">Strengths</h4>
-            <ul className="text-xs text-subtext space-y-1">
-              {(report.strengths || []).map((s, i) => <li key={i}>• {s}</li>)}
-            </ul>
-          </div>
-          <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/20">
-            <h4 className="text-xs font-bold text-amber-400 mb-2">Areas to Improve</h4>
-            <ul className="text-xs text-subtext space-y-1">
-              {(report.improvements || []).map((s, i) => <li key={i}>• {s}</li>)}
-            </ul>
-          </div>
-        </div>
-
-        {report.ai_narrative && (
-          <p className="text-xs text-subtext p-4 rounded-xl bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10">
-            {report.ai_narrative}
-          </p>
-        )}
-
-        {error && (
-          <div className="p-3 rounded-xl bg-rose-500/10 text-rose-400 text-xs flex items-center gap-2">
-            <AlertCircle className="w-4 h-4" /> {error}
-          </div>
-        )}
-
-        {eligible ? (
-          <button
-            onClick={handleFinalize}
-            disabled={submitting}
-            className="w-full py-3 rounded-2xl bg-gradient-to-r from-emerald-600 to-cyan-500 text-white font-black text-sm flex items-center justify-center gap-2"
-          >
-            <Send className="w-4 h-4" /> Apply to {opportunity?.company} (Eligible)
-          </button>
-        ) : (
-          <p className="text-center text-xs text-amber-400 font-bold">
-            Score below 65% threshold. Improve skills and retry assessment.
-          </p>
-        )}
-      </div>
-    );
-  }
-
-  if (phase === 'done') {
-    return (
-      <div className="p-8 text-center space-y-4">
+      <div className="p-10 text-center space-y-4">
         <CheckCircle2 className="w-12 h-12 text-emerald-400 mx-auto" />
-        <h3 className="text-lg font-black text-heading">Shortlisted & Application Submitted!</h3>
-        <p className="text-xs text-subtext">
-          You met the performance threshold. {opportunity?.company} and your institution have been notified with your shortlist status and performance report.
-        </p>
+        <h3 className="text-lg font-black text-heading">Application submitted!</h3>
+        <p className="text-xs text-subtext">Your performance report is saved to Skill Gaps & Profile.</p>
       </div>
     );
   }
 
-  const sections = [
-    { id: 'mcq', label: 'MCQ', icon: Brain, items: assessment?.mcq || [] },
-    { id: 'coding', label: 'Coding', icon: Code2, items: assessment?.coding || [] },
-    { id: 'interview', label: 'AI Interview', icon: MessageSquare, items: assessment?.interview || [] },
-  ];
-  const current = sections.find((s) => s.id === section);
+  if (step === 'report' && report) {
+    return (
+      <div className="p-4 md:p-6">
+        <JobAssessmentReportView
+          report={report}
+          opportunity={opportunity}
+          onApply={handleFinalize}
+          applying={submitting}
+          applyError={error}
+          onViewSkillGaps={() => {
+            onComplete?.();
+            onNavigatePage?.('skill-gaps');
+          }}
+          onViewSkillProfile={() => {
+            onComplete?.();
+            onNavigatePage?.('skill-profile');
+          }}
+        />
+      </div>
+    );
+  }
+
+  const showStepper = step !== 'loading';
 
   return (
-    <div className="p-6 space-y-4 max-h-[70vh] overflow-y-auto">
-      <div className="flex gap-2">
-        {sections.map((s) => (
-          <button
-            key={s.id}
-            onClick={() => setSection(s.id)}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold ${
-              section === s.id ? 'bg-blue-600 text-white' : 'bg-slate-100 dark:bg-white/10 text-subtext'
-            }`}
-          >
-            <s.icon className="w-3.5 h-3.5" /> {s.label}
-          </button>
-        ))}
-      </div>
-
-      <div className="space-y-4">
-        {current?.items.map((item, idx) => (
-          <div key={item.id} className="p-4 rounded-2xl bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 space-y-3">
-            <p className="text-xs font-bold text-heading">Q{idx + 1}: {item.question}</p>
-
-            {section === 'mcq' && (
-              <div className="space-y-2">
-                {item.options.map((opt, oi) => (
-                  <label key={oi} className="flex items-center gap-2 text-xs text-subtext cursor-pointer">
-                    <input
-                      type="radio"
-                      name={item.id}
-                      checked={answers.mcq[item.id] === oi}
-                      onChange={() => setAnswers((a) => ({ ...a, mcq: { ...a.mcq, [item.id]: oi } }))}
-                    />
-                    {opt}
-                  </label>
-                ))}
-              </div>
-            )}
-
-            {section === 'coding' && (
-              <textarea
-                rows={5}
-                placeholder="Write your solution here..."
-                value={answers.coding[item.id] || ''}
-                onChange={(e) => setAnswers((a) => ({ ...a, coding: { ...a.coding, [item.id]: e.target.value } }))}
-                className="w-full p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 text-xs font-mono text-heading"
-              />
-            )}
-
-            {section === 'interview' && (
-              <textarea
-                rows={4}
-                placeholder="Type your interview response..."
-                value={answers.interview[item.id] || ''}
-                onChange={(e) => setAnswers((a) => ({ ...a, interview: { ...a.interview, [item.id]: e.target.value } }))}
-                className="w-full p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 text-xs text-heading"
-              />
-            )}
-          </div>
-        ))}
+    <div className="p-4 md:p-6 space-y-5">
+      <div className="space-y-3">
+        <div className="flex flex-wrap items-center gap-2 text-xs text-subtext">
+          <Briefcase className="w-4 h-4 text-blue-400" />
+          <span className="font-bold text-heading">{opportunity?.title}</span>
+          <span>·</span>
+          <Building2 className="w-3.5 h-3.5" />
+          <span>{opportunity?.company}</span>
+        </div>
+        <h3 className="text-lg font-extrabold text-heading">Job Assessment Studio</h3>
+        {showStepper && <JobJourneyStepper current={step} />}
       </div>
 
       {error && (
-        <div className="p-3 rounded-xl bg-rose-500/10 text-rose-400 text-xs">{error}</div>
+        <div className="flex items-start gap-2 text-xs text-amber-300 bg-amber-500/10 border border-amber-500/20 rounded-xl p-3">
+          <AlertCircle className="w-4 h-4 flex-shrink-0" />
+          <span>{error}</span>
+        </div>
       )}
 
-      <div className="flex justify-between pt-3 border-t border-slate-200 dark:border-white/10">
-        <button
-          onClick={() => {
-            const idx = sections.findIndex((s) => s.id === section);
-            if (idx > 0) setSection(sections[idx - 1].id);
-          }}
-          className="px-4 py-2 rounded-xl bg-slate-200 dark:bg-white/10 text-xs font-bold text-subtext flex items-center gap-1"
-        >
-          <ArrowLeft className="w-4 h-4" /> Previous
-        </button>
+      {submitting && step === 'interview' && (
+        <div className="flex items-center gap-2 text-xs text-purple-300">
+          <Loader2 className="w-4 h-4 animate-spin" /> Generating your report…
+        </div>
+      )}
 
-        {section !== 'interview' ? (
-          <button
-            onClick={() => {
-              const idx = sections.findIndex((s) => s.id === section);
-              if (idx < sections.length - 1) setSection(sections[idx + 1].id);
-            }}
-            className="px-4 py-2 rounded-xl bg-blue-600 text-white text-xs font-bold flex items-center gap-1"
-          >
-            Next <ArrowRight className="w-4 h-4" />
-          </button>
-        ) : (
-          <button
-            onClick={handleSubmitAssessment}
-            disabled={submitting}
-            className="px-6 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold flex items-center gap-1"
-          >
-            Submit Assessment <Send className="w-4 h-4" />
-          </button>
-        )}
-      </div>
+      {step === 'brief' && (
+        <motion.div
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="relative overflow-hidden rounded-3xl border border-blue-500/30 p-8 text-center space-y-5"
+        >
+          <div className="absolute inset-0 bg-gradient-to-br from-blue-600/15 via-transparent to-cyan-600/15" />
+          <div className="relative space-y-4">
+            <p className="text-sm text-subtext max-w-lg mx-auto">
+              Three-stage studio aligned to <strong className="text-heading">{opportunity?.title}</strong>:
+              adaptive quiz, live coding sandbox, and voice-enabled AI interview. Your results update Skill Gaps and Profile.
+            </p>
+            <button
+              type="button"
+              onClick={() => setStep('mcq')}
+              className="px-8 py-3 rounded-2xl bg-gradient-to-r from-blue-600 to-cyan-500 text-white font-bold text-sm shadow-lg"
+            >
+              Enter assessment
+            </button>
+          </div>
+        </motion.div>
+      )}
+
+      {step === 'mcq' && assessment && (
+        <div className="glass-card p-5 md:p-6 rounded-2xl border border-slate-200 dark:border-white/10">
+          <McqWizard
+            questions={assessment.mcq || []}
+            answers={mcqAnswers}
+            onAnswer={(id, i) => setMcqAnswers((prev) => ({ ...prev, [id]: i }))}
+            onFinish={finishMcq}
+            loading={submitting}
+          />
+        </div>
+      )}
+
+      {step === 'coding' && assessment && (
+        <CodingStudio
+          problems={assessment.coding || []}
+          answers={codingAnswers}
+          onChange={(id, code) => setCodingAnswers((prev) => ({ ...prev, [id]: code }))}
+          onSubmit={finishCoding}
+          loading={submitting}
+        />
+      )}
+
+      {step === 'interview' && currentInterviewQ && (
+        <div className="glass-card p-5 md:p-6 rounded-2xl border border-slate-200 dark:border-white/10">
+          <InterviewStudio
+            question={currentInterviewQ.question}
+            turn={interviewIndex + 1}
+            total={interviewQuestions.length}
+            answer={answerDraft}
+            onAnswer={setAnswerDraft}
+            onSubmit={sendInterviewAnswer}
+            onSpeak={() => speak(currentInterviewQ.question)}
+            listening={listening}
+            onToggleListen={toggleListen}
+            loading={submitting}
+            speaking={speaking}
+            speakOnLoad
+          />
+        </div>
+      )}
     </div>
   );
 }

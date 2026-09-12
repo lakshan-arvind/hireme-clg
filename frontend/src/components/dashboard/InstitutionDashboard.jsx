@@ -1,5 +1,6 @@
 import React from 'react';
-import { Link, Outlet, useNavigate, useLocation } from 'react-router-dom';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
+import AnimatedRouteOutlet from '../ui/AnimatedRouteOutlet';
 import {
   LayoutDashboard, Users, BarChart3, TrendingDown, GraduationCap, Briefcase,
   Layers, FolderGit2, Target, UserCheck, TrendingUp, Handshake, FileText,
@@ -7,8 +8,8 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { INSTITUTION_NOTIFICATIONS } from '../../data/institutionMockData';
-import { LOGIN_PORTAL_ROLES } from '../../services/mockAuth';
 import { getInstitutionProfile } from '../../utils/institutionProfile';
+import { PORTAL_SWITCH_OPTIONS } from '../../utils/portalSwitchRoles';
 
 const NAV_ITEMS = [
   { path: '/institution/dashboard', label: 'Dashboard', icon: LayoutDashboard },
@@ -47,7 +48,7 @@ const PAGE_TITLES = {
 };
 
 export default function InstitutionDashboard({ theme, onToggleTheme }) {
-  const { user, logout, refreshUser } = useAuth();
+  const { user, logout, refreshUser, prepareRoleSwitch } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const [mobileMenuOpen, setMobileMenuOpen] = React.useState(false);
@@ -80,7 +81,7 @@ export default function InstitutionDashboard({ theme, onToggleTheme }) {
 
   const handleRoleSwitch = (roleId) => {
     setRoleMenuOpen(false);
-    logout();
+    prepareRoleSwitch();
     navigate(`/auth/login/${roleId}`);
   };
 
@@ -223,12 +224,12 @@ export default function InstitutionDashboard({ theme, onToggleTheme }) {
                 {roleMenuOpen && (
                   <div className="absolute right-0 mt-2 w-48 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl p-2 z-50">
                     <p className="px-3 py-1 text-[10px] font-extrabold uppercase text-slate-400">Switch Portal</p>
-                    {LOGIN_PORTAL_ROLES.map((r) => (
+                    {PORTAL_SWITCH_OPTIONS.map((r) => (
                       <button
                         key={r.id}
-                        onClick={() => handleRoleSwitch(r.id === 'institution-faculty' ? 'institution-faculty' : r.id)}
+                        onClick={() => handleRoleSwitch(r.id)}
                         className={`w-full text-left px-3 py-2 rounded-xl text-xs font-semibold transition-colors ${
-                          r.id === 'institution-faculty' ? 'bg-cyan-600 text-white' : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                          r.id === 'institution' ? 'bg-cyan-600 text-white' : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
                         }`}
                       >
                         {r.label}
@@ -265,7 +266,7 @@ export default function InstitutionDashboard({ theme, onToggleTheme }) {
         </header>
 
         <main className="flex-1 p-4 lg:p-8">
-          <Outlet />
+          <AnimatedRouteOutlet />
         </main>
       </div>
     </div>

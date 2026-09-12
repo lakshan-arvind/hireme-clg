@@ -11,7 +11,12 @@ from app.services.ai_assessment_service import (
     generate_assessment,
     evaluate_assessment,
     generate_ai_performance_narrative,
+    generate_ai_learning_summary,
     enhance_resume_analysis_with_llm,
+)
+from app.services.skill_profile_service import (
+    enrich_application_assessment_report,
+    sync_profile_from_report,
 )
 from app.services.notification_service import create_notification
 from app.services.institution_service import notify_matched_institutions, profile_matches_institution
@@ -85,9 +90,34 @@ def _serialize_application(doc: dict, job: dict = None) -> dict:
 
 async def _get_job(db, opportunity_id: str):
     try:
-        return await db.jobs.find_one({"_id": ObjectId(opportunity_id)})
+        job = await db.jobs.find_one({"_id": ObjectId(opportunity_id)})
+        if job:
+            return job
     except Exception:
-        return None
+        pass
+    return await db.jobs.find_one({"_id": opportunity_id})
+
+
+async def _find_student_application(db, application_id: str, student_id: str):
+    queries = []
+    try:
+        queries.append({"_id": ObjectId(application_id), "student_id": student_id})
+    except Exception:
+        pass
+    queries.append({"_id": application_id, "student_id": student_id})
+    queries.append({"_id": str(application_id), "student_id": student_id})
+    for q in queries:
+        app = await db.applications.find_one(q)
+        if app:
+            return app
+    return None
+
+
+def _app_id_filter(application_id: str) -> dict:
+    try:
+        return {"_id": ObjectId(application_id)}
+    except Exception:
+        return {"_id": application_id}
 
 
 @router.post("/start")
@@ -139,10 +169,7 @@ async def upload_application_resume(
     user=Depends(require_roles("student")),
 ):
     db = await get_database()
-    try:
-        app = await db.applications.find_one({"_id": ObjectId(application_id), "student_id": user["id"]})
-    except Exception:
-        raise HTTPException(status_code=404, detail="Application not found")
+    app = await _find_student_application(db, application_id, user["id"])
     if not app:
         raise HTTPException(status_code=404, detail="Application not found")
 
@@ -155,7 +182,7 @@ async def upload_application_resume(
     analysis = parse_resume(content, file.filename, target_role=app.get("job_title", "Software Engineer"))
 
     await db.applications.update_one(
-        {"_id": ObjectId(application_id)},
+        _app_id_filter(application_id),
         {"$set": {
             "resume_filename": file.filename,
             "resume_stored": stored.get("stored_filename"),
@@ -169,10 +196,7 @@ async def upload_application_resume(
 @router.post("/{application_id}/analyze")
 async def analyze_application(application_id: str, user=Depends(require_roles("student"))):
     db = await get_database()
-    try:
-        app = await db.applications.find_one({"_id": ObjectId(application_id), "student_id": user["id"]})
-    except Exception:
-        raise HTTPException(status_code=404, detail="Application not found")
+    app = await _find_student_application(db, application_id, user["id"])
     if not app:
         raise HTTPException(status_code=404, detail="Application not found")
 
@@ -197,7 +221,7 @@ async def analyze_application(application_id: str, user=Depends(require_roles("s
             analysis["ai_summary"] = llm_summary
             analysis["ai_powered"] = True
     await db.applications.update_one(
-        {"_id": ObjectId(application_id)},
+        _app_id_filter(application_id),
         {"$set": {"resume_analysis": analysis, "updated_at": datetime.now(timezone.utc).isoformat()}},
     )
     return analysis
@@ -206,10 +230,7 @@ async def analyze_application(application_id: str, user=Depends(require_roles("s
 @router.post("/{application_id}/assessment/generate")
 async def generate_application_assessment(application_id: str, user=Depends(require_roles("student"))):
     db = await get_database()
-    try:
-        app = await db.applications.find_one({"_id": ObjectId(application_id), "student_id": user["id"]})
-    except Exception:
-        raise HTTPException(status_code=404, detail="Application not found")
+    app = await _find_student_application(db, application_id, user["id"])
     if not app:
         raise HTTPException(status_code=404, detail="Application not found")
 
@@ -218,7 +239,7 @@ async def generate_application_assessment(application_id: str, user=Depends(requ
     assessment = generate_assessment(skills, job.get("title", "Role") if job else "Role", job.get("description", "") if job else "")
 
     await db.applications.update_one(
-        {"_id": ObjectId(application_id)},
+        _app_id_filter(application_id),
         {"$set": {"assessment": assessment, "updated_at": datetime.now(timezone.utc).isoformat()}},
     )
     return assessment
@@ -231,10 +252,7 @@ async def submit_assessment(
     user=Depends(require_roles("student")),
 ):
     db = await get_database()
-    try:
-        app = await db.applications.find_one({"_id": ObjectId(application_id), "student_id": user["id"]})
-    except Exception:
-        raise HTTPException(status_code=404, detail="Application not found")
+    app = await _find_student_application(db, application_id, user["id"])
     if not app:
         raise HTTPException(status_code=404, detail="Application not found")
 
@@ -244,10 +262,17 @@ async def submit_assessment(
 
     report = evaluate_assessment(assessment, answers.model_dump())
     profile = app.get("profile", {})
+    job = await _get_job(db, app["opportunity_id"])
+    report = enrich_application_assessment_report(report, app, job)
     narrative = await generate_ai_performance_narrative(
         report, app.get("job_title", ""), profile.get("name", "Candidate")
     )
+    learning_summary = await generate_ai_learning_summary(
+        report, app.get("job_title", ""), profile.get("name", "Candidate")
+    )
     report["ai_narrative"] = narrative
+    report["ai_learning_summary"] = learning_summary
+    report["narrative"] = learning_summary
     now = datetime.now(timezone.utc).isoformat()
     update_fields = {
         "assessment_answers": answers.model_dump(),
@@ -292,9 +317,10 @@ async def submit_assessment(
         update_fields["stage"] = "Assessment Passed"
 
     await db.applications.update_one(
-        {"_id": ObjectId(application_id)},
+        _app_id_filter(application_id),
         {"$set": update_fields},
     )
+    await sync_profile_from_report(user["id"], report, application_id)
     return report
 
 
@@ -327,10 +353,7 @@ async def get_performance_report(application_id: str, user=Depends(get_current_u
 @router.post("/{application_id}/finalize")
 async def finalize_application(application_id: str, user=Depends(require_roles("student"))):
     db = await get_database()
-    try:
-        app = await db.applications.find_one({"_id": ObjectId(application_id), "student_id": user["id"]})
-    except Exception:
-        raise HTTPException(status_code=404, detail="Application not found")
+    app = await _find_student_application(db, application_id, user["id"])
     if not app:
         raise HTTPException(status_code=404, detail="Application not found")
 
@@ -342,7 +365,7 @@ async def finalize_application(application_id: str, user=Depends(require_roles("
     now = datetime.now(timezone.utc).isoformat()
     timeline_entry = {"status": "Shortlisted", "date": now[:10], "note": "AI assessment passed — candidate shortlisted"}
     await db.applications.update_one(
-        {"_id": ObjectId(application_id)},
+        _app_id_filter(application_id),
         {"$set": {
             "submitted": True,
             "stage": "Shortlisted",
@@ -362,7 +385,7 @@ async def finalize_application(application_id: str, user=Depends(require_roles("
 
     congrats_report = build_congratulations_report(app, perf)
     await db.applications.update_one(
-        {"_id": ObjectId(application_id)},
+        _app_id_filter(application_id),
         {"$set": {"congratulations_report": congrats_report}},
     )
 

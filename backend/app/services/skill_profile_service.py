@@ -199,6 +199,85 @@ def enrich_report_with_learning(report: dict, session: dict, performance_thresho
     return report
 
 
+def enrich_application_assessment_report(
+    report: dict,
+    app: dict,
+    job: Optional[dict] = None,
+    performance_threshold: int = 65,
+) -> dict:
+    """Attach skill gaps, courses, and profile matrix after a job application assessment."""
+    profile = app.get("profile") or {}
+    job_skills = list((job or {}).get("required_skills") or profile.get("technical_skills") or [])
+    if not job_skills:
+        job_skills = ["Python", "Problem Solving", "Communication"]
+
+    improvements = []
+    for line in report.get("improvements") or []:
+        improvements.append(
+            {
+                "area": line if str(line).startswith("Skill:") else f"Skill: {line}",
+                "current_level": f"{max(35, report.get('overall_score', 50) - 12)}%",
+                "target_level": f"{performance_threshold + 10}%",
+                "impact": f"Relevant for {app.get('job_title', 'this role')}",
+                "recommended_actions": [str(line)],
+            }
+        )
+
+    details = report.get("details") or {}
+    for section, label in (("mcq", "Technical fundamentals"), ("coding", "Coding practice"), ("interview", "Interview communication")):
+        section_score = report.get("section_scores", {}).get(section, 0)
+        if section_score < performance_threshold + 5:
+            improvements.append(
+                {
+                    "area": f"Assessment: {label}",
+                    "current_level": f"{section_score}%",
+                    "target_level": f"{performance_threshold + 10}%",
+                    "impact": f"Section score below target for {app.get('job_title', 'role')}",
+                    "recommended_actions": [f"Practice {label.lower()} drills"],
+                }
+            )
+
+    for iv in details.get("interview") or []:
+        if iv.get("score", 100) < 70:
+            improvements.append(
+                {
+                    "area": f"Interview: {iv.get('question', '')[:80]}",
+                    "current_level": f"{iv.get('score', 50)}%",
+                    "target_level": "75%",
+                    "impact": "Strengthen STAR-style answers with metrics",
+                    "recommended_actions": [iv.get("feedback") or "Add concrete project examples"],
+                }
+            )
+
+    session = {"resume_skills": job_skills[:12]}
+    report["verified_skills"] = job_skills[:12]
+    report["improvement_areas_for_opportunities"] = improvements
+    report = enrich_report_with_learning(report, session, performance_threshold)
+
+    gaps = report.get("skill_gaps") or []
+    report["structured_insights"] = {
+        "readiness_level": (
+            "Eligible to apply — performance meets threshold"
+            if report.get("eligible")
+            else "Build targeted skills before re-applying"
+        ),
+        "priority_learning": [g.get("skill") for g in gaps[:5]],
+        "job_title": app.get("job_title", ""),
+        "company": app.get("company_name", ""),
+    }
+    report["learning_roadmap"] = [
+        {
+            "skill": g.get("skill"),
+            "severity": g.get("severity"),
+            "gap_points": g.get("gap"),
+            "action": g.get("recommendation"),
+            "course_url": g.get("course_url", ""),
+        }
+        for g in gaps[:8]
+    ]
+    return report
+
+
 async def sync_profile_from_report(student_id: str, report: dict, session_id: str = "") -> dict:
     if not student_id:
         return {}

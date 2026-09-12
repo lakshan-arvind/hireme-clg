@@ -1,5 +1,6 @@
 import React from 'react';
-import { Link, Outlet, useNavigate, useLocation } from 'react-router-dom';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
+import AnimatedRouteOutlet from '../ui/AnimatedRouteOutlet';
 import {
   LayoutDashboard, Users, Shield, Landmark, Building2, Brain, GitBranch,
   ClipboardCheck, HelpCircle, Briefcase, FileText, BadgeCheck, ScrollText,
@@ -204,7 +205,7 @@ export default function AdminDashboard({ theme, onToggleTheme }) {
         </header>
 
         <main className="flex-1 overflow-y-auto p-4 sm:p-6">
-          <Outlet />
+          <AnimatedRouteOutlet />
         </main>
       </div>
     </div>

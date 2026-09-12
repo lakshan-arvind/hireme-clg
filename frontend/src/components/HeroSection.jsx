@@ -1,9 +1,16 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
+import { motion, useReducedMotion } from 'framer-motion';
+import { fadeUp } from './ui/motionPresets';
 import { Sparkles, ArrowRight, ShieldCheck, Zap, Brain, Target, CheckCircle2 } from 'lucide-react';
 
 export default function HeroSection() {
   const navigate = useNavigate();
+  const reduced = useReducedMotion();
+  const heroMotion = reduced
+    ? {}
+    : { initial: fadeUp.initial, animate: fadeUp.animate, transition: { ...fadeUp.transition, delay: 0.05 } };
+
   return (
     <section className="relative pt-32 pb-20 md:pt-44 md:pb-32 overflow-hidden bg-section-main bg-grid-pattern transition-colors">
       
@@ -12,7 +19,7 @@ export default function HeroSection() {
       <div className="absolute top-1/3 left-1/4 w-[350px] h-[350px] bg-purple-500/10 dark:bg-purple-500/15 light:bg-purple-400/15 rounded-full blur-[120px] pointer-events-none" />
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-        <div className="text-center max-w-4xl mx-auto space-y-6">
+        <motion.div className="text-center max-w-4xl mx-auto space-y-6" {...heroMotion}>
           
           {/* Badge */}
           <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full glass-panel text-blue-600 dark:text-blue-300 text-xs sm:text-sm font-semibold shadow-md">
@@ -68,7 +75,7 @@ export default function HeroSection() {
               <span>Institutional Placement Analytics</span>
             </div>
           </div>
-        </div>
+        </motion.div>
 
         {/* Rock-Solid Stable Platform Mockup */}
         <div className="mt-14 relative max-w-5xl mx-auto">

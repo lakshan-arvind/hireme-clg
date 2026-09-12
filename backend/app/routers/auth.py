@@ -7,6 +7,8 @@ from app.services.auth_service import (
     normalize_role,
     serialize_user,
     get_user_by_id,
+    verify_password,
+    update_user_profile,
 )
 from app.dependencies import get_current_user
 from fastapi import Depends
@@ -32,6 +34,32 @@ class UserLogin(BaseModel):
     email: EmailStr
     password: str
     role: str
+
+
+class ProfileUpdate(BaseModel):
+    name: str | None = None
+    phone: str | None = None
+    location: str | None = None
+    linkedin: str | None = None
+    github: str | None = None
+    portfolio: str | None = None
+    college: str | None = None
+    degree: str | None = None
+    year: str | None = None
+    semester: str | None = None
+    cgpa: str | None = None
+    branch: str | None = None
+    roll_no: str | None = None
+    department: str | None = None
+    designation: str | None = None
+    organization: str | None = None
+    institution: str | None = None
+    industry: str | None = None
+    expertise: str | None = None
+    languages: list[str] | None = None
+    interests: list[str] | None = None
+    achievements: list[str] | None = None
+    career_goal: str | None = None
 
 
 @router.post("/register", status_code=status.HTTP_201_CREATED)
@@ -86,9 +114,19 @@ async def register_user(user_data: UserRegister):
 
 @router.post("/login")
 async def login_user(login_data: UserLogin):
-    role = normalize_role(login_data.role)
+    role = normalize_role(login_data.role.lower() if login_data.role else login_data.role)
     user = await authenticate_user(login_data.email, login_data.password, role)
     if not user:
+        from app.database import get_database
+
+        db = await get_database()
+        doc = await db.users.find_one({"email": login_data.email.lower()})
+        if doc and verify_password(login_data.password, doc.get("password_hash", "")):
+            actual = normalize_role(str(doc.get("role", "")).lower())
+            raise HTTPException(
+                status_code=401,
+                detail=f"Wrong role selected. This account is registered as '{actual}'. Choose that role on the sign-in page.",
+            )
         raise HTTPException(status_code=401, detail="Invalid email, password, or role")
 
     token = create_access_token({"sub": user["id"], "role": user["role"], "email": user["email"]})
@@ -105,3 +143,11 @@ async def login_user(login_data: UserLogin):
 @router.get("/me")
 async def get_me(user=Depends(get_current_user)):
     return {"user": user}
+
+
+@router.patch("/me")
+async def patch_me(body: ProfileUpdate, user=Depends(get_current_user)):
+    updated = await update_user_profile(user["id"], body.model_dump(exclude_none=True))
+    if not updated:
+        raise HTTPException(status_code=404, detail="User not found")
+    return {"user": updated}

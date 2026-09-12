@@ -24,8 +24,82 @@
     color: #0F172A;
   }
 
+  html.dark {
+    color-scheme: dark;
+  }
+
+  html.light {
+    color-scheme: light;
+  }
+
   h1, h2, h3, h4, h5, h6 {
     font-family: 'Outfit', sans-serif;
+  }
+}
+
+@layer components {
+  /* Auth & forms — readable selects in dark mode (native option list) */
+  .input-hireme,
+  .select-hireme {
+    @apply w-full rounded-xl text-sm border outline-none transition-all duration-200 ease-out;
+  }
+
+  html.light .input-hireme,
+  html.light .select-hireme {
+    background-color: #f1f5f9;
+    color: #0f172a;
+    border-color: #cbd5e1;
+  }
+
+  html.light .input-hireme::placeholder {
+    color: #94a3b8;
+  }
+
+  html.light .input-hireme:focus,
+  html.light .select-hireme:focus {
+    border-color: #3b82f6;
+    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.2);
+  }
+
+  html.dark .input-hireme,
+  html.dark .select-hireme {
+    background-color: #1a2332;
+    color: #f1f5f9;
+    border-color: rgba(255, 255, 255, 0.18);
+  }
+
+  html.dark .input-hireme::placeholder {
+    color: #64748b;
+  }
+
+  html.dark .input-hireme:focus,
+  html.dark .select-hireme:focus {
+    border-color: #60a5fa;
+    box-shadow: 0 0 0 3px rgba(96, 165, 250, 0.22);
+  }
+
+  html.dark .select-hireme option {
+    background-color: #1a2332;
+    color: #f1f5f9;
+  }
+
+  html.light .select-hireme option {
+    background-color: #ffffff;
+    color: #0f172a;
+  }
+
+  .select-hireme {
+    @apply appearance-none cursor-pointer;
+  }
+
+  .input-hireme--error,
+  .select-hireme--error {
+    @apply border-red-500;
+  }
+
+  html.dark .input-hireme--error:focus,
+  html.dark .select-hireme--error:focus {
+    box-shadow: 0 0 0 3px rgba(248, 113, 113, 0.25);
   }
 }
 
@@ -128,4 +202,22 @@ html.light .text-subtext {
 }
 .animate-fadeIn {
   animation: fadeIn 0.35s ease forwards;
+}
+
+@keyframes floatSoft {
+  0%, 100% { transform: translate(-50%, 0) scale(1); opacity: 0.15; }
+  50% { transform: translate(-50%, -14px) scale(1.04); opacity: 0.22; }
+}
+
+.animate-float-soft {
+  animation: floatSoft 8s ease-in-out infinite;
+}
+
+@keyframes glowPulse {
+  0%, 100% { opacity: 0.4; }
+  50% { opacity: 0.7; }
+}
+
+.animate-glow-pulse {
+  animation: glowPulse 4s ease-in-out infinite;
 }

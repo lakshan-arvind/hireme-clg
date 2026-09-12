@@ -8,25 +8,28 @@ test.describe('Authentication', () => {
     await clearSession(page);
   });
 
-  test('role selection shows public login portals', async ({ page }) => {
+  test('unified sign-in page shows role dropdown', async ({ page }) => {
     await page.goto('/auth');
-    await expect(page.getByRole('heading', { name: /^Student$/i }).first()).toBeVisible();
-    await expect(page.getByRole('heading', { name: /Institution \/ Faculty/i }).first()).toBeVisible();
-    await expect(page.getByRole('heading', { name: /Company \/ Industry/i }).first()).toBeVisible();
-    await expect(page.getByRole('heading', { name: /Platform Administrator/i })).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: /Sign in to HireMe/i })).toBeVisible();
+    const roleSelect = page.locator('#sign-in-role');
+    await expect(roleSelect).toBeVisible();
+    await expect(roleSelect.locator('option')).toHaveCount(5);
+    await expect(roleSelect.locator('option[value="student"]')).toHaveText(/Student/i);
+    await expect(roleSelect.locator('option[value="company"]')).toHaveText(/Company/i);
+    await expect(roleSelect.locator('option[value="admin"]')).toHaveText(/Platform Admin/i);
   });
 
   test('login rejects invalid credentials', async ({ page }) => {
     await page.goto('/auth/login/student');
     await page.locator('#email').fill('wrong@example.com');
     await page.locator('#password').fill('wrongpass');
-    await page.getByRole('button', { name: /Sign In as/i }).click();
+    await page.getByRole('button', { name: /^Sign in$/i }).click();
     await expect(page.getByText(/Invalid email or password/i)).toBeVisible({ timeout: 5000 });
   });
 
   test('login validates required fields', async ({ page }) => {
     await page.goto('/auth/login/student');
-    await page.getByRole('button', { name: /Sign In as/i }).click();
+    await page.getByRole('button', { name: /^Sign in$/i }).click();
     await expect(page.getByText(/Email is required/i)).toBeVisible();
     await expect(page.getByText(/Password is required/i)).toBeVisible();
   });

@@ -11,7 +11,7 @@ import { isMockMode } from '../../../services/apiClient';
 import OpportunityOnboarding from './OpportunityOnboarding';
 import OpportunityDetailModal from './OpportunityDetailModal';
 
-export default function JobsInternships() {
+export default function JobsInternships({ setCurrentPage }) {
   const [userPrefs, setUserPrefs] = useState({
     targetRoles: ['AI/ML Engineer', 'Full Stack Engineer'],
     preferredIndustries: ['Product Technology', 'E-Commerce', 'FinTech / Logistics'],
@@ -380,6 +380,7 @@ export default function JobsInternships() {
           onClose={() => setSelectedOpp(null)}
           onApply={handleApply}
           isApplied={appliedIds.includes(selectedOpp.id)}
+          setCurrentPage={setCurrentPage}
         />
       )}
     </div>

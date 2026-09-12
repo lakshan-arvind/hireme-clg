@@ -75,6 +75,20 @@ class TestAuth:
         )
         assert res.status_code == 401
 
+    def test_patch_profile_syncs_name(self, client):
+        token = _login(client, "student", "student@hireme.ai", "student123")
+        res = client.patch(
+            "/api/v1/auth/me",
+            headers=_auth(token),
+            json={"name": "Synced Student Name", "phone": "+91 90000 00000"},
+        )
+        assert res.status_code == 200
+        body = res.json()
+        assert body["user"]["name"] == "Synced Student Name"
+        assert body["user"]["phone"] == "+91 90000 00000"
+        me = client.get("/api/v1/auth/me", headers=_auth(token))
+        assert me.json()["user"]["name"] == "Synced Student Name"
+
 
 class TestIndustryJobPosting:
     def test_company_posts_job(self, client):
@@ -207,6 +221,9 @@ class TestFullRecruitmentFlow:
         report = submit_res.json()
         assert report["overall_score"] >= 65
         assert report["eligible"] is True
+        assert report.get("skill_gaps")
+        assert report.get("skill_profile_update")
+        assert report.get("ai_learning_summary")
 
         finalize_res = client.post(f"/api/v1/applications/{app_id}/finalize", headers=_auth(student_token))
         assert finalize_res.status_code == 200

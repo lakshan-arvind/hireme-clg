@@ -18,7 +18,18 @@ function mapAnalysisToSections(analysis) {
   };
 }
 
+function resumeFileUrls(fileUrl) {
+  if (!fileUrl) return { previewUrl: null, downloadUrl: null };
+  const base = fileUrl.split('?')[0];
+  return {
+    previewUrl: `${base}?download=false`,
+    downloadUrl: `${base}?download=true`,
+  };
+}
+
 function mapAnalysisToUi(analysis, fileMeta = {}) {
+  const rawUrl = fileMeta.file_url ? getFileUrl(fileMeta.file_url) : fileMeta.url;
+  const urls = resumeFileUrls(rawUrl);
   return {
     atsScore: analysis?.ats_score ?? 84,
     highlights: analysis?.ats_highlights || [],
@@ -28,7 +39,8 @@ function mapAnalysisToUi(analysis, fileMeta = {}) {
     sections: mapAnalysisToSections(analysis),
     fileMeta: {
       name: fileMeta.original_filename || fileMeta.name || 'Resume',
-      url: fileMeta.file_url ? getFileUrl(fileMeta.file_url) : fileMeta.url,
+      url: urls.previewUrl || rawUrl,
+      downloadUrl: urls.downloadUrl || rawUrl,
       size: fileMeta.size_bytes,
     },
     analysis,

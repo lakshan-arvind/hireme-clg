@@ -3,7 +3,7 @@ import {
   FileText, Download, Sparkles, CheckCircle2,
   AlertCircle, RefreshCw, FileUp, Award, Eye, Loader2
 } from 'lucide-react';
-import { STUDENT } from '../../../data/studentMockData';
+import { mergeStudentDisplay } from '../../../utils/studentProfile';
 import { validateFile } from '../../../utils/validation';
 import { logAuditEvent, AuditActions } from '../../../services/auditService';
 import { uploadResume, getResume, reanalyzeResume } from '../../../services/resumeService';
@@ -11,8 +11,9 @@ import { useAuth } from '../../../context/AuthContext';
 
 export default function Resume() {
   const { user } = useAuth();
-  const studentId = user?.id || STUDENT.id;
-  const targetRole = STUDENT.careerGoal?.role || 'Software Engineer';
+  const student = mergeStudentDisplay(user);
+  const studentId = student.id;
+  const targetRole = student.careerGoal?.role || 'Software Engineer';
 
   const [activeTab, setActiveTab] = useState('preview');
   const [atsScore, setAtsScore] = useState(84);
@@ -22,6 +23,8 @@ export default function Resume() {
   const [uploadError, setUploadError] = useState('');
   const [uploadSuccess, setUploadSuccess] = useState('');
   const [filePreviewUrl, setFilePreviewUrl] = useState(null);
+  const [fileDownloadUrl, setFileDownloadUrl] = useState(null);
+  const [showPdfPreview, setShowPdfPreview] = useState(false);
   const [uploadedFileName, setUploadedFileName] = useState('');
   const [highlights, setHighlights] = useState([
     'Action verbs density: 92%',
@@ -56,7 +59,12 @@ export default function Resume() {
     if (result.improvements?.length) setImprovements(result.improvements);
     if (result.suggestedKeywords?.length) setSuggestedKeywords(result.suggestedKeywords);
     if (result.skills?.length) setParsedSkills(result.skills);
-    if (result.fileMeta?.url) setFilePreviewUrl(result.fileMeta.url);
+    if (result.fileMeta?.url) {
+      setFilePreviewUrl(result.fileMeta.url);
+      setShowPdfPreview(false);
+    }
+    if (result.fileMeta?.downloadUrl) setFileDownloadUrl(result.fileMeta.downloadUrl);
+    else if (result.fileMeta?.url) setFileDownloadUrl(result.fileMeta.url);
     if (result.fileMeta?.name) setUploadedFileName(result.fileMeta.name);
   }, []);
 
@@ -107,7 +115,7 @@ export default function Resume() {
       const result = await uploadResume(file, studentId, targetRole);
       applyAnalysis(result);
       logAuditEvent({
-        user: user?.name || STUDENT.name,
+        user: student.name,
         role: 'student',
         action: AuditActions.RESUME_UPLOAD,
         entity: file.name,
@@ -122,7 +130,7 @@ export default function Resume() {
     } catch (uploadErr) {
       setUploadError(uploadErr.message || 'Upload failed. Start the backend and try again.');
       logAuditEvent({
-        user: user?.name || STUDENT.name,
+        user: student.name,
         role: 'student',
         action: AuditActions.RESUME_UPLOAD,
         entity: file.name,
@@ -165,15 +173,24 @@ export default function Resume() {
             {isAnalyzing ? 'Analyzing ATS...' : 'Re-check ATS Score'}
           </button>
           {filePreviewUrl && (
-            <a
-              href={filePreviewUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex items-center gap-2 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold text-sm transition-all shadow-lg shadow-blue-500/20"
-            >
-              <Download className="w-4 h-4" />
-              Open PDF
-            </a>
+            <>
+              <button
+                type="button"
+                onClick={() => setShowPdfPreview(true)}
+                className="flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-100 dark:bg-white/10 text-heading font-semibold text-sm transition-all border border-slate-200 dark:border-white/10"
+              >
+                <Eye className="w-4 h-4" />
+                Preview PDF
+              </button>
+              <a
+                href={fileDownloadUrl || filePreviewUrl}
+                download={uploadedFileName || 'resume'}
+                className="flex items-center gap-2 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold text-sm transition-all shadow-lg shadow-blue-500/20"
+              >
+                <Download className="w-4 h-4" />
+                Download
+              </a>
+            </>
           )}
         </div>
       </div>
@@ -196,13 +213,16 @@ export default function Resume() {
 
           {activeTab === 'preview' && (
             <div className="space-y-4">
-              {filePreviewUrl && (
+              {filePreviewUrl && showPdfPreview && (
                 <div className="glass-card rounded-2xl border border-slate-200 dark:border-white/10 overflow-hidden">
                   <div className="px-4 py-2 bg-slate-50 dark:bg-white/5 border-b border-slate-200 dark:border-white/10 flex items-center justify-between">
                     <span className="text-xs font-bold text-heading flex items-center gap-2">
                       <Eye className="w-3.5 h-3.5 text-blue-500" />
-                      Uploaded: {uploadedFileName}
+                      Preview: {uploadedFileName}
                     </span>
+                    <button type="button" onClick={() => setShowPdfPreview(false)} className="text-xs text-subtext hover:text-heading">
+                      Close preview
+                    </button>
                   </div>
                   <iframe
                     title="Resume PDF Preview"
@@ -214,12 +234,12 @@ export default function Resume() {
 
               <div className="glass-card p-8 rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0B0F19] text-slate-800 dark:text-slate-100 shadow-xl space-y-6">
                 <div className="text-center border-b border-slate-200 dark:border-white/10 pb-6">
-                  <h1 className="text-2xl font-black text-heading tracking-tight">{STUDENT.name}</h1>
+                  <h1 className="text-2xl font-black text-heading tracking-tight">{student.name}</h1>
                   <p className="text-sm font-medium text-blue-500 mt-1">{targetRole}</p>
                   <div className="flex flex-wrap justify-center items-center gap-3 text-xs text-subtext mt-3">
-                    <span>{STUDENT.email}</span> •
-                    <span>{STUDENT.phone}</span> •
-                    <span>{STUDENT.location}</span>
+                    <span>{student.email}</span> •
+                    <span>{student.phone}</span> •
+                    <span>{student.location}</span>
                   </div>
                 </div>
 

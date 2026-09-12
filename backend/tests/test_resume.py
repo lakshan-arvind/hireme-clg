@@ -92,9 +92,22 @@ class TestResumeAPI:
             files={"file": ("resume.docx", content, "application/vnd.openxmlformats-officedocument.wordprocessingml.document")},
         )
         file_url = upload.json()["file_url"]
-        download = client.get(file_url)
+        download = client.get(f"{file_url}?download=true")
         assert download.status_code == 200
         assert len(download.content) > 0
+        assert "attachment" in download.headers.get("content-disposition", "").lower()
+
+    def test_resume_preview_inline_by_default(self, client):
+        content = make_docx_bytes(SAMPLE_LINES)
+        upload = client.post(
+            "/api/v1/students/resume/upload",
+            params={"student_id": "test_stu_inline"},
+            files={"file": ("resume.docx", content, "application/vnd.openxmlformats-officedocument.wordprocessingml.document")},
+        )
+        file_url = upload.json()["file_url"]
+        preview = client.get(file_url)
+        assert preview.status_code == 200
+        assert "inline" in preview.headers.get("content-disposition", "").lower()
 
     def test_reanalyze_resume(self, client):
         content = make_docx_bytes(SAMPLE_LINES)

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import AnimatedTabPanel from '../ui/AnimatedTabPanel';
 import { useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard, Building2, Briefcase, Users, Sparkles, UserCheck,
@@ -23,7 +24,7 @@ import CompanyNotifications from './company/CompanyNotifications';
 import CandidateDetailModal from './company/CandidateDetailModal';
 import { updateApplicationStage } from '../../services/applicationService';
 import { isMockMode } from '../../services/apiClient';
-import { LOGIN_PORTAL_ROLES } from '../../services/mockAuth';
+import { PORTAL_SWITCH_OPTIONS } from '../../utils/portalSwitchRoles';
 
 const NAV_GROUPS = [
   {
@@ -159,8 +160,8 @@ export default function CompanyDashboard({ theme, onToggleTheme }) {
               {COMPANY_PROFILE.logo}
             </div>
             <div className="flex-1 min-w-0">
-              <p className="text-xs font-bold text-slate-900 dark:text-white truncate">{COMPANY_PROFILE.name}</p>
-              <p className="text-[10px] text-slate-500 dark:text-slate-400 truncate">{COMPANY_PROFILE.industry}</p>
+              <p className="text-xs font-bold text-slate-900 dark:text-white truncate">{user?.organization || user?.name || COMPANY_PROFILE.name}</p>
+              <p className="text-[10px] text-slate-500 dark:text-slate-400 truncate">{user?.industry || COMPANY_PROFILE.industry}</p>
             </div>
           </div>
 
@@ -224,7 +225,7 @@ export default function CompanyDashboard({ theme, onToggleTheme }) {
               {roleMenuOpen && (
                 <div className="absolute right-0 mt-2 w-48 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl p-2 z-50 animate-fadeIn">
                   <p className="px-3 py-1 text-[10px] font-extrabold uppercase text-slate-400">Switch Workspace Role</p>
-                  {LOGIN_PORTAL_ROLES.map((r) => (
+                  {PORTAL_SWITCH_OPTIONS.map((r) => (
                     <button
                       key={r.id}
                       onClick={() => handleRoleSwitch(r.id)}
@@ -278,40 +279,42 @@ export default function CompanyDashboard({ theme, onToggleTheme }) {
 
         {/* Page Switcher */}
         <main className="flex-1 p-4 lg:p-8">
-          {activeTab === 'dashboard' && (
-            <CompanyHome
-              setActiveTab={setActiveTab}
-              setSelectedCandidate={setSelectedCandidateModal}
-            />
-          )}
-          {activeTab === 'jobs-posted' && (
-            <PostedJobsDashboard
-              setActiveTab={setActiveTab}
-              setSelectedCandidate={setSelectedCandidateModal}
-            />
-          )}
-          {activeTab === 'profile' && <OrganizationProfile />}
-          {activeTab === 'opportunities' && <OpportunityManagement />}
-          {activeTab === 'candidates' && (
-            <CandidateSearch setSelectedCandidate={setSelectedCandidateModal} />
-          )}
-          {activeTab === 'ai-recommendations' && (
-            <AiCandidateRecommendation
-              setSelectedCandidate={setSelectedCandidateModal}
-              setActiveTab={setActiveTab}
-            />
-          )}
-          {activeTab === 'pipeline' && (
-            <RecruitmentPipelineKanban setSelectedCandidate={setSelectedCandidateModal} />
-          )}
-          {activeTab === 'interviews' && (
-            <InterviewManagement setSelectedCandidate={setSelectedCandidateModal} />
-          )}
-          {activeTab === 'placements' && (
-            <PlacementTracker setSelectedCandidate={setSelectedCandidateModal} />
-          )}
-          {activeTab === 'analytics' && <IndustryAnalytics />}
-          {activeTab === 'notifications' && <CompanyNotifications />}
+          <AnimatedTabPanel activeKey={activeTab}>
+            {activeTab === 'dashboard' && (
+              <CompanyHome
+                setActiveTab={setActiveTab}
+                setSelectedCandidate={setSelectedCandidateModal}
+              />
+            )}
+            {activeTab === 'jobs-posted' && (
+              <PostedJobsDashboard
+                setActiveTab={setActiveTab}
+                setSelectedCandidate={setSelectedCandidateModal}
+              />
+            )}
+            {activeTab === 'profile' && <OrganizationProfile />}
+            {activeTab === 'opportunities' && <OpportunityManagement />}
+            {activeTab === 'candidates' && (
+              <CandidateSearch setSelectedCandidate={setSelectedCandidateModal} />
+            )}
+            {activeTab === 'ai-recommendations' && (
+              <AiCandidateRecommendation
+                setSelectedCandidate={setSelectedCandidateModal}
+                setActiveTab={setActiveTab}
+              />
+            )}
+            {activeTab === 'pipeline' && (
+              <RecruitmentPipelineKanban setSelectedCandidate={setSelectedCandidateModal} />
+            )}
+            {activeTab === 'interviews' && (
+              <InterviewManagement setSelectedCandidate={setSelectedCandidateModal} />
+            )}
+            {activeTab === 'placements' && (
+              <PlacementTracker setSelectedCandidate={setSelectedCandidateModal} />
+            )}
+            {activeTab === 'analytics' && <IndustryAnalytics />}
+            {activeTab === 'notifications' && <CompanyNotifications />}
+          </AnimatedTabPanel>
         </main>
 
         {/* Global Candidate Detail Modal overlay */}

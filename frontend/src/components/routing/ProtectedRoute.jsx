@@ -1,5 +1,7 @@
 import React from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
+import { motion, useReducedMotion } from 'framer-motion';
+import { pageTransition, pageTransitionReduced } from '../ui/motionPresets';
 import { useAuth } from '../../context/AuthContext';
 import { getDashboardPath } from '../../services/mockAuth';
 
@@ -12,6 +14,8 @@ import { getDashboardPath } from '../../services/mockAuth';
 export default function ProtectedRoute({ children, requiredRole }) {
   const { isAuthenticated, isLoading, user } = useAuth();
   const location = useLocation();
+  const reduced = useReducedMotion();
+  const fade = reduced ? pageTransitionReduced : pageTransition;
 
   // While rehydrating from localStorage, show nothing (prevents flicker)
   if (isLoading) {
@@ -40,5 +44,14 @@ export default function ProtectedRoute({ children, requiredRole }) {
     );
   }
 
-  return children;
+  return (
+    <motion.div
+      initial={fade.initial}
+      animate={fade.animate}
+      transition={fade.transition}
+      className="min-h-0"
+    >
+      {children}
+    </motion.div>
+  );
 }

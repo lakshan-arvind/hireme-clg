@@ -1,4 +1,6 @@
 import React, { useState, useEffect } from 'react';
+import { AnimatePresence } from 'framer-motion';
+import AnimatedPage from '../ui/AnimatedPage';
 import { useNavigate, useLocation } from 'react-router-dom';
 import {
   LayoutDashboard, User, FileText, Brain, BarChart3, TrendingDown,
@@ -179,7 +181,7 @@ const PATH_TO_PAGE = Object.fromEntries(
 );
 
 export default function StudentDashboard({ theme, onToggleTheme }) {
-  const { user, logout } = useAuth();
+  const { user, logout, refreshUser } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const [currentPage, setCurrentPage] = useState('dashboard');
@@ -192,6 +194,10 @@ export default function StudentDashboard({ theme, onToggleTheme }) {
     const page = PATH_TO_PAGE[segment] || 'dashboard';
     setCurrentPage(page);
   }, [location.pathname]);
+
+  useEffect(() => {
+    refreshUser?.();
+  }, [refreshUser]);
 
   const unreadCount = getUnreadCount('student');
   const initials = user?.name?.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase() || 'ST';
@@ -412,8 +418,12 @@ export default function StudentDashboard({ theme, onToggleTheme }) {
 
         {/* Page Content */}
         <main className="flex-1 overflow-y-auto bg-slate-50 dark:bg-[#080C16]">
-          <div className="p-4 sm:p-6">
-            {renderPage(currentPage, handleNav)}
+          <div className="p-4 sm:p-6 max-w-[1600px] mx-auto w-full">
+            <AnimatePresence mode="wait">
+              <AnimatedPage key={currentPage}>
+                {renderPage(currentPage, handleNav)}
+              </AnimatedPage>
+            </AnimatePresence>
           </div>
         </main>
       </div>

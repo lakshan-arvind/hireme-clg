@@ -6,8 +6,10 @@ import {
   Trophy, Building2, ChevronRight
 } from 'lucide-react';
 import {
-  getPortfolioData, getPortfolioPrivacy, savePortfolioPrivacy, exportPortfolio, demoDownloadFile
+  getPortfolioData, getPortfolioPrivacy, savePortfolioPrivacy, exportPortfolio, demoDownloadFile,
+  getPortfolioProfileOverrides, savePortfolioProfileOverrides,
 } from '../../../services/portfolioService';
+import { useAuth } from '../../../context/AuthContext';
 import {
   SectionCard, VerifiedSkillBadge, ProficiencyBar, StatusPill, EmptySection,
   LoadingSection, PORTFOLIO_SECTIONS
@@ -15,6 +17,7 @@ import {
 import PortfolioPreview from './portfolio/PortfolioPreview';
 
 export default function DigitalPortfolio({ setCurrentPage }) {
+  const { user, updateUser } = useAuth();
   const [loading, setLoading] = useState(true);
   const [mode, setMode] = useState('view'); // view | edit | preview
   const [activeSection, setActiveSection] = useState('profile');
@@ -26,9 +29,31 @@ export default function DigitalPortfolio({ setCurrentPage }) {
   const [projects, setProjects] = useState([]);
   const [showAddProject, setShowAddProject] = useState(false);
   const [newProject, setNewProject] = useState({ name: '', description: '', skills: '', company: 'Personal' });
+  const [profileDraft, setProfileDraft] = useState({});
 
-  const portfolio = useMemo(() => getPortfolioData(), [privacy]);
+  const portfolio = useMemo(() => {
+    const base = getPortfolioData(user);
+    const draft = profileDraft;
+    return {
+      ...base,
+      profile: {
+        ...base.profile,
+        careerGoal: draft.careerGoal ?? base.profile.careerGoal,
+        targetRole: draft.careerGoal ?? base.profile.targetRole,
+        location: draft.location ?? base.profile.location,
+        linkedin: draft.linkedin ?? base.profile.linkedin,
+        github: draft.github ?? base.profile.github,
+        portfolioUrl: draft.portfolioUrl ?? base.profile.portfolioUrl,
+        bio: draft.bio ?? base.profile.bio,
+        graduationYear: draft.graduationYear ?? base.profile.graduationYear,
+      },
+    };
+  }, [user, profileDraft]);
   const { profile, skills, verifiedSkills, internships, apprenticeships, certifications, training, workshops, achievements, industryExperience, mentorFeedback, assessments, interviewPerformance, resume } = portfolio;
+
+  useEffect(() => {
+    setProfileDraft(getPortfolioProfileOverrides(user?.id));
+  }, [user?.id]);
 
   useEffect(() => {
     setLoading(true);
@@ -42,6 +67,40 @@ export default function DigitalPortfolio({ setCurrentPage }) {
   const showToast = (msg) => {
     setToast(msg);
     setTimeout(() => setToast(''), 3000);
+  };
+
+  const handleSavePortfolioProfile = async () => {
+    if (user?.id) {
+      savePortfolioProfileOverrides(user.id, profileDraft);
+    }
+    await updateUser({
+      location: profileDraft.location,
+      linkedin: profileDraft.linkedin,
+      github: profileDraft.github,
+      portfolio: profileDraft.portfolioUrl,
+      career_goal: profileDraft.careerGoal,
+    });
+    showToast('Portfolio profile saved');
+    setMode('view');
+  };
+
+  const toggleEditMode = () => {
+    if (mode === 'edit') {
+      handleSavePortfolioProfile();
+    } else {
+      setProfileDraft({
+        ...getPortfolioProfileOverrides(user?.id),
+        careerGoal: portfolio.profile.careerGoal,
+        location: portfolio.profile.location,
+        linkedin: portfolio.profile.linkedin,
+        github: portfolio.profile.github,
+        portfolioUrl: portfolio.profile.portfolioUrl,
+        bio: portfolio.profile.bio || '',
+        graduationYear: portfolio.profile.graduationYear,
+      });
+      setMode('edit');
+      setActiveSection('profile');
+    }
   };
 
   const handleExport = () => {
@@ -143,8 +202,11 @@ export default function DigitalPortfolio({ setCurrentPage }) {
           </div>
 
           <div className="flex flex-wrap gap-2 lg:ml-auto lg:self-start">
-            <button onClick={() => setMode(mode === 'edit' ? 'view' : 'edit')} className="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold flex items-center gap-1.5 border border-white/10">
-              <Edit3 className="w-3.5 h-3.5" /> {mode === 'edit' ? 'Done Editing' : 'Edit Portfolio'}
+            <button type="button" onClick={toggleEditMode} className="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold flex items-center gap-1.5 border border-white/10">
+              <Edit3 className="w-3.5 h-3.5" /> {mode === 'edit' ? 'Save Portfolio' : 'Edit Portfolio'}
+            </button>
+            <button type="button" onClick={() => setCurrentPage?.('profile')} className="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold flex items-center gap-1.5 border border-white/10">
+              <Settings className="w-3.5 h-3.5" /> Account Profile
             </button>
             <button onClick={() => setMode('preview')} className="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold flex items-center gap-1.5 border border-white/10">
               <Eye className="w-3.5 h-3.5" /> Preview
@@ -182,12 +244,69 @@ export default function DigitalPortfolio({ setCurrentPage }) {
       {activeSection === 'profile' && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <SectionCard title="Profile" icon={FolderOpen}>
-            <div className="grid grid-cols-2 gap-3 text-xs">
-              <div><p className="text-subtext">Email</p><p className="font-semibold text-heading">{profile.email}</p></div>
-              <div><p className="text-subtext">Location</p><p className="font-semibold text-heading">{profile.location}</p></div>
-              <div><p className="text-subtext">Target Role</p><p className="font-semibold text-heading">{profile.targetRole}</p></div>
-              <div><p className="text-subtext">Employability</p><p className="font-black text-blue-500 text-lg">{profile.employabilityScore}%</p></div>
-            </div>
+            {mode === 'edit' ? (
+              <div className="space-y-3 text-xs">
+                <div>
+                  <label className="text-subtext block mb-1">Target role</label>
+                  <input
+                    value={profileDraft.careerGoal ?? profile.targetRole}
+                    onChange={(e) => setProfileDraft((d) => ({ ...d, careerGoal: e.target.value }))}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 bg-white/50 dark:bg-slate-900/50"
+                  />
+                </div>
+                <div>
+                  <label className="text-subtext block mb-1">Location</label>
+                  <input
+                    value={profileDraft.location ?? profile.location}
+                    onChange={(e) => setProfileDraft((d) => ({ ...d, location: e.target.value }))}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10"
+                  />
+                </div>
+                <div>
+                  <label className="text-subtext block mb-1">LinkedIn</label>
+                  <input
+                    value={profileDraft.linkedin ?? profile.linkedin}
+                    onChange={(e) => setProfileDraft((d) => ({ ...d, linkedin: e.target.value }))}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10"
+                  />
+                </div>
+                <div>
+                  <label className="text-subtext block mb-1">GitHub</label>
+                  <input
+                    value={profileDraft.github ?? profile.github}
+                    onChange={(e) => setProfileDraft((d) => ({ ...d, github: e.target.value }))}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10"
+                  />
+                </div>
+                <div>
+                  <label className="text-subtext block mb-1">Portfolio URL</label>
+                  <input
+                    value={profileDraft.portfolioUrl ?? profile.portfolioUrl}
+                    onChange={(e) => setProfileDraft((d) => ({ ...d, portfolioUrl: e.target.value }))}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10"
+                  />
+                </div>
+                <div>
+                  <label className="text-subtext block mb-1">Bio</label>
+                  <textarea
+                    rows={3}
+                    value={profileDraft.bio ?? profile.bio ?? ''}
+                    onChange={(e) => setProfileDraft((d) => ({ ...d, bio: e.target.value }))}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10"
+                  />
+                </div>
+              </div>
+            ) : (
+              <div className="grid grid-cols-2 gap-3 text-xs">
+                <div><p className="text-subtext">Email</p><p className="font-semibold text-heading">{profile.email}</p></div>
+                <div><p className="text-subtext">Location</p><p className="font-semibold text-heading">{profile.location}</p></div>
+                <div><p className="text-subtext">Target Role</p><p className="font-semibold text-heading">{profile.targetRole}</p></div>
+                <div><p className="text-subtext">Employability</p><p className="font-black text-blue-500 text-lg">{profile.employabilityScore}%</p></div>
+                {profile.bio && (
+                  <div className="col-span-2"><p className="text-subtext">Bio</p><p className="font-medium text-heading">{profile.bio}</p></div>
+                )}
+              </div>
+            )}
           </SectionCard>
           <SectionCard title="Resume" icon={FileText}>
             <div className="flex items-center justify-between">

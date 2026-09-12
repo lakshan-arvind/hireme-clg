@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import AnimatedTabPanel from '../ui/AnimatedTabPanel';
 import { useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard, GraduationCap, Briefcase, BookOpen, Handshake,
@@ -18,7 +19,7 @@ import FacultyMentorship from './academician/FacultyMentorship';
 import GuestLectures from './academician/GuestLectures';
 import TrainingFDP from './academician/TrainingFDP';
 import FacultyNotifications from './academician/FacultyNotifications';
-import { LOGIN_PORTAL_ROLES } from '../../services/mockAuth';
+import { PORTAL_SWITCH_OPTIONS } from '../../utils/portalSwitchRoles';
 
 // ── Sidebar Groups ───────────────────────────────────────────────
 const NAV_GROUPS = [
@@ -215,12 +216,12 @@ export default function AcademicianDashboard({ theme, onToggleTheme }) {
               {roleMenuOpen && (
                 <div className="absolute right-0 mt-2 w-48 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl p-2 z-50 animate-fadeIn">
                   <p className="px-3 py-1 text-[10px] font-extrabold uppercase text-slate-400">Switch Workspace Role</p>
-                  {LOGIN_PORTAL_ROLES.map((r) => (
+                  {PORTAL_SWITCH_OPTIONS.map((r) => (
                     <button
                       key={r.id}
                       onClick={() => handleRoleSwitch(r.id)}
                       className={`w-full text-left px-3 py-2 rounded-xl text-xs font-semibold transition-colors ${
-                        r.id === 'institution-faculty'
+                        r.id === 'academician'
                           ? 'bg-indigo-600 text-white font-bold'
                           : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
                       }`}
@@ -269,15 +270,17 @@ export default function AcademicianDashboard({ theme, onToggleTheme }) {
 
         {/* View Switcher Container */}
         <main className="flex-1 p-4 lg:p-8">
-          {activeTab === 'dashboard' && <AcademicianHome setActiveTab={setActiveTab} />}
-          {activeTab === 'profile' && <FacultyProfileManager />}
-          {activeTab === 'opportunities' && <FacultyOpportunities />}
-          {activeTab === 'research' && <ResearchConsultancy />}
-          {activeTab === 'collaboration' && <IndustryCollaboration />}
-          {activeTab === 'mentorship' && <FacultyMentorship />}
-          {activeTab === 'guest-lectures' && <GuestLectures />}
-          {activeTab === 'training' && <TrainingFDP />}
-          {activeTab === 'notifications' && <FacultyNotifications />}
+          <AnimatedTabPanel activeKey={activeTab}>
+            {activeTab === 'dashboard' && <AcademicianHome setActiveTab={setActiveTab} />}
+            {activeTab === 'profile' && <FacultyProfileManager />}
+            {activeTab === 'opportunities' && <FacultyOpportunities />}
+            {activeTab === 'research' && <ResearchConsultancy />}
+            {activeTab === 'collaboration' && <IndustryCollaboration />}
+            {activeTab === 'mentorship' && <FacultyMentorship />}
+            {activeTab === 'guest-lectures' && <GuestLectures />}
+            {activeTab === 'training' && <TrainingFDP />}
+            {activeTab === 'notifications' && <FacultyNotifications />}
+          </AnimatedTabPanel>
         </main>
       </div>
     </div>

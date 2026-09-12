@@ -5,7 +5,7 @@
 
 const BASE = process.env.SMOKE_BASE_URL || 'http://127.0.0.1:3000';
 
-const PUBLIC_ROUTES = ['/', '/auth', '/auth/login/student', '/auth/login/institution-faculty'];
+const PUBLIC_ROUTES = ['/', '/auth', '/auth?role=student', '/auth/login/academician'];
 const SPA_ROUTES = [
   '/student/dashboard',
   '/dashboard/company',

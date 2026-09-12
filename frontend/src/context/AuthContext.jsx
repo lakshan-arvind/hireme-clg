@@ -7,8 +7,12 @@
  */
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { mockLogin, mockRegister } from '../services/mockAuth';
-import { loginApi, registerApi, getMe, shouldUseMockAuth } from '../services/authService';
+import {
+  loginApi, registerApi, getMe, updateMyProfile, shouldUseMockAuthFallback, isMockAuthToken, formatLoginError,
+} from '../services/authService';
+import { ApiError } from '../services/apiClient';
 import config from '../config/env';
+import { dispatchAuthSessionChanged, AUTH_SESSION_CHANGED_EVENT } from '../services/authSessionEvents';
 import { logAuditEvent, AuditActions } from '../services/auditService';
 
 const AuthContext = createContext(null);
@@ -27,7 +31,7 @@ function isTokenValid(token) {
 function readStoredSession() {
   const token = sessionStorage.getItem(config.jwtStorageKey) || localStorage.getItem(config.jwtStorageKey);
   const userRaw = sessionStorage.getItem(config.userStorageKey) || localStorage.getItem(config.userStorageKey);
-  if (!token || !userRaw || !isTokenValid(token)) {
+  if (!token || !userRaw || !isTokenValid(token) || isMockAuthToken(token)) {
     return null;
   }
   try {
@@ -48,18 +52,6 @@ export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
 
-  useEffect(() => {
-    try {
-      const session = readStoredSession();
-      if (session) setUser(session.user);
-      else clearStoredSession();
-    } catch {
-      clearStoredSession();
-    } finally {
-      setIsLoading(false);
-    }
-  }, []);
-
   const persistSession = useCallback((result, rememberMe = false) => {
     setUser(result.user);
     clearStoredSession();
@@ -69,6 +61,7 @@ export function AuthProvider({ children }) {
     if (rememberMe) {
       localStorage.setItem(config.userStorageKey, JSON.stringify(result.user));
     }
+    dispatchAuthSessionChanged();
   }, []);
 
   const updateStoredUser = useCallback((updatedUser) => {
@@ -85,10 +78,29 @@ export function AuthProvider({ children }) {
     if (hasLocalUser || hasLocalToken) {
       localStorage.setItem(config.userStorageKey, serialized);
     }
+    dispatchAuthSessionChanged();
   }, []);
 
+  const updateUser = useCallback(async (partial) => {
+    const token = sessionStorage.getItem(config.jwtStorageKey) || localStorage.getItem(config.jwtStorageKey);
+    if (token && !isMockAuthToken(token)) {
+      try {
+        const fresh = await updateMyProfile(partial);
+        updateStoredUser(fresh);
+        return { success: true, user: fresh };
+      } catch (err) {
+        return { success: false, error: err.message || 'Could not save profile' };
+      }
+    }
+    if (!user) return { success: false, error: 'Not signed in' };
+    const merged = { ...user, ...partial };
+    updateStoredUser(merged);
+    return { success: true, user: merged };
+  }, [user, updateStoredUser]);
+
   const refreshUser = useCallback(async () => {
-    if (shouldUseMockAuth()) return null;
+    const token = sessionStorage.getItem(config.jwtStorageKey) || localStorage.getItem(config.jwtStorageKey);
+    if (!token || isMockAuthToken(token)) return null;
     try {
       const freshUser = await getMe();
       if (freshUser) updateStoredUser(freshUser);
@@ -98,24 +110,79 @@ export function AuthProvider({ children }) {
     }
   }, [updateStoredUser]);
 
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const session = readStoredSession();
+        if (!session) {
+          clearStoredSession();
+          return;
+        }
+        setUser(session.user);
+        const fresh = await getMe().catch(() => null);
+        if (!cancelled && fresh) {
+          updateStoredUser(fresh);
+        }
+      } catch {
+        clearStoredSession();
+      } finally {
+        if (!cancelled) setIsLoading(false);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [updateStoredUser]);
+
+  useEffect(() => {
+    const syncFromStorage = () => {
+      const session = readStoredSession();
+      if (!session) {
+        setUser(null);
+        return;
+      }
+      setUser(session.user);
+    };
+
+    const onStorage = (e) => {
+      if (e.key === config.jwtStorageKey || e.key === config.userStorageKey) {
+        syncFromStorage();
+      }
+    };
+    const onSessionChanged = () => syncFromStorage();
+    const onFocus = () => syncFromStorage();
+
+    window.addEventListener('storage', onStorage);
+    window.addEventListener(AUTH_SESSION_CHANGED_EVENT, onSessionChanged);
+    window.addEventListener('focus', onFocus);
+    return () => {
+      window.removeEventListener('storage', onStorage);
+      window.removeEventListener(AUTH_SESSION_CHANGED_EVENT, onSessionChanged);
+      window.removeEventListener('focus', onFocus);
+    };
+  }, []);
+
   const login = useCallback(async (role, email, password, rememberMe = false) => {
     let result;
-    if (shouldUseMockAuth()) {
-      result = await mockLogin(role, email, password);
-    } else {
-      try {
-        const apiResult = await loginApi(role, email, password);
-        result = { success: true, user: apiResult.user, token: apiResult.token };
-      } catch (err) {
+    try {
+      const apiResult = await loginApi(role, email, password);
+      result = { success: true, user: apiResult.user, token: apiResult.token };
+    } catch (err) {
+      const apiUnreachable = err instanceof ApiError && err.status === 0;
+      if (shouldUseMockAuthFallback() || apiUnreachable) {
         const mockResult = await mockLogin(role, email, password);
         if (mockResult.success) {
           result = mockResult;
         } else {
           result = {
             success: false,
-            error: err.message || 'Login failed. Start the backend (python main.py) or check credentials.',
+            error: formatLoginError(err) || mockResult.error || 'Login failed.',
           };
         }
+      } else {
+        result = {
+          success: false,
+          error: formatLoginError(err),
+        };
       }
     }
     if (result.success) {
@@ -141,13 +208,16 @@ export function AuthProvider({ children }) {
 
   const register = useCallback(async (payload, rememberMe = false) => {
     let result;
-    if (shouldUseMockAuth()) {
-      result = await mockRegister(payload);
-    } else {
-      try {
-        const apiResult = await registerApi(payload);
-        result = { success: true, user: apiResult.user, token: apiResult.token };
-      } catch (err) {
+    try {
+      const apiResult = await registerApi(payload);
+      result = { success: true, user: apiResult.user, token: apiResult.token };
+    } catch (err) {
+      if (shouldUseMockAuthFallback()) {
+        result = await mockRegister(payload);
+        if (!result.success) {
+          result = { success: false, error: err.message || result.error || 'Registration failed' };
+        }
+      } else {
         result = { success: false, error: err.message || 'Registration failed' };
       }
     }
@@ -200,12 +270,15 @@ export function AuthProvider({ children }) {
     }
     setUser(null);
     clearStoredSession();
+    dispatchAuthSessionChanged();
   }, [user]);
 
   const isAuthenticated = !!user;
 
   return (
-    <AuthContext.Provider value={{ user, isAuthenticated, isLoading, login, register, logout, prepareRoleSwitch, refreshUser }}>
+    <AuthContext.Provider value={{
+      user, isAuthenticated, isLoading, login, register, logout, prepareRoleSwitch, refreshUser, updateUser,
+    }}>
       {children}
     </AuthContext.Provider>
   );

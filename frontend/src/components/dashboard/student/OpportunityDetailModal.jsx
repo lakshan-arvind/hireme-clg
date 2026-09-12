@@ -4,8 +4,9 @@ import {
   CheckCircle2, AlertCircle, Brain, Sparkles, ShieldCheck, ArrowRight
 } from 'lucide-react';
 import AssessmentPrepModal from './AssessmentPrepModal';
+import AnimatedModalShell from '../../ui/AnimatedModalShell';
 
-export default function OpportunityDetailModal({ opportunity, onClose, onApply, isApplied }) {
+export default function OpportunityDetailModal({ opportunity, onClose, onApply, isApplied, setCurrentPage }) {
   const [showAssessmentPrep, setShowAssessmentPrep] = useState(false);
 
   if (!opportunity) return null;
@@ -14,8 +15,9 @@ export default function OpportunityDetailModal({ opportunity, onClose, onApply, 
 
   return (
     <>
-      <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
-        <div className="glass-card max-w-3xl w-full rounded-3xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0B0F19] text-heading shadow-2xl overflow-hidden my-auto">
+      <AnimatedModalShell
+        panelClassName="glass-card max-w-3xl w-full rounded-3xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0B0F19] text-heading shadow-2xl overflow-hidden my-auto"
+      >
           {/* Top Header Banner */}
           <div className="relative p-6 bg-gradient-to-r from-blue-600/10 via-cyan-500/10 to-purple-600/10 border-b border-slate-200 dark:border-white/10">
             <button
@@ -191,8 +193,7 @@ export default function OpportunityDetailModal({ opportunity, onClose, onApply, 
               </button>
             </div>
           </div>
-        </div>
-      </div>
+      </AnimatedModalShell>
 
       {/* Assessment Prep Launcher Modal */}
       {showAssessmentPrep && (
@@ -200,6 +201,7 @@ export default function OpportunityDetailModal({ opportunity, onClose, onApply, 
           opportunity={opportunity}
           onClose={() => setShowAssessmentPrep(false)}
           onApplicationComplete={(id) => onApply(id)}
+          setCurrentPage={setCurrentPage}
         />
       )}
     </>

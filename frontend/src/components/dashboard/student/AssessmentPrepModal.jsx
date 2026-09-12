@@ -12,8 +12,9 @@ import {
 } from '../../../services/applicationService';
 import { isMockMode } from '../../../services/apiClient';
 import JobAssessmentWizard from './JobAssessmentWizard';
+import AnimatedModalShell from '../../ui/AnimatedModalShell';
 
-export default function AssessmentPrepModal({ opportunity, onClose, onApplicationComplete }) {
+export default function AssessmentPrepModal({ opportunity, onClose, onApplicationComplete, setCurrentPage }) {
   const { user } = useAuth();
   const [step, setStep] = useState(1);
   const [showAssessment, setShowAssessment] = useState(false);
@@ -145,10 +146,12 @@ export default function AssessmentPrepModal({ opportunity, onClose, onApplicatio
     }
   };
 
+  const panelClass =
+    'glass-card max-w-5xl w-full rounded-3xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0B0F19] shadow-2xl overflow-hidden my-auto';
+
   if (showAssessment && applicationId) {
     return (
-      <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
-        <div className="glass-card max-w-3xl w-full rounded-3xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0B0F19] shadow-2xl overflow-hidden my-auto">
+      <AnimatedModalShell panelClassName={panelClass}>
           <div className="p-4 border-b border-slate-200 dark:border-white/10 flex justify-between items-center">
             <h2 className="text-sm font-bold text-heading">AI Assessment — {opportunity?.title}</h2>
             <button onClick={onClose} className="p-2 rounded-xl bg-slate-200 dark:bg-white/10"><X className="w-4 h-4" /></button>
@@ -158,15 +161,16 @@ export default function AssessmentPrepModal({ opportunity, onClose, onApplicatio
             opportunity={opportunity}
             onComplete={onClose}
             onEligibleApply={() => onApplicationComplete?.(opportunity?.id)}
+            onNavigatePage={setCurrentPage}
           />
-        </div>
-      </div>
+      </AnimatedModalShell>
     );
   }
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
-      <div className="glass-card max-w-3xl w-full rounded-3xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0B0F19] text-heading shadow-2xl overflow-hidden my-auto">
+    <AnimatedModalShell
+      panelClassName={`${panelClass} text-heading`}
+    >
         {/* Modal Top Header */}
         <div className="relative p-5 bg-gradient-to-r from-blue-600/10 via-cyan-500/10 to-purple-600/10 border-b border-slate-200 dark:border-white/10 flex items-center justify-between">
           <div className="flex items-center gap-3">
@@ -548,6 +552,7 @@ export default function AssessmentPrepModal({ opportunity, onClose, onApplicatio
                   } else if (!isMockMode()) {
                     setApiError('Complete resume upload first');
                   } else {
+                    setApplicationId('demo');
                     setShowAssessment(true);
                   }
                 }}
@@ -562,7 +567,6 @@ export default function AssessmentPrepModal({ opportunity, onClose, onApplicatio
             )}
           </div>
         )}
-      </div>
-    </div>
+    </AnimatedModalShell>
   );
 }

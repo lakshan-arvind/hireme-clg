@@ -1,133 +1,68 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate, useParams, Link } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams, Link, useLocation } from 'react-router-dom';
 import {
   Sparkles, ArrowLeft, Mail, Lock, Eye, EyeOff, Sun, Moon,
-  GraduationCap, Building2, BookOpen, Landmark, UserCheck,
-  AlertCircle, CheckCircle2, ChevronRight, Info
+  AlertCircle, CheckCircle2, ChevronRight, Info, ChevronDown, UserCircle2,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
-import { ROLES, getDemoCredentials, getDashboardPath, getRoleMeta, isLoginAllowedRole, INSTITUTION_FACULTY_PORTAL } from '../../services/mockAuth';
+import { getDemoCredentials, getDashboardPath, isLoginAllowedRole } from '../../services/mockAuth';
 import { validateEmail, validatePassword } from '../../utils/validation';
-
-const ROLE_ICONS = {
-  student: GraduationCap,
-  company: Building2,
-  academician: BookOpen,
-  institution: Landmark,
-  mentor: UserCheck,
-};
+import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
+import { fadeUp, easeSmooth } from '../ui/motionPresets';
+import { StaggerReveal, StaggerItem } from '../ui/StaggerReveal';
+import {
+  SIGN_IN_ROLE_OPTIONS,
+  normalizeLoginRoleParam,
+  getSignInRoleLabel,
+} from './loginRoleOptions';
 
 export default function LoginPage({ theme, onToggleTheme }) {
-  const { role } = useParams();
+  const { role: roleParam } = useParams();
+  const [searchParams] = useSearchParams();
   const navigate = useNavigate();
+  const location = useLocation();
   const { login, isAuthenticated, user } = useAuth();
+  const authNotice = location.state?.authNotice;
+  const reduced = useReducedMotion();
 
-  const isInstitutionFacultyPortal = role === 'institution-faculty';
-  const [facultyPortalRole, setFacultyPortalRole] = useState(null);
-  const authRole = isInstitutionFacultyPortal ? facultyPortalRole : role;
-  const portalMeta = getRoleMeta(role);
-  const roleData = authRole ? ROLES.find((r) => r.id === authRole) : portalMeta;
-  const Icon = ROLE_ICONS[authRole || role] || Landmark;
-  const demoCreds = authRole ? getDemoCredentials(authRole) : null;
+  const [selectedRole, setSelectedRole] = useState('student');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [rememberMe, setRememberMe] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [error, setError] = useState('');
+  const [success, setSuccess] = useState(false);
+  const [emailError, setEmailError] = useState('');
+  const [passwordError, setPasswordError] = useState('');
 
-  // Redirect if already authenticated
+  const demoCreds = getDemoCredentials(selectedRole);
+
   useEffect(() => {
     if (isAuthenticated && user) {
       navigate(getDashboardPath(user.role), { replace: true });
     }
   }, [isAuthenticated, user, navigate]);
 
-  // Form state
-  const [email, setEmail] = useState(() => localStorage.getItem(`hireme_remember_${authRole || role}`) || '');
-  const [password, setPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
-  const [rememberMe, setRememberMe] = useState(!!localStorage.getItem(`hireme_remember_${authRole || role}`));
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [error, setError] = useState('');
-  const [success, setSuccess] = useState(false);
-
-  // Validation errors
-  const [emailError, setEmailError] = useState('');
-  const [passwordError, setPasswordError] = useState('');
-
   useEffect(() => {
-    if (!isLoginAllowedRole(role)) {
+    const fromParam = normalizeLoginRoleParam(roleParam);
+    const fromQuery = normalizeLoginRoleParam(searchParams.get('role'));
+    const next = fromParam || fromQuery;
+    if (next) setSelectedRole(next);
+    else if (roleParam && !isLoginAllowedRole(roleParam)) {
       navigate('/auth', { replace: true });
     }
-  }, [role, navigate]);
+  }, [roleParam, searchParams, navigate]);
 
   useEffect(() => {
-    if (isInstitutionFacultyPortal && facultyPortalRole) {
-      setEmail(localStorage.getItem(`hireme_remember_${facultyPortalRole}`) || '');
-      setPassword('');
-      setRememberMe(!!localStorage.getItem(`hireme_remember_${facultyPortalRole}`));
-      setError('');
-      setEmailError('');
-      setPasswordError('');
-    }
-  }, [facultyPortalRole, isInstitutionFacultyPortal]);
-
-  if (!isLoginAllowedRole(role) || !portalMeta) return null;
-
-  if (isInstitutionFacultyPortal && !facultyPortalRole) {
-    return (
-      <div className="min-h-screen bg-section-main flex flex-col relative overflow-hidden">
-        <div className={`absolute top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[400px] rounded-full blur-[120px] pointer-events-none opacity-20 bg-gradient-to-r ${INSTITUTION_FACULTY_PORTAL.gradient}`} />
-
-        <header className="relative z-10 flex items-center justify-between px-6 py-5 max-w-7xl mx-auto w-full">
-          <button
-            onClick={() => navigate('/auth')}
-            className="flex items-center gap-2 px-4 py-2 rounded-xl glass-panel border border-slate-300 dark:border-white/10 text-sm font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-all"
-          >
-            <ArrowLeft className="w-4 h-4" />
-            Change Role
-          </button>
-          <div className="flex items-center gap-3">
-            {onToggleTheme && (
-              <button onClick={onToggleTheme} className="p-2.5 rounded-xl glass-panel border border-slate-300 dark:border-white/10 transition-all" aria-label="Toggle theme">
-                {theme === 'dark' ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-indigo-600" />}
-              </button>
-            )}
-          </div>
-        </header>
-
-        <main className="flex-1 flex items-center justify-center px-4 py-10 relative z-10">
-          <div className="w-full max-w-lg glass-panel rounded-3xl p-8 border border-slate-200 dark:border-white/10 shadow-2xl">
-            <div className="text-center mb-8">
-              <span className={`px-3 py-1 rounded-full ${INSTITUTION_FACULTY_PORTAL.bg} border ${INSTITUTION_FACULTY_PORTAL.border} ${INSTITUTION_FACULTY_PORTAL.text} text-xs font-bold uppercase tracking-widest mb-3 inline-block`}>
-                Institution / Faculty Portal
-              </span>
-              <h1 className="text-2xl font-extrabold text-heading">How are you signing in?</h1>
-              <p className="text-subtext text-sm mt-2">Choose your account type to continue.</p>
-            </div>
-
-            <div className="grid gap-4 sm:grid-cols-2">
-              <button
-                type="button"
-                onClick={() => setFacultyPortalRole('institution')}
-                className="text-left p-5 rounded-2xl border border-cyan-500/40 bg-cyan-500/10 hover:bg-cyan-500/15 transition-all"
-              >
-                <Landmark className="w-6 h-6 text-cyan-400 mb-3" />
-                <h2 className="font-bold text-heading">Institution Admin</h2>
-                <p className="text-subtext text-sm mt-1">Placement analytics, departments, and compliance.</p>
-              </button>
-              <button
-                type="button"
-                onClick={() => setFacultyPortalRole('academician')}
-                className="text-left p-5 rounded-2xl border border-purple-500/40 bg-purple-500/10 hover:bg-purple-500/15 transition-all"
-              >
-                <BookOpen className="w-6 h-6 text-purple-400 mb-3" />
-                <h2 className="font-bold text-heading">Faculty Member</h2>
-                <p className="text-subtext text-sm mt-1">Student progress, curriculum gaps, and industry links.</p>
-              </button>
-            </div>
-          </div>
-        </main>
-      </div>
-    );
-  }
-
-  if (!roleData) return null;
+    const remembered = localStorage.getItem(`hireme_remember_${selectedRole}`) || '';
+    setEmail(remembered);
+    setRememberMe(!!remembered);
+    setPassword('');
+    setError('');
+    setEmailError('');
+    setPasswordError('');
+  }, [selectedRole]);
 
   const handleAutoFill = () => {
     if (demoCreds) {
@@ -165,44 +100,76 @@ export default function LoginPage({ theme, onToggleTheme }) {
 
     setIsSubmitting(true);
 
-    // Remember me
     if (rememberMe) {
-      localStorage.setItem(`hireme_remember_${authRole}`, email);
+      localStorage.setItem(`hireme_remember_${selectedRole}`, email);
     } else {
-      localStorage.removeItem(`hireme_remember_${authRole}`);
+      localStorage.removeItem(`hireme_remember_${selectedRole}`);
     }
 
-    const result = await login(authRole, email, password, rememberMe);
+    const result = await login(selectedRole, email, password, rememberMe);
     setIsSubmitting(false);
 
     if (result.success) {
       setSuccess(true);
       setTimeout(() => {
-        navigate(getDashboardPath(authRole), { replace: true });
-      }, 1000);
+        navigate(getDashboardPath(selectedRole), { replace: true });
+      }, 400);
     } else {
       setError(result.error || 'Authentication failed. Please try again.');
     }
   };
 
+  const heroMotion = reduced
+    ? {}
+    : { initial: fadeUp.initial, animate: fadeUp.animate, transition: fadeUp.transition };
+
+  const registerPath =
+    selectedRole === 'admin'
+      ? '/auth/register/student'
+      : `/auth/register/${selectedRole}`;
+
+  const fieldIconClass = 'absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500 dark:text-slate-300 pointer-events-none z-10';
+
   return (
     <div className="min-h-screen bg-section-main flex flex-col relative overflow-hidden">
-      {/* Background glow */}
-      <div className={`absolute top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[400px] rounded-full blur-[120px] pointer-events-none opacity-20 bg-gradient-to-r ${roleData.gradient}`} />
+      {!reduced && (
+        <>
+          <motion.div
+            className="absolute top-[18%] left-1/2 w-[520px] h-[320px] rounded-full blur-[120px] pointer-events-none bg-gradient-to-r from-blue-600/50 to-cyan-500/40"
+            initial={{ opacity: 0.12, x: '-50%', y: 0 }}
+            animate={{ opacity: [0.12, 0.2, 0.12], y: [0, -12, 0] }}
+            transition={{ duration: 8, repeat: Infinity, ease: 'easeInOut' }}
+          />
+          <motion.div
+            className="absolute bottom-[10%] right-[8%] w-[280px] h-[280px] rounded-full blur-[100px] pointer-events-none bg-purple-600/25"
+            initial={{ opacity: 0.08 }}
+            animate={{ opacity: [0.08, 0.16, 0.08], scale: [1, 1.06, 1] }}
+            transition={{ duration: 10, repeat: Infinity, ease: 'easeInOut', delay: 1 }}
+          />
+        </>
+      )}
+      {reduced && (
+        <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-[520px] h-[320px] rounded-full blur-[120px] pointer-events-none opacity-15 bg-gradient-to-r from-blue-600/40 to-cyan-500/30" />
+      )}
 
-      {/* Header */}
-      <header className="relative z-10 flex items-center justify-between px-6 py-5 max-w-7xl mx-auto w-full">
+      <header className="relative z-10 flex items-center justify-between px-6 py-5 max-w-6xl mx-auto w-full">
         <button
-          onClick={() => (isInstitutionFacultyPortal ? setFacultyPortalRole(null) : navigate('/auth'))}
+          type="button"
+          onClick={() => navigate('/')}
           className="flex items-center gap-2 px-4 py-2 rounded-xl glass-panel border border-slate-300 dark:border-white/10 text-sm font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-all"
         >
           <ArrowLeft className="w-4 h-4" />
-          {isInstitutionFacultyPortal ? 'Back' : 'Change Role'}
+          Back to Home
         </button>
 
         <div className="flex items-center gap-3">
           {onToggleTheme && (
-            <button onClick={onToggleTheme} className="p-2.5 rounded-xl glass-panel border border-slate-300 dark:border-white/10 transition-all" aria-label="Toggle theme">
+            <button
+              type="button"
+              onClick={onToggleTheme}
+              className="p-2.5 rounded-xl glass-panel border border-slate-300 dark:border-white/10 transition-all"
+              aria-label="Toggle theme"
+            >
               {theme === 'dark' ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-indigo-600" />}
             </button>
           )}
@@ -217,175 +184,250 @@ export default function LoginPage({ theme, onToggleTheme }) {
         </div>
       </header>
 
-      {/* Main */}
-      <main className="flex-1 flex items-center justify-center px-4 py-10 relative z-10">
-        <div className="w-full max-w-md">
-
-          {/* Card */}
-          <div className="glass-panel rounded-3xl p-8 border border-slate-200 dark:border-white/10 shadow-2xl">
-
-            {/* Role Header */}
-            <div className="flex flex-col items-center text-center mb-8">
-              {/* Top gradient bar */}
-              <div className={`w-full h-1 bg-gradient-to-r ${roleData.gradient} rounded-full mb-6`} />
-
-              <div className={`w-16 h-16 rounded-2xl ${roleData.bg} border ${roleData.border} flex items-center justify-center mb-4`}>
-                <Icon className={`w-8 h-8 ${roleData.text}`} />
-              </div>
-
-              <span className={`px-3 py-1 rounded-full ${roleData.bg} border ${roleData.border} ${roleData.text} text-xs font-bold uppercase tracking-widest mb-3`}>
-                Step 2 of 2 — {roleData.label}
-              </span>
-
-              <h1 className="text-2xl font-extrabold text-heading">Welcome back!</h1>
-              <p className="text-subtext text-sm mt-1">Sign in to your {roleData.label} account</p>
-            </div>
-
-            {/* Demo Credentials Hint */}
-            {demoCreds && (
-              <div className="mb-6 p-3.5 rounded-xl bg-blue-500/8 border border-blue-500/20 flex items-start gap-3">
-                <Info className="w-4 h-4 text-blue-500 flex-shrink-0 mt-0.5" />
-                <div className="flex-1 min-w-0">
-                  <p className="text-xs text-blue-600 dark:text-blue-300 font-semibold mb-1">Demo Credentials</p>
-                  <p className="text-xs text-subtext font-mono truncate">{demoCreds.email} / {demoCreds.password}</p>
-                </div>
-                <button
-                  type="button"
-                  onClick={handleAutoFill}
-                  className={`flex-shrink-0 px-3 py-1.5 rounded-lg bg-gradient-to-r ${roleData.gradient} text-white text-xs font-bold transition-opacity hover:opacity-90`}
-                >
-                  Auto-fill
-                </button>
-              </div>
-            )}
-
-            {/* Success State */}
-            {success ? (
-              <div className="flex flex-col items-center gap-3 py-8 animate-pulse">
-                <CheckCircle2 className="w-16 h-16 text-emerald-500" />
-                <p className="text-lg font-bold text-heading">Authenticated!</p>
-                <p className="text-subtext text-sm">Redirecting to your dashboard…</p>
-              </div>
-            ) : (
-              <form onSubmit={handleSubmit} noValidate className="space-y-5">
-
-                {/* Global Error */}
-                {error && (
-                  <div className="flex items-start gap-3 p-3.5 rounded-xl bg-red-500/10 border border-red-500/30 animate-shake">
-                    <AlertCircle className="w-4 h-4 text-red-500 flex-shrink-0 mt-0.5" />
-                    <p className="text-red-500 dark:text-red-400 text-sm">{error}</p>
-                  </div>
-                )}
-
-                {/* Email */}
-                <div className="space-y-1.5">
-                  <label htmlFor="email" className="block text-xs font-semibold text-subtext uppercase tracking-wider">
-                    Email Address
-                  </label>
-                  <div className="relative">
-                    <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
-                    <input
-                      id="email"
-                      type="email"
-                      autoComplete="email"
-                      value={email}
-                      onChange={(e) => { setEmail(e.target.value); setEmailError(''); setError(''); }}
-                      placeholder="you@example.com"
-                      className={`w-full pl-10 pr-4 py-3 rounded-xl text-sm bg-slate-100 dark:bg-white/5 border transition-colors outline-none text-heading placeholder:text-slate-400
-                        ${emailError ? 'border-red-500 focus:border-red-500' : 'border-slate-300 dark:border-white/10 focus:border-blue-500'}`}
-                    />
-                  </div>
-                  {emailError && <p className="text-red-500 text-xs">{emailError}</p>}
-                </div>
-
-                {/* Password */}
-                <div className="space-y-1.5">
-                  <div className="flex items-center justify-between">
-                    <label htmlFor="password" className="block text-xs font-semibold text-subtext uppercase tracking-wider">
-                      Password
-                    </label>
-                    <button
-                      type="button"
-                      className="text-xs text-blue-500 hover:text-blue-400 font-semibold transition-colors"
-                      onClick={() => alert('Password reset email would be sent to: ' + (email || 'your email'))}
-                    >
-                      Forgot password?
-                    </button>
-                  </div>
-                  <div className="relative">
-                    <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
-                    <input
-                      id="password"
-                      type={showPassword ? 'text' : 'password'}
-                      autoComplete="current-password"
-                      value={password}
-                      onChange={(e) => { setPassword(e.target.value); setPasswordError(''); setError(''); }}
-                      placeholder="••••••••"
-                      className={`w-full pl-10 pr-11 py-3 rounded-xl text-sm bg-slate-100 dark:bg-white/5 border transition-colors outline-none text-heading placeholder:text-slate-400
-                        ${passwordError ? 'border-red-500 focus:border-red-500' : 'border-slate-300 dark:border-white/10 focus:border-blue-500'}`}
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowPassword((v) => !v)}
-                      className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors"
-                      aria-label={showPassword ? 'Hide password' : 'Show password'}
-                    >
-                      {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                    </button>
-                  </div>
-                  {passwordError && <p className="text-red-500 text-xs">{passwordError}</p>}
-                </div>
-
-                {/* Remember Me */}
-                <label className="flex items-center gap-2.5 cursor-pointer group">
-                  <div className="relative">
-                    <input
-                      type="checkbox"
-                      checked={rememberMe}
-                      onChange={(e) => setRememberMe(e.target.checked)}
-                      className="sr-only"
-                    />
-                    <div className={`w-4 h-4 rounded border-2 flex items-center justify-center transition-colors ${rememberMe ? `bg-blue-600 border-blue-600` : 'border-slate-400 dark:border-white/20 bg-transparent'}`}>
-                      {rememberMe && <CheckCircle2 className="w-3 h-3 text-white" />}
-                    </div>
-                  </div>
-                  <span className="text-sm text-subtext group-hover:text-heading transition-colors">Remember me</span>
-                </label>
-
-                {/* Submit */}
-                <button
-                  type="submit"
-                  disabled={isSubmitting}
-                  className={`w-full py-3.5 rounded-xl text-white text-sm font-bold bg-gradient-to-r ${roleData.gradient} shadow-lg transition-all duration-200 flex items-center justify-center gap-2 disabled:opacity-70 disabled:cursor-not-allowed hover:opacity-90 hover:shadow-xl`}
-                >
-                  {isSubmitting ? (
-                    <>
-                      <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                      Authenticating…
-                    </>
-                  ) : (
-                    <>
-                      Sign In as {roleData.label}
-                      <ChevronRight className="w-4 h-4" />
-                    </>
-                  )}
-                </button>
-
-                <p className="text-center text-sm text-subtext pt-2">
-                  Don&apos;t have an account?{' '}
-                  <Link to={`/auth/register/${authRole}`} className="text-blue-500 hover:text-blue-400 font-semibold">
-                    Create one
-                  </Link>
-                </p>
-              </form>
-            )}
+      <main className="flex-1 flex items-center justify-center px-4 py-8 relative z-10">
+        <motion.div
+          className="w-full max-w-md space-y-6"
+          {...heroMotion}
+        >
+          <div className="text-center space-y-2">
+            <h1 className="text-2xl sm:text-3xl font-extrabold text-heading">Sign in to HireMe</h1>
+            <p className="text-subtext text-sm">
+              One platform for students, industry, institutions, and faculty.
+            </p>
           </div>
 
-          {/* Footer note */}
-          <p className="text-center text-xs text-subtext mt-6">
+          <AnimatePresence mode="wait">
+            {success ? (
+              <motion.div
+                key="success"
+                initial={{ opacity: 0, scale: 0.98 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={{ duration: 0.35, ease: easeSmooth }}
+                className="flex flex-col items-center gap-3 py-12 glass-panel rounded-2xl border border-slate-200 dark:border-white/10"
+              >
+                <motion.div
+                  initial={{ scale: 0 }}
+                  animate={{ scale: 1 }}
+                  transition={{ type: 'spring', stiffness: 260, damping: 18 }}
+                >
+                  <CheckCircle2 className="w-16 h-16 text-emerald-500" />
+                </motion.div>
+                <p className="text-lg font-bold text-heading">Authenticated!</p>
+                <p className="text-subtext text-sm">Redirecting to your dashboard…</p>
+              </motion.div>
+            ) : (
+              <motion.form
+                key="form"
+                onSubmit={handleSubmit}
+                noValidate
+                initial={{ opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -8 }}
+                transition={{ duration: 0.35, ease: easeSmooth }}
+                className="glass-panel rounded-2xl p-6 sm:p-8 border border-slate-200 dark:border-white/10 shadow-xl"
+              >
+                <StaggerReveal className="space-y-5">
+                  <AnimatePresence>
+                    {authNotice && !error && (
+                      <StaggerItem>
+                        <div className="flex items-start gap-3 p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30">
+                          <AlertCircle className="w-4 h-4 text-amber-600 flex-shrink-0 mt-0.5" />
+                          <p className="text-amber-800 dark:text-amber-200 text-sm">{authNotice}</p>
+                        </div>
+                      </StaggerItem>
+                    )}
+                    {error && (
+                      <StaggerItem>
+                        <motion.div
+                          initial={{ opacity: 0, height: 0 }}
+                          animate={{ opacity: 1, height: 'auto' }}
+                          exit={{ opacity: 0, height: 0 }}
+                          className="flex items-start gap-3 p-3.5 rounded-xl bg-red-500/10 border border-red-500/30 overflow-hidden"
+                        >
+                          <AlertCircle className="w-4 h-4 text-red-500 flex-shrink-0 mt-0.5" />
+                          <p className="text-red-500 dark:text-red-400 text-sm">{error}</p>
+                        </motion.div>
+                      </StaggerItem>
+                    )}
+                  </AnimatePresence>
+
+                  <StaggerItem>
+                    <div className="space-y-1.5">
+                      <label htmlFor="sign-in-role" className="block text-xs font-semibold text-subtext uppercase tracking-wider">
+                        Sign in as
+                      </label>
+                      <div className="relative group">
+                        <UserCircle2 className={fieldIconClass} />
+                        <select
+                          id="sign-in-role"
+                          value={selectedRole}
+                          onChange={(e) => setSelectedRole(e.target.value)}
+                          className="select-hireme w-full pl-10 pr-10 py-3"
+                        >
+                          {SIGN_IN_ROLE_OPTIONS.map((opt) => (
+                            <option key={opt.id} value={opt.id}>
+                              {opt.label}
+                            </option>
+                          ))}
+                        </select>
+                        <ChevronDown className="absolute right-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500 dark:text-slate-200 pointer-events-none" />
+                      </div>
+                    </div>
+                  </StaggerItem>
+
+                  <AnimatePresence mode="wait">
+                    {demoCreds && (
+                      <motion.div
+                          key={selectedRole}
+                          initial={{ opacity: 0, y: 8 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          exit={{ opacity: 0, y: -6 }}
+                          transition={{ duration: 0.28, ease: easeSmooth }}
+                          className="p-3.5 rounded-xl bg-blue-500/10 dark:bg-blue-500/15 border border-blue-500/25 flex items-start gap-3"
+                        >
+                          <Info className="w-4 h-4 text-blue-500 dark:text-blue-400 flex-shrink-0 mt-0.5" />
+                          <div className="flex-1 min-w-0">
+                            <p className="text-xs text-blue-600 dark:text-blue-300 font-semibold mb-1">
+                              Demo — {getSignInRoleLabel(selectedRole)}
+                            </p>
+                            <p className="text-xs text-subtext font-mono truncate">
+                              {demoCreds.email} / {demoCreds.password}
+                            </p>
+                          </div>
+                          <motion.button
+                            type="button"
+                            onClick={handleAutoFill}
+                            whileHover={{ scale: 1.03 }}
+                            whileTap={{ scale: 0.97 }}
+                            className="flex-shrink-0 px-3 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-bold hover:bg-blue-500 transition-colors"
+                          >
+                            Auto-fill
+                          </motion.button>
+                        </motion.div>
+                    )}
+                  </AnimatePresence>
+
+                  <StaggerItem>
+                    <div className="space-y-1.5">
+                      <label htmlFor="email" className="block text-xs font-semibold text-subtext uppercase tracking-wider">
+                        Email address
+                      </label>
+                      <div className="relative">
+                        <Mail className={fieldIconClass} />
+                        <input
+                          id="email"
+                          type="email"
+                          autoComplete="email"
+                          value={email}
+                          onChange={(e) => {
+                            setEmail(e.target.value);
+                            setEmailError('');
+                            setError('');
+                          }}
+                          placeholder="you@example.com"
+                          className={`input-hireme pl-10 pr-4 py-3 ${emailError ? 'input-hireme--error' : ''}`}
+                        />
+                      </div>
+                      {emailError && <p className="text-red-500 text-xs">{emailError}</p>}
+                    </div>
+                  </StaggerItem>
+
+                  <StaggerItem>
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between">
+                        <label htmlFor="password" className="block text-xs font-semibold text-subtext uppercase tracking-wider">
+                          Password
+                        </label>
+                        <button
+                          type="button"
+                          className="text-xs text-blue-500 hover:text-blue-400 font-semibold transition-colors"
+                          onClick={() => alert(`Password reset email would be sent to: ${email || 'your email'}`)}
+                        >
+                          Forgot password?
+                        </button>
+                      </div>
+                      <div className="relative">
+                        <Lock className={fieldIconClass} />
+                        <input
+                          id="password"
+                          type={showPassword ? 'text' : 'password'}
+                          autoComplete="current-password"
+                          value={password}
+                          onChange={(e) => {
+                            setPassword(e.target.value);
+                            setPasswordError('');
+                            setError('');
+                          }}
+                          placeholder="••••••••"
+                          className={`input-hireme pl-10 pr-11 py-3 ${passwordError ? 'input-hireme--error' : ''}`}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowPassword((v) => !v)}
+                          className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-300 hover:text-slate-700 dark:hover:text-white transition-colors"
+                          aria-label={showPassword ? 'Hide password' : 'Show password'}
+                        >
+                          {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                        </button>
+                      </div>
+                      {passwordError && <p className="text-red-500 text-xs">{passwordError}</p>}
+                    </div>
+                  </StaggerItem>
+
+                  <StaggerItem>
+                    <label className="flex items-center gap-2.5 cursor-pointer group">
+                      <input
+                        type="checkbox"
+                        checked={rememberMe}
+                        onChange={(e) => setRememberMe(e.target.checked)}
+                        className="w-4 h-4 rounded border-slate-400 dark:border-slate-500 accent-blue-500"
+                      />
+                      <span className="text-sm text-subtext group-hover:text-heading transition-colors">Remember me</span>
+                    </label>
+                  </StaggerItem>
+
+                  <StaggerItem>
+                    <motion.button
+                      type="submit"
+                      disabled={isSubmitting}
+                      whileHover={reduced ? {} : { scale: 1.01, boxShadow: '0 12px 28px -8px rgba(37, 99, 235, 0.45)' }}
+                      whileTap={reduced ? {} : { scale: 0.98 }}
+                      transition={{ duration: 0.18, ease: easeSmooth }}
+                      className="w-full py-3.5 rounded-xl text-white text-sm font-bold bg-gradient-to-r from-blue-600 to-cyan-500 shadow-lg flex items-center justify-center gap-2 disabled:opacity-70"
+                    >
+                      {isSubmitting ? (
+                        <>
+                          <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                          Signing in…
+                        </>
+                      ) : (
+                        <>
+                          Sign in
+                          <ChevronRight className="w-4 h-4" />
+                        </>
+                      )}
+                    </motion.button>
+                  </StaggerItem>
+
+                  {selectedRole !== 'admin' && (
+                    <StaggerItem>
+                      <p className="text-center text-sm text-subtext pt-1">
+                        Don&apos;t have an account?{' '}
+                        <Link to={registerPath} className="text-blue-500 hover:text-blue-400 font-semibold transition-colors">
+                          Create one
+                        </Link>
+                      </p>
+                    </StaggerItem>
+                  )}
+                </StaggerReveal>
+              </motion.form>
+            )}
+          </AnimatePresence>
+
+          <p className="text-center text-xs text-subtext">
             Protected by HireMe Enterprise Encryption
           </p>
-        </div>
+        </motion.div>
       </main>
     </div>
   );

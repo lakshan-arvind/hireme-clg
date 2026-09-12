@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { useAuth } from '../../../context/AuthContext';
 import {
   User, GraduationCap, Building2, Award, BookOpen, Briefcase,
   CheckCircle2, Plus, Trash2, Edit3, Save, Sparkles, FileText, Code2, Tag
@@ -6,9 +7,24 @@ import {
 import { FACULTY as INITIAL_FACULTY } from '../../../data/academicianMockData';
 
 export default function FacultyProfileManager() {
+  const { user, updateUser } = useAuth();
   const [faculty, setFaculty] = useState(INITIAL_FACULTY);
   const [savedSuccess, setSavedSuccess] = useState(false);
+  const [saveError, setSaveError] = useState('');
   const [activeTab, setActiveTab] = useState('personal');
+
+  useEffect(() => {
+    if (!user) return;
+    setFaculty((prev) => ({
+      ...prev,
+      name: user.name || prev.name,
+      email: user.email || prev.email,
+      title: user.designation || prev.title,
+      institution: user.institution || prev.institution,
+      department: user.department || prev.department,
+      phone: user.phone || prev.phone,
+    }));
+  }, [user]);
 
   // Input states for dynamically adding array items
   const [newSkill, setNewSkill] = useState('');
@@ -17,8 +33,20 @@ export default function FacultyProfileManager() {
   const [newCertification, setNewCertification] = useState('');
   const [newAchievement, setNewAchievement] = useState('');
 
-  const handleSave = (e) => {
+  const handleSave = async (e) => {
     e.preventDefault();
+    setSaveError('');
+    const result = await updateUser({
+      name: faculty.name,
+      designation: faculty.title,
+      institution: faculty.institution,
+      department: faculty.department,
+      phone: faculty.phone,
+    });
+    if (!result.success) {
+      setSaveError(result.error || 'Could not save profile');
+      return;
+    }
     setSavedSuccess(true);
     setTimeout(() => setSavedSuccess(false), 3000);
   };
@@ -51,7 +79,10 @@ export default function FacultyProfileManager() {
             Manage your academic credentials, research interests, publications & institutional details
           </p>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3 flex-wrap justify-end">
+          {saveError && (
+            <span className="text-xs font-semibold text-rose-600 dark:text-rose-400">{saveError}</span>
+          )}
           {savedSuccess && (
             <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 flex items-center gap-1 bg-emerald-500/10 px-3 py-1.5 rounded-xl border border-emerald-500/20">
               <CheckCircle2 className="w-4 h-4" /> Profile Updated!
@@ -157,8 +188,8 @@ export default function FacultyProfileManager() {
                 <input
                   type="email"
                   value={faculty.email}
-                  onChange={(e) => setFaculty({ ...faculty, email: e.target.value })}
-                  className="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-medium text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500"
+                  readOnly
+                  className="w-full px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-sm font-medium text-slate-600 dark:text-slate-400 cursor-not-allowed"
                 />
               </div>
 

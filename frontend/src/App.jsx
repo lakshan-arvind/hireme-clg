@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import ProtectedRoute from './components/routing/ProtectedRoute';
+import AuthPortalSync from './components/routing/AuthPortalSync';
 import ErrorBoundary from './components/ErrorBoundary';
 
 // Landing page components
@@ -17,9 +18,9 @@ import BenefitsSection from './components/BenefitsSection';
 import AboutUsSection from './components/AboutUsSection';
 import ContactSection from './components/ContactSection';
 import Footer from './components/Footer';
+import AnimatedSection from './components/ui/AnimatedSection';
 
 // Auth pages
-import RoleSelectionPage from './components/auth/RoleSelectionPage';
 import LoginPage from './components/auth/LoginPage';
 import RegisterPage from './components/auth/RegisterPage';
 
@@ -76,15 +77,15 @@ function LandingPage({ theme, onToggleTheme }) {
       <Navbar theme={theme} onToggleTheme={onToggleTheme} />
       <main>
         <HeroSection />
-        <WhatIsHireMe />
-        <HowItWorks />
-        <KeyFeatures />
-        <UserTypesSection />
-        <AiCapabilities />
-        <CareerJourney />
-        <BenefitsSection />
-        <AboutUsSection />
-        <ContactSection />
+        <AnimatedSection><WhatIsHireMe /></AnimatedSection>
+        <AnimatedSection delay={0.05}><HowItWorks /></AnimatedSection>
+        <AnimatedSection delay={0.05}><KeyFeatures /></AnimatedSection>
+        <AnimatedSection delay={0.05}><UserTypesSection /></AnimatedSection>
+        <AnimatedSection delay={0.05}><AiCapabilities /></AnimatedSection>
+        <AnimatedSection delay={0.05}><CareerJourney /></AnimatedSection>
+        <AnimatedSection delay={0.05}><BenefitsSection /></AnimatedSection>
+        <AnimatedSection delay={0.05}><AboutUsSection /></AnimatedSection>
+        <AnimatedSection delay={0.05}><ContactSection /></AnimatedSection>
       </main>
       <Footer />
     </div>
@@ -114,14 +115,13 @@ export default function App() {
     <ErrorBoundary>
       <AuthProvider>
         <BrowserRouter>
+          <AuthPortalSync />
           <Routes>
           {/* Landing */}
           <Route path="/" element={<LandingPage theme={theme} onToggleTheme={toggleTheme} />} />
 
-          {/* Auth — Role Selection */}
-          <Route path="/auth" element={<RoleSelectionPage theme={theme} onToggleTheme={toggleTheme} />} />
-
-          {/* Auth — Role Login & Register */}
+          {/* Auth — unified sign-in + register */}
+          <Route path="/auth" element={<LoginPage theme={theme} onToggleTheme={toggleTheme} />} />
           <Route path="/auth/login/:role" element={<LoginPage theme={theme} onToggleTheme={toggleTheme} />} />
           <Route path="/auth/register/:role" element={<RegisterPage theme={theme} onToggleTheme={toggleTheme} />} />
 
