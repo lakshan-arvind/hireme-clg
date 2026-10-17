@@ -172,7 +172,11 @@ async def get_ai_status() -> dict:
     emb = embedding_provider_status()
     status = {
         "configured": is_llm_configured(),
-        "provider": "experiential" if "experientiallabs" in (settings.OPENAI_BASE_URL or "") else "openai",
+        "provider": (
+            "aicredits" if "aicredits.in" in (settings.OPENAI_BASE_URL or "")
+            else "experiential" if "experientiallabs" in (settings.OPENAI_BASE_URL or "")
+            else "openai"
+        ),
         "base_url": settings.OPENAI_BASE_URL,
         "model": settings.MODEL_NAME,
         "claude_fallback": bool((settings.ANTHROPIC_API_KEY or "").strip()),
