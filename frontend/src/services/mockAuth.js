@@ -260,7 +260,7 @@ export const ROLES = [
     label: 'Institution / College',
     description: 'Manage departments, track placement analytics and generate compliance reports.',
     color: 'cyan',
-    gradient: 'from-cyan-500 to-teal-500',
+    gradient: 'from-cyan-500 to-sky-500',
     border: 'border-cyan-500/40',
     bg: 'bg-cyan-500/10',
     text: 'text-cyan-400',

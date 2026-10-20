@@ -1,13 +1,18 @@
 import React from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import AnimatedRouteOutlet from '../ui/AnimatedRouteOutlet';
+import BrandLogo from '../ui/BrandLogo';
+import ThemeToggle from '../ui/ThemeToggle';
+import SidebarNavItem from '../ui/SidebarNavItem';
 import {
   LayoutDashboard, Users, Shield, Landmark, Building2, Brain, GitBranch,
   ClipboardCheck, HelpCircle, Briefcase, FileText, BadgeCheck, ScrollText,
-  BarChart3, Bell, LogOut, Sun, Moon, Sparkles, Menu, X, ChevronDown, TrendingUp
+  BarChart3, Bell, LogOut, Menu, X, ChevronDown, TrendingUp
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { getAdminUnreadCount } from '../../services/adminService';
+
+const GROUP_ACCENTS = ['red', 'blue', 'green', 'amber'];
 
 const NAV_GROUPS = [
   {
@@ -98,20 +103,12 @@ export default function AdminDashboard({ theme, onToggleTheme }) {
   const SidebarContent = () => (
     <>
       <div className="p-5 border-b border-slate-200 dark:border-slate-800">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-rose-500 to-orange-600 flex items-center justify-center text-white shadow-lg shadow-rose-500/25">
-            <Sparkles className="w-5 h-5" />
-          </div>
-          <div>
-            <span className="text-lg font-black tracking-tight text-slate-900 dark:text-white block leading-none">HireMe</span>
-            <span className="text-[10px] font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400 mt-1 block">Platform Admin</span>
-          </div>
-        </div>
+        <BrandLogo subtitle="Platform admin" />
       </div>
 
       <div className="p-3 border-b border-slate-200 dark:border-slate-800">
-        <div className="flex items-center gap-3 p-2.5 rounded-xl bg-rose-500/10 border border-rose-500/15">
-          <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-rose-500 to-orange-600 flex items-center justify-center text-white font-bold text-xs">{initials}</div>
+        <div className="flex items-center gap-3 p-2.5 rounded-xl bg-gradient-brand-soft border border-slate-200 dark:border-white/10">
+          <div className="w-9 h-9 rounded-xl bg-gradient-brand flex items-center justify-center text-white font-bold text-xs">{initials}</div>
           <div className="min-w-0">
             <p className="font-bold text-slate-900 dark:text-white text-sm truncate">{user?.name}</p>
             <p className="text-[10px] text-slate-500 truncate">Platform Administrator</p>
@@ -120,32 +117,22 @@ export default function AdminDashboard({ theme, onToggleTheme }) {
       </div>
 
       <nav className="flex-1 overflow-y-auto p-3 space-y-4 custom-scrollbar">
-        {NAV_GROUPS.map((group) => (
+        {NAV_GROUPS.map((group, groupIdx) => (
           <div key={group.label}>
             <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1.5 px-2">{group.label}</p>
             <div className="space-y-0.5">
-              {group.items.map((item) => {
-                const Icon = item.icon;
-                const active = isActive(item.path);
-                return (
-                  <Link
-                    key={item.path}
-                    to={item.path}
-                    onClick={() => setMobileMenuOpen(false)}
-                    className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold transition-all ${
-                      active
-                        ? 'bg-rose-600 text-white shadow-md shadow-rose-600/20'
-                        : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'
-                    }`}
-                  >
-                    <Icon className="w-4 h-4 shrink-0" />
-                    <span className="flex-1">{item.label}</span>
-                    {item.badge && unreadCount > 0 && (
-                      <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full ${active ? 'bg-white/20 text-white' : 'bg-rose-500 text-white'}`}>{unreadCount}</span>
-                    )}
-                  </Link>
-                );
-              })}
+              {group.items.map((item) => (
+                <SidebarNavItem
+                  key={item.path}
+                  icon={item.icon}
+                  label={item.label}
+                  active={isActive(item.path)}
+                  onClick={() => { setMobileMenuOpen(false); navigate(item.path); }}
+                  badge={item.badge && unreadCount > 0 ? unreadCount : null}
+                  accent={GROUP_ACCENTS[groupIdx % GROUP_ACCENTS.length]}
+                  layoutId="admin-nav-active"
+                />
+              ))}
             </div>
           </div>
         ))}
@@ -180,9 +167,7 @@ export default function AdminDashboard({ theme, onToggleTheme }) {
           </div>
           <div className="flex items-center gap-2">
             {onToggleTheme && (
-              <button onClick={onToggleTheme} className="p-2 rounded-xl border border-slate-200 dark:border-slate-700">
-                {theme === 'dark' ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-slate-600" />}
-              </button>
+              <ThemeToggle theme={theme} onToggle={onToggleTheme} className="!p-2" />
             )}
             <Link to="/admin/notifications" className="relative p-2 rounded-xl border border-slate-200 dark:border-slate-700">
               <Bell className="w-4 h-4 text-slate-500" />
@@ -190,7 +175,7 @@ export default function AdminDashboard({ theme, onToggleTheme }) {
             </Link>
             <div className="relative">
               <button onClick={() => setUserMenuOpen(!userMenuOpen)} className="flex items-center gap-2 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700">
-                <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-rose-500 to-orange-600 flex items-center justify-center text-white font-bold text-xs">{initials}</div>
+                <div className="w-7 h-7 rounded-lg bg-gradient-brand flex items-center justify-center text-white font-bold text-xs">{initials}</div>
                 <ChevronDown className={`w-3.5 h-3.5 text-slate-400 transition-transform ${userMenuOpen ? 'rotate-180' : ''}`} />
               </button>
               {userMenuOpen && (

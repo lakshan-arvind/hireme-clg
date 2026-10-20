@@ -173,7 +173,7 @@ export default function TrainingFDP() {
                     onClick={() => toggleRegister(prog.id)}
                     className={`w-full py-2.5 rounded-xl font-bold text-xs transition-all flex items-center justify-center gap-2 ${
                       prog.status === 'Registered'
-                        ? 'bg-emerald-600 text-white shadow-md'
+                        ? 'bg-blue-600 text-white shadow-md'
                         : prog.status === 'Completed'
                         ? 'bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400 cursor-default'
                         : 'bg-amber-600 hover:bg-amber-500 text-white shadow-lg shadow-amber-600/30'
@@ -216,7 +216,7 @@ export default function TrainingFDP() {
               <div className="flex items-center gap-3 shrink-0">
                 <span className={`px-3 py-1.5 rounded-full text-xs font-bold ${
                   prog.status === 'Completed'
-                    ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20'
+                    ? 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20'
                     : 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20'
                 }`}>
                   {prog.status}

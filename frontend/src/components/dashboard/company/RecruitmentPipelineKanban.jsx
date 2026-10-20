@@ -101,7 +101,7 @@ export default function RecruitmentPipelineKanban({ setSelectedCandidate }) {
                           <h4 className="text-xs font-bold text-slate-900 dark:text-white group-hover:text-indigo-500 transition-colors">
                             {cand.name}
                           </h4>
-                          <span className="text-[10px] font-extrabold text-emerald-600 dark:text-emerald-400">
+                          <span className="text-[10px] font-extrabold text-blue-600 dark:text-blue-400">
                             {cand.aiMatchScore}%
                           </span>
                         </div>

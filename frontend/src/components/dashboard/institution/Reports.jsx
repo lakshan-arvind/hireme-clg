@@ -39,7 +39,7 @@ export default function Reports() {
             <div className="flex items-center gap-2">
               <ExportButton onExport={() => handleExport(report.id)} label="Download" />
               {exported === report.id && (
-                <span className="flex items-center gap-1 text-xs text-emerald-600 font-semibold animate-fadeIn">
+                <span className="flex items-center gap-1 text-xs text-blue-600 font-semibold animate-fadeIn">
                   <CheckCircle2 className="w-4 h-4" /> Downloaded
                 </span>
               )}

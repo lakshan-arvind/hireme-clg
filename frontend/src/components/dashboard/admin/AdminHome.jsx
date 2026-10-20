@@ -25,7 +25,7 @@ export default function AdminHome() {
         <KpiCard label="Total Users" value={stats.totalUsers.toLocaleString()} icon={Users} onClick={() => navigate('/admin/users')} />
         <KpiCard label="Students" value={stats.students.toLocaleString()} icon={GraduationCap} color="from-blue-500 to-cyan-600" onClick={() => navigate('/admin/users')} />
         <KpiCard label="Academicians" value={stats.academicians.toLocaleString()} icon={Users} color="from-purple-500 to-pink-600" />
-        <KpiCard label="Institutions" value={stats.institutions} icon={Landmark} color="from-cyan-500 to-teal-600" onClick={() => navigate('/admin/institutions')} />
+        <KpiCard label="Institutions" value={stats.institutions} icon={Landmark} color="from-cyan-500 to-sky-600" onClick={() => navigate('/admin/institutions')} />
         <KpiCard label="Companies" value={stats.companies} icon={Building2} color="from-indigo-500 to-purple-600" onClick={() => navigate('/admin/industries')} />
       </div>
 

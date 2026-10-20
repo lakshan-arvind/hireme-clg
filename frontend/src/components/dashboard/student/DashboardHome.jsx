@@ -1,9 +1,11 @@
 import React from 'react';
+import { motion } from 'framer-motion';
 import {
   TrendingUp, Briefcase, Brain, Award, Target, AlertTriangle,
   ChevronRight, Bell, Clock, MapPin, CheckCircle, ArrowRight,
   Zap, Star, BookOpen, MessageSquare, Play, Layers, Code2, Users
 } from 'lucide-react';
+import SmartImage from '../../ui/SmartImage';
 import {
   EMPLOYABILITY_BREAKDOWN, SKILL_GAPS, JOBS,
   INTERVIEWS
@@ -90,36 +92,52 @@ export default function DashboardHome({ setCurrentPage }) {
       <MyJourneyMap setCurrentPage={setCurrentPage} />
 
       {/* Welcome Banner */}
-      <div className="relative rounded-2xl overflow-hidden bg-gradient-to-r from-blue-600 via-indigo-600 to-cyan-500 p-6 text-white">
-        <div className="absolute inset-0 opacity-10" style={{ backgroundImage: 'radial-gradient(circle at 80% 50%, white, transparent 60%)' }} />
-        <div className="relative z-10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+      <motion.div
+        initial={{ opacity: 0, y: 16 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+        className="keep-dark relative rounded-3xl overflow-hidden bg-[#0B1020] text-white shadow-xl"
+      >
+        <div className="absolute -top-24 -left-16 w-72 h-72 rounded-full bg-blue-500/30 blur-3xl" aria-hidden="true" />
+        <div className="absolute -bottom-28 left-1/3 w-72 h-72 rounded-full bg-emerald-500/20 blur-3xl" aria-hidden="true" />
+        <div className="absolute top-0 right-1/4 w-64 h-64 rounded-full bg-rose-500/20 blur-3xl" aria-hidden="true" />
+        <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-brand" />
+        <SmartImage
+          photo="studentsStudying" alt="Students studying together" w={640} h={360}
+          className="hidden md:block absolute inset-y-0 right-0 w-[38%] [mask-image:linear-gradient(to_right,transparent,black_45%)]"
+        />
+        <div className="relative z-10 p-6 sm:p-8 md:pr-[40%] flex flex-col gap-5">
           <div>
-            <p className="text-blue-100 text-sm font-semibold mb-1">
+            <p className="text-slate-300 text-sm font-semibold mb-1.5">
               🎓 {student.degree} • {student.college} • {student.year}
             </p>
-            <h2 className="text-xl sm:text-2xl font-extrabold mb-1">
+            <h2 className="text-2xl sm:text-3xl font-extrabold mb-1.5">
               Welcome back, {studentFirstName(user)}! 👋
             </h2>
-            <p className="text-blue-100 text-sm">
-              CGPA: <strong>{student.cgpa}</strong> • {JOBS.filter(j => j.applied).length} active applications • {unread.length} new notifications
+            <p className="text-slate-300 text-sm">
+              CGPA: <strong className="text-white">{student.cgpa}</strong> • {JOBS.filter(j => j.applied).length} active applications • {unread.length} new notifications
             </p>
           </div>
-          <div className="flex flex-col sm:flex-row gap-2 flex-shrink-0">
-            <button
+          <div className="flex flex-col sm:flex-row gap-2.5">
+            <motion.button
+              whileHover={{ y: -2 }}
+              whileTap={{ scale: 0.98 }}
               onClick={() => setCurrentPage('skill-assessment')}
-              className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/95 text-purple-700 font-bold text-sm hover:shadow-lg transition-all"
+              className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-white text-slate-900 font-bold text-sm shadow-lg"
             >
-              <Brain className="w-4 h-4" /> Analyze My Skills
-            </button>
-            <button
+              <Brain className="w-4 h-4 text-rose-600" /> Analyze My Skills
+            </motion.button>
+            <motion.button
+              whileHover={{ y: -2 }}
+              whileTap={{ scale: 0.98 }}
               onClick={() => setCurrentPage('jobs')}
-              className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white text-blue-600 font-bold text-sm hover:shadow-lg transition-all"
+              className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-white/10 border border-white/20 text-white font-bold text-sm backdrop-blur hover:bg-white/15"
             >
-              <Zap className="w-4 h-4" /> Explore Jobs & Matching
-            </button>
+              <Zap className="w-4 h-4 text-emerald-300" /> Explore Jobs & Matching
+            </motion.button>
           </div>
         </div>
-      </div>
+      </motion.div>
 
       {/* Employability Score + Stats */}
       <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-5 gap-4">
@@ -153,7 +171,7 @@ export default function DashboardHome({ setCurrentPage }) {
             barValue={student.careerGoal.readiness}
             barColor="bg-blue-500"
             iconBg="bg-blue-500/10"
-            iconText="text-blue-500"
+            iconText="text-blue-600 dark:text-blue-400"
           />
           </StaggerItem>
           <StaggerItem>
@@ -163,9 +181,9 @@ export default function DashboardHome({ setCurrentPage }) {
             value={applications.length}
             delta="2 in Interview round"
             barValue={60}
-            barColor="bg-emerald-500"
-            iconBg="bg-emerald-500/10"
-            iconText="text-emerald-500"
+            barColor="bg-rose-500"
+            iconBg="bg-rose-500/10"
+            iconText="text-rose-600 dark:text-rose-400"
           />
           </StaggerItem>
           <StaggerItem>
@@ -175,9 +193,9 @@ export default function DashboardHome({ setCurrentPage }) {
             value="14/18"
             delta="5 Verified Badges"
             barValue={77}
-            barColor="bg-purple-500"
-            iconBg="bg-purple-500/10"
-            iconText="text-purple-500"
+            barColor="bg-emerald-500"
+            iconBg="bg-emerald-500/10"
+            iconText="text-emerald-600 dark:text-emerald-400"
           />
           </StaggerItem>
           <StaggerItem>
@@ -187,9 +205,9 @@ export default function DashboardHome({ setCurrentPage }) {
             value={`${student.profileCompleteness}%`}
             delta="+5% this week"
             barValue={student.profileCompleteness}
-            barColor="bg-cyan-500"
-            iconBg="bg-cyan-500/10"
-            iconText="text-cyan-500"
+            barColor="bg-amber-500"
+            iconBg="bg-amber-500/10"
+            iconText="text-amber-600 dark:text-amber-400"
           />
           </StaggerItem>
         </StaggerReveal>

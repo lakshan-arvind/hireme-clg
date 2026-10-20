@@ -94,9 +94,9 @@ export default function AboutUsSection() {
           {/* Mission */}
           <motion.div
             {...FV(0.2)}
-            className="card-neon !p-8 sm:!p-10 space-y-5 border border-emerald-500/20 relative overflow-hidden"
+            className="card-neon !p-8 sm:!p-10 space-y-5 border border-blue-500/20 relative overflow-hidden"
           >
-            <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-emerald-500 to-teal-400" />
+            <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-blue-500 to-sky-400" />
             <div
               className="w-12 h-12 rounded-2xl flex items-center justify-center"
               style={{
@@ -105,7 +105,7 @@ export default function AboutUsSection() {
                 boxShadow: '0 0 20px rgba(16,185,129,0.2)',
               }}
             >
-              <Rocket className="w-6 h-6 text-emerald-400" />
+              <Rocket className="w-6 h-6 text-blue-400" />
             </div>
 
             <div>
@@ -150,7 +150,7 @@ export default function AboutUsSection() {
             {partners.map((p) => (
               <div
                 key={p.name}
-                className="px-5 py-3 rounded-2xl bg-white/[0.02] border border-white/5 hover:border-emerald-500/25 transition-colors text-center"
+                className="px-5 py-3 rounded-2xl bg-white/[0.02] border border-white/5 hover:border-blue-500/25 transition-colors text-center"
               >
                 <span className="font-heading font-extrabold text-sm sm:text-base text-slate-200 tracking-wider block">
                   {p.name}

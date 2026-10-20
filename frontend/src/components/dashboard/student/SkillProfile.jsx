@@ -128,7 +128,7 @@ export default function SkillProfile({ setCurrentPage }) {
                 <p className="text-[11px] text-subtext mt-0.5">Assessed: {sk.lastAssessed}</p>
               </div>
               <span className={`text-xs font-bold px-2 py-1 rounded-lg ${
-                sk.level >= 80 ? 'bg-emerald-500/10 text-emerald-400' :
+                sk.level >= 80 ? 'bg-blue-500/10 text-blue-400' :
                 sk.level >= 65 ? 'bg-blue-500/10 text-blue-400' :
                 'bg-amber-500/10 text-amber-400'
               }`}>

@@ -598,7 +598,7 @@ export const LEARNING_PATHS = [
     courses: 6,
     completedCourses: 0,
     color: 'emerald',
-    gradient: 'from-emerald-600 to-teal-500',
+    gradient: 'from-blue-600 to-sky-500',
   },
 ];
 

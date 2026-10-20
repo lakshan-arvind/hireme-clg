@@ -18,7 +18,7 @@ export default function AcademicianHome({ setActiveTab }) {
   const stats = [
     { label: 'Active Applications', value: FACULTY_STATS.activeApplications, icon: FileCheck, color: 'from-blue-500 to-indigo-600', targetTab: 'opportunities' },
     { label: 'Research Opportunities', value: FACULTY_STATS.researchOpportunities, icon: BookOpen, color: 'from-purple-500 to-pink-600', targetTab: 'research' },
-    { label: 'Industry Collaborations', value: FACULTY_STATS.industryCollaborations, icon: Handshake, color: 'from-emerald-500 to-teal-600', targetTab: 'collaboration' },
+    { label: 'Industry Collaborations', value: FACULTY_STATS.industryCollaborations, icon: Handshake, color: 'from-blue-500 to-sky-600', targetTab: 'collaboration' },
     { label: 'Upcoming Programs', value: FACULTY_STATS.upcomingPrograms, icon: Calendar, color: 'from-amber-500 to-orange-600', targetTab: 'training' },
     { label: 'Mentorship Sessions', value: FACULTY_STATS.mentorshipSessions, icon: Users, color: 'from-cyan-500 to-blue-600', targetTab: 'mentorship' },
     { label: 'Active Projects', value: FACULTY_STATS.activeProjects, icon: FolderGit2, color: 'from-rose-500 to-red-600', targetTab: 'research' },
@@ -27,11 +27,13 @@ export default function AcademicianHome({ setActiveTab }) {
   return (
     <div className="space-y-8 animate-fadeIn">
       {/* Banner / Welcome Header */}
-      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-slate-900 via-indigo-950 to-purple-950 p-8 text-white border border-indigo-500/20 shadow-xl">
-        <div className="absolute right-0 top-0 -mr-16 -mt-16 w-96 h-96 rounded-full bg-indigo-500/10 blur-3xl pointer-events-none" />
+      <div className="keep-dark relative overflow-hidden rounded-3xl bg-[#0B1020] p-8 text-white border border-white/10 shadow-xl">
+        <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-brand" />
+        <div className="absolute right-0 top-0 -mr-16 -mt-16 w-96 h-96 rounded-full bg-amber-500/20 blur-3xl pointer-events-none" />
+        <div className="absolute left-1/3 -bottom-24 w-80 h-80 rounded-full bg-rose-500/15 blur-3xl pointer-events-none" />
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div className="space-y-2">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-500/20 border border-indigo-400/30 text-indigo-300 text-xs font-semibold uppercase tracking-wider">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/15 border border-amber-400/30 text-amber-200 text-xs font-semibold uppercase tracking-wider">
               <Sparkles className="w-3.5 h-3.5" /> Academician Portal
             </div>
             <h1 className="text-3xl font-extrabold tracking-tight">
@@ -210,7 +212,7 @@ export default function AcademicianHome({ setActiveTab }) {
                         <h3 className="text-sm font-bold text-slate-900 dark:text-white">{res.title}</h3>
                       </div>
                     </div>
-                    <span className="px-3 py-1 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 whitespace-nowrap">
+                    <span className="px-3 py-1 rounded-full text-xs font-semibold bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20 whitespace-nowrap">
                       {res.fundingStatus}
                     </span>
                   </div>
@@ -291,7 +293,7 @@ export default function AcademicianHome({ setActiveTab }) {
             <div className="p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
               <div className="flex items-center justify-between">
                 <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                  <Handshake className="w-4 h-4 text-emerald-500" /> Active Collaborations
+                  <Handshake className="w-4 h-4 text-blue-500" /> Active Collaborations
                 </h3>
                 <button onClick={() => setActiveTab('collaboration')} className="text-xs text-indigo-500 hover:underline">
                   Manage
@@ -304,7 +306,7 @@ export default function AcademicianHome({ setActiveTab }) {
                       <span className="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
                         <span>{col.logo}</span> {col.partner}
                       </span>
-                      <span className="text-[10px] font-semibold text-emerald-600 dark:text-emerald-400 px-2 py-0.5 rounded-full bg-emerald-500/10">
+                      <span className="text-[10px] font-semibold text-blue-600 dark:text-blue-400 px-2 py-0.5 rounded-full bg-blue-500/10">
                         {col.status}
                       </span>
                     </div>

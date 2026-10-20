@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Target, Cpu, BookOpen, Briefcase, MessageSquare, ShieldCheck, Compass, Award, CheckCircle, Sparkles } from 'lucide-react';
+import SegmentedTabs from './ui/SegmentedTabs';
 
 const FV = (delay = 0) => ({
   initial: { opacity: 0, y: 20 },
@@ -11,49 +12,49 @@ const FV = (delay = 0) => ({
 
 const FEATURES = [
   {
-    id: 'assessment', cat: 'skills', icon: Target, color: '#A78BFA', badgeCls: 'pill-violet',
+    id: 'assessment', cat: 'skills', icon: Target, color: '#3B82F6', badgeCls: 'pill-violet',
     title: 'Multimodal Skill Assessment', sub: 'Technical · Aptitude · Soft Skills',
     desc: 'A comprehensive battery measuring coding proficiency, problem-solving, communication, and domain expertise with instant verified scores.',
     pts: ['Aptitude & Technical Quizzes', 'Soft Skill & Behavioural Tests', 'Domain-Specific Worksheets'],
   },
   {
-    id: 'gap', cat: 'ai', icon: Cpu, color: '#67E8F9', badgeCls: 'pill-cyan',
+    id: 'gap', cat: 'ai', icon: Cpu, color: '#3B82F6', badgeCls: 'pill-cyan',
     title: 'AI Skill-Gap Analysis', sub: 'Target Role · Company Benchmarking',
     desc: 'Deep neural comparison of candidate skill matrices vs live employer posts — surfaces high-priority deficits with quantified gap metrics.',
     pts: ['Role Skill Comparison', 'Priority Gap Highlighting', 'Quantified Gap Scores'],
   },
   {
-    id: 'learning', cat: 'skills', icon: BookOpen, color: '#6EE7B7', badgeCls: 'pill-emerald',
+    id: 'learning', cat: 'skills', icon: BookOpen, color: '#10B981', badgeCls: 'pill-emerald',
     title: 'Personalised Learning Pathways', sub: 'Curated Courses · Industry Projects',
     desc: 'Smart recommendations for courses, certifications, workshops, and live industry projects to close skill gaps rapidly.',
     pts: ['External Platform Integration', 'Live Industry Projects', 'Hands-on Skill Validation'],
   },
   {
-    id: 'jobs', cat: 'recruitment', icon: Briefcase, color: '#FCD34D', badgeCls: 'pill-amber',
+    id: 'jobs', cat: 'recruitment', icon: Briefcase, color: '#F59E0B', badgeCls: 'pill-amber',
     title: 'AI Job & Internship Matching', sub: 'Compatibility Score · 1-Click Apply',
     desc: 'Matches students with jobs, internships, and apprenticeships based on verified skill scores rather than unverified resume keywords.',
     pts: ['Algorithmic Compatibility Score', 'Internship & Apprenticeship Posts', '1-Click Application Pipeline'],
   },
   {
-    id: 'interview', cat: 'ai', icon: MessageSquare, color: '#F9A8D4', badgeCls: 'pill-pink',
+    id: 'interview', cat: 'ai', icon: MessageSquare, color: '#F43F5E', badgeCls: 'pill-pink',
     title: 'AI Mock Interview Simulator', sub: 'Speech-to-Text · Instant Feedback',
     desc: 'Voice and text-based AI interviews covering technical, HR, and behavioural rounds with confidence scores and improvement recommendations.',
     pts: ['Voice & Text Interview Modes', 'Instant Score Breakdown', 'Improvement Roadmap'],
   },
   {
-    id: 'eligibility', cat: 'recruitment', icon: ShieldCheck, color: '#6EE7B7', badgeCls: 'pill-emerald',
+    id: 'eligibility', cat: 'recruitment', icon: ShieldCheck, color: '#10B981', badgeCls: 'pill-emerald',
     title: 'Company Eligibility Analysis', sub: 'Criteria Check · Readiness Prep',
     desc: 'Evaluates whether a candidate satisfies GPA cutoffs, skill prerequisites, and certification requirements for specific companies.',
     pts: ['Automated Cutoff Check', 'Missing Prerequisite Alerts', 'Custom Prep Plan'],
   },
   {
-    id: 'guidance', cat: 'ai', icon: Compass, color: '#A78BFA', badgeCls: 'pill-violet',
+    id: 'guidance', cat: 'ai', icon: Compass, color: '#3B82F6', badgeCls: 'pill-violet',
     title: 'AI Career Guidance Roadmaps', sub: 'Trajectory Planning · Skill Taxonomy',
     desc: 'Generates step-by-step career roadmaps based on student interests, current skills, and live market demand for tech roles.',
     pts: ['Custom Career Trajectories', 'Emerging Tech Paths', 'Role Skill Taxonomies'],
   },
   {
-    id: 'portfolio', cat: 'academics', icon: Award, color: '#FCD34D', badgeCls: 'pill-amber',
+    id: 'portfolio', cat: 'academics', icon: Award, color: '#F59E0B', badgeCls: 'pill-amber',
     title: 'Verified Digital Portfolio', sub: 'Tamper-Proof · Shareable',
     desc: 'Aggregates verified assessments, project completions, internship evaluations, and mentor recommendations into a recruiter-ready portfolio.',
     pts: ['Tamper-Proof Skill Evidence', 'Recruiter-Verified Badges', 'Public Share Link'],
@@ -95,22 +96,7 @@ export default function KeyFeatures() {
 
         {/* Filter tabs */}
         <motion.div {...FV(0.1)} className="flex justify-center mb-8 sm:mb-10 px-2">
-          <div className="flex flex-wrap justify-center gap-2 p-1.5 rounded-2xl glass-panel">
-            {CATS.map((c) => (
-              <button
-                key={c.id}
-                onClick={() => setActive(c.id)}
-                className="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all duration-200"
-                style={active === c.id ? {
-                  background: 'linear-gradient(135deg, #059669, #14B8A6)',
-                  color: '#fff',
-                  boxShadow: '0 4px 16px rgba(16,185,129,0.35)',
-                } : { color: '#64748B' }}
-              >
-                {c.label}
-              </button>
-            ))}
-          </div>
+          <SegmentedTabs items={CATS} value={active} onChange={setActive} layoutId="feature-filter" />
         </motion.div>
 
         {/* Cards grid */}

@@ -38,7 +38,7 @@ export default function EcosystemAnalytics() {
       {/* Institution Analytics */}
       <h3 className="text-sm font-black text-slate-900 dark:text-white flex items-center gap-2"><Landmark className="w-4 h-4 text-cyan-500" /> Institution Performance</h3>
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-        <KpiCard label="Total Students" value={institution.totalStudents} icon={Users} color="from-cyan-500 to-teal-600" />
+        <KpiCard label="Total Students" value={institution.totalStudents} icon={Users} color="from-cyan-500 to-sky-600" />
         <KpiCard label="Avg Skill Score" value={institution.avgSkillScore} icon={TrendingUp} color="from-blue-500 to-indigo-600" />
         <KpiCard label="Placement Ready" value={institution.placementReady} icon={TrendingUp} color="from-emerald-500 to-green-600" />
         <KpiCard label="Placement Rate" value={institution.placementRate} icon={BarChart3} color="from-purple-500 to-pink-600" />
@@ -62,7 +62,7 @@ export default function EcosystemAnalytics() {
         <BarChartPanel title="Industry Skill Demand" data={industry.skillDemand.map((d) => ({ label: d.skill, value: d.demand }))} color="bg-indigo-500" />
         <BarChartPanel title="Hiring Trends" data={industry.hiringTrends.map((h) => ({ label: h.month, value: h.hires }))} color="bg-purple-500" />
         <BarChartPanel title="Recruitment Funnel" data={industry.recruitmentFunnel.map((f) => ({ label: f.stage, value: f.count }))} color="bg-blue-500" />
-        <BarChartPanel title="Emerging Skills" data={industry.emergingSkills.map((e) => ({ label: e.skill, value: e.demand }))} color="bg-emerald-500" />
+        <BarChartPanel title="Emerging Skills" data={industry.emergingSkills.map((e) => ({ label: e.skill, value: e.demand }))} color="bg-blue-500" />
       </div>
 
       {/* Policy / Ecosystem */}

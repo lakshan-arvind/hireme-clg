@@ -21,7 +21,7 @@ export default function CareerJourney() {
       title: 'Assess',
       subtitle: 'Multimodal Baseline Assessment',
       icon: Target,
-      color: '#34D399',
+      color: '#10B981',
       badgeCls: 'pill-emerald',
       desc: 'Students take standardized aptitude, technical coding, domain knowledge, and soft-skill assessments to establish verified baseline performance.',
       details: 'Generates standardized skill vectors that replace unverified claims with cryptographic proof.',
@@ -32,7 +32,7 @@ export default function CareerJourney() {
       title: 'Identify',
       subtitle: 'AI Skill-Gap Diagnostics',
       icon: Brain,
-      color: '#67E8F9',
+      color: '#3B82F6',
       badgeCls: 'pill-cyan',
       desc: 'Candidates select dream companies (e.g. Google, Microsoft, Amazon) and let AI compute exact missing competencies against live employer requirements.',
       details: 'Ranks deficits by priority into Must-Have vs Secondary upskilling targets.',
@@ -43,7 +43,7 @@ export default function CareerJourney() {
       title: 'Learn',
       subtitle: 'Personalized Learning Pathways',
       icon: BookOpen,
-      color: '#FCD34D',
+      color: '#F59E0B',
       badgeCls: 'pill-amber',
       desc: 'Receive AI-curated recommendations for external courses, industry certifications, and technical masterclasses mapped directly to identified gaps.',
       details: 'Integrated with leading educational providers and institutional faculty content.',
@@ -54,7 +54,7 @@ export default function CareerJourney() {
       title: 'Build',
       subtitle: 'Live Corporate Industry Projects',
       icon: Layers,
-      color: '#6EE7B7',
+      color: '#10B981',
       badgeCls: 'pill-emerald',
       desc: 'Apply theoretical learning by resolving authentic, company-sponsored engineering briefs and real production problem statements.',
       details: 'Deliverables are reviewed and scored by industry tech leads.',
@@ -65,7 +65,7 @@ export default function CareerJourney() {
       title: 'Experience',
       subtitle: 'Internships & Apprenticeships',
       icon: Briefcase,
-      color: '#F9A8D4',
+      color: '#F43F5E',
       badgeCls: 'pill-pink',
       desc: 'Secure verified corporate internships and apprenticeships with structured mentor oversight and weekly rubric performance evaluations.',
       details: 'Builds real workplace credibility, team dynamics, and stipend earnings.',
@@ -76,7 +76,7 @@ export default function CareerJourney() {
       title: 'Prepare',
       subtitle: 'Conversational AI Mock Interviews',
       icon: MessageSquare,
-      color: '#14B8A6',
+      color: '#3B82F6',
       badgeCls: 'pill-teal',
       desc: 'Practice technical rounds, system design, and behavioral interviews with conversational AI, receiving second-by-second analytics on depth and clarity.',
       details: 'Instant scoring on technical precision, articulation speed, and problem decomposition.',
@@ -87,7 +87,7 @@ export default function CareerJourney() {
       title: 'Match',
       subtitle: 'AI Role & Job Recommendation',
       icon: Zap,
-      color: '#67E8F9',
+      color: '#3B82F6',
       badgeCls: 'pill-cyan',
       desc: 'Our recommendation engine calculates match eligibility and automatically presents qualified candidate profiles to corporate recruiters.',
       details: '94%+ match precision eliminates blind applying and recruiter filtering delays.',
@@ -98,7 +98,7 @@ export default function CareerJourney() {
       title: 'Recruit',
       subtitle: 'Transparent Hiring Pipeline',
       icon: ShieldCheck,
-      color: '#6EE7B7',
+      color: '#10B981',
       badgeCls: 'pill-emerald',
       desc: 'Recruiters conduct final interview rounds and assessment reviews directly on the platform with full status transparency.',
       details: 'Real-time notifications across Application → Shortlist → Final Interview stages.',
@@ -109,7 +109,7 @@ export default function CareerJourney() {
       title: 'Placed',
       subtitle: 'Confirmed Career Placement',
       icon: Award,
-      color: '#FCD34D',
+      color: '#F59E0B',
       badgeCls: 'pill-amber',
       desc: 'Candidate secures full-time employment or long-term apprenticeship with confirmed offer letter and onboarding schedule.',
       details: 'Placement metrics instantly feed back into institutional accreditation dashboards.',
@@ -158,9 +158,9 @@ export default function CareerJourney() {
         <div className="mb-10 sm:mb-14 overflow-x-auto pb-4 pt-2 no-scrollbar">
           <div className="relative flex items-center justify-between min-w-[760px] px-4">
             {/* Background connecting laser line */}
-            <div className="absolute top-[22px] left-8 right-8 h-[2px] bg-slate-800 -z-0">
+            <div className="absolute top-[22px] left-8 right-8 h-[2px] bg-slate-200 dark:bg-slate-800 -z-0">
               <div
-                className="h-full bg-gradient-to-r from-emerald-500 via-teal-400 to-cyan-400 transition-all duration-500 ease-out"
+                className="h-full bg-gradient-brand transition-all duration-500 ease-out"
                 style={{ width: `${(activeStep / (journeySteps.length - 1)) * 100}%` }}
               />
             </div>
@@ -182,10 +182,10 @@ export default function CareerJourney() {
                       background: isActive
                         ? item.color
                         : isPast
-                        ? 'rgba(10, 15, 30, 0.95)'
-                        : 'rgba(10, 15, 30, 0.8)',
-                      color: isActive ? '#060814' : isPast ? item.color : '#64748B',
-                      border: `1px solid ${isActive ? '#FFFFFF' : isPast ? `${item.color}60` : 'rgba(255,255,255,0.08)'}`,
+                        ? `${item.color}1F`
+                        : 'rgb(var(--surface-card))',
+                      color: isActive ? '#FFFFFF' : isPast ? item.color : '#64748B',
+                      border: `1px solid ${isActive ? item.color : isPast ? `${item.color}60` : 'rgb(var(--border-soft))'}`,
                       transform: isActive ? 'scale(1.15) translateY(-2px)' : 'none',
                       boxShadow: isActive ? `0 0 25px ${item.color}80` : undefined,
                     }}
@@ -202,7 +202,7 @@ export default function CareerJourney() {
                     </span>
                     <span
                       className={`text-[11px] font-semibold whitespace-nowrap block transition-colors ${
-                        isActive ? 'text-white font-bold' : 'text-slate-400 group-hover:text-slate-200'
+                        isActive ? 'text-heading font-bold' : 'text-subtext group-hover:text-heading'
                       }`}
                     >
                       {item.title}

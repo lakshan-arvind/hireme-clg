@@ -169,7 +169,7 @@ export default function DigitalPortfolio({ setCurrentPage }) {
   return (
     <div className="space-y-6 animate-fadeIn">
       {toast && (
-        <div className="fixed top-20 right-4 z-50 px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold shadow-lg flex items-center gap-2">
+        <div className="fixed top-20 right-4 z-50 px-4 py-2 rounded-xl bg-blue-600 text-white text-xs font-bold shadow-lg flex items-center gap-2">
           <CheckCircle2 className="w-4 h-4" /> {toast}
         </div>
       )}
@@ -380,7 +380,7 @@ export default function DigitalPortfolio({ setCurrentPage }) {
       {activeSection === 'projects' && (
         <div className="space-y-4">
           {mode === 'edit' && (
-            <button onClick={() => setShowAddProject(true)} className="flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold">
+            <button onClick={() => setShowAddProject(true)} className="flex items-center gap-2 px-4 py-2 rounded-xl bg-blue-600 text-white text-xs font-bold">
               <Plus className="w-4 h-4" /> Add Project Evidence
             </button>
           )}
@@ -399,7 +399,7 @@ export default function DigitalPortfolio({ setCurrentPage }) {
                   <div><span className="text-subtext">Company:</span> <span className="font-semibold text-heading">{p.company}</span></div>
                   <div><span className="text-subtext">Role:</span> <span className="font-semibold text-heading">{p.role}</span></div>
                   <div><span className="text-subtext">Duration:</span> <span className="font-semibold">{p.duration}</span></div>
-                  <div><span className="text-subtext">Evaluation:</span> <span className="font-semibold text-emerald-500">{p.evaluation?.slice(0, 30)}</span></div>
+                  <div><span className="text-subtext">Evaluation:</span> <span className="font-semibold text-blue-500">{p.evaluation?.slice(0, 30)}</span></div>
                 </div>
                 <div className="flex flex-wrap gap-1">
                   {(p.skills || p.techStack || []).slice(0, 5).map((sk) => (
@@ -548,7 +548,7 @@ export default function DigitalPortfolio({ setCurrentPage }) {
               </div>
               <p className="text-xs text-subtext">{mi.summary}</p>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
-                <div><span className="text-emerald-500 font-semibold">Strengths:</span> {mi.strengths.join(', ')}</div>
+                <div><span className="text-blue-500 font-semibold">Strengths:</span> {mi.strengths.join(', ')}</div>
                 <div><span className="text-rose-500 font-semibold">Improve:</span> {mi.improvements.join(', ')}</div>
               </div>
             </div>
@@ -630,7 +630,7 @@ export default function DigitalPortfolio({ setCurrentPage }) {
             <input placeholder="Skills (comma separated)" value={newProject.skills} onChange={(e) => setNewProject({ ...newProject, skills: e.target.value })} className="w-full p-2.5 rounded-xl bg-slate-100 dark:bg-white/5 border text-xs text-heading" />
             <div className="flex gap-2">
               <button type="button" onClick={() => setShowAddProject(false)} className="flex-1 py-2 rounded-xl bg-slate-200 dark:bg-white/5 text-xs font-bold">Cancel</button>
-              <button type="submit" className="flex-1 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold">Save</button>
+              <button type="submit" className="flex-1 py-2 rounded-xl bg-blue-600 text-white text-xs font-bold">Save</button>
             </div>
           </form>
         </div>

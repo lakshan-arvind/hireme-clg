@@ -132,7 +132,7 @@ export default function FacultyMentorship() {
                     <span className={`px-3 py-1 rounded-full text-[11px] font-bold ${
                       sess.status === 'Scheduled'
                         ? 'bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 border border-cyan-500/20'
-                        : 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20'
+                        : 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20'
                     }`}>
                       {sess.status}
                     </span>
@@ -155,7 +155,7 @@ export default function FacultyMentorship() {
                 <div className="pt-2 flex items-center justify-between">
                   {sess.status === 'Completed' ? (
                     sess.feedbackGiven ? (
-                      <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
+                      <span className="text-xs font-semibold text-blue-600 dark:text-blue-400 flex items-center gap-1">
                         <CheckCircle2 className="w-4 h-4" /> Feedback Submitted ({sess.rating}/5 ★)
                       </span>
                     ) : (
@@ -186,7 +186,7 @@ export default function FacultyMentorship() {
               <UserCheck className="w-5 h-5 text-cyan-500" /> Configure Mentorship Availability
             </h2>
             {offerSavedSuccess && (
-              <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400 flex items-center gap-1 bg-emerald-500/10 px-3 py-1 rounded-xl">
+              <span className="text-xs font-bold text-blue-600 dark:text-blue-400 flex items-center gap-1 bg-blue-500/10 px-3 py-1 rounded-xl">
                 <CheckCircle2 className="w-4 h-4" /> Mentorship Profile Saved!
               </span>
             )}
@@ -289,9 +289,9 @@ export default function FacultyMentorship() {
             <h2 className="text-lg font-bold text-slate-900 dark:text-white">Provide Session Feedback</h2>
 
             {feedbackSubmitted ? (
-              <div className="p-4 rounded-xl bg-emerald-500/10 text-center space-y-1">
+              <div className="p-4 rounded-xl bg-blue-500/10 text-center space-y-1">
                 <CheckCircle2 className="w-6 h-6 text-emerald-500 mx-auto" />
-                <p className="text-xs font-bold text-emerald-600">Feedback Saved!</p>
+                <p className="text-xs font-bold text-blue-600">Feedback Saved!</p>
               </div>
             ) : (
               <form onSubmit={handleFeedbackSubmit} className="space-y-4">

@@ -197,7 +197,7 @@ export default function AIVirtualInterviewRoom({ company = 'Google', role = 'AI/
       {/* ── Main Virtual Interview Body ────────────────────────── */}
       {isAnalyzingPerformance ? (
         <div className="flex-1 flex flex-col items-center justify-center p-8 text-center space-y-6">
-          <div className="w-20 h-20 rounded-full bg-gradient-to-tr from-blue-600 via-purple-600 to-emerald-400 p-1 animate-spin">
+          <div className="w-20 h-20 rounded-full bg-gradient-to-tr from-blue-600 via-purple-600 to-blue-400 p-1 animate-spin">
             <div className="w-full h-full rounded-full bg-slate-950 flex items-center justify-center text-blue-400">
               <Brain className="w-8 h-8 animate-pulse" />
             </div>
@@ -207,7 +207,7 @@ export default function AIVirtualInterviewRoom({ company = 'Google', role = 'AI/
             <p className="text-xs text-subtext mt-1">Generating personalized candidate feedback report for {company} recruitment board...</p>
           </div>
           <div className="w-72 bg-white/10 h-2 rounded-full overflow-hidden">
-            <div className="bg-gradient-to-r from-blue-500 via-purple-500 to-emerald-400 h-full rounded-full animate-pulse w-4/5" />
+            <div className="bg-gradient-to-r from-blue-500 via-purple-500 to-blue-400 h-full rounded-full animate-pulse w-4/5" />
           </div>
         </div>
       ) : (
@@ -223,7 +223,7 @@ export default function AIVirtualInterviewRoom({ company = 'Google', role = 'AI/
                     <UserCheck className="w-3 h-3" /> AI Lead Interviewer
                   </span>
                   {isAiSpeaking && (
-                    <span className="text-[10px] font-bold text-emerald-400 flex items-center gap-1">
+                    <span className="text-[10px] font-bold text-blue-400 flex items-center gap-1">
                       <Volume2 className="w-3 h-3 animate-pulse" /> Speaking...
                     </span>
                   )}
@@ -264,7 +264,7 @@ export default function AIVirtualInterviewRoom({ company = 'Google', role = 'AI/
                 </div>
 
                 <div className="my-auto text-center space-y-2">
-                  <div className="w-16 h-16 rounded-full bg-gradient-to-br from-emerald-500 to-teal-600 mx-auto flex items-center justify-center text-white font-black text-lg shadow-lg">
+                  <div className="w-16 h-16 rounded-full bg-gradient-to-br from-blue-500 to-sky-600 mx-auto flex items-center justify-center text-white font-black text-lg shadow-lg">
                     {STUDENT.name.split(' ').map(n => n[0]).join('')}
                   </div>
                   <div>
@@ -274,7 +274,7 @@ export default function AIVirtualInterviewRoom({ company = 'Google', role = 'AI/
                 </div>
 
                 <div className="flex items-center justify-center gap-2 text-[10px] text-subtext z-10">
-                  <span className="flex items-center gap-1"><Video className="w-3 h-3 text-emerald-400" /> HD Cam</span>
+                  <span className="flex items-center gap-1"><Video className="w-3 h-3 text-blue-400" /> HD Cam</span>
                   <span>•</span>
                   <span className="flex items-center gap-1"><Mic className="w-3 h-3 text-emerald-400" /> Mic Online</span>
                 </div>
@@ -292,7 +292,7 @@ export default function AIVirtualInterviewRoom({ company = 'Google', role = 'AI/
                       : 'bg-white/10 hover:bg-white/20 text-slate-200'
                   }`}
                 >
-                  {isRecording ? <><MicOff className="w-4 h-4" /> Stop Recording</> : <><Mic className="w-4 h-4 text-emerald-400" /> Voice Answer (Mic)</>}
+                  {isRecording ? <><MicOff className="w-4 h-4" /> Stop Recording</> : <><Mic className="w-4 h-4 text-blue-400" /> Voice Answer (Mic)</>}
                 </button>
 
                 <span className="text-xs text-subtext hidden sm:inline">Or type response below:</span>
@@ -334,7 +334,7 @@ export default function AIVirtualInterviewRoom({ company = 'Google', role = 'AI/
                   className={`p-3.5 rounded-2xl space-y-1.5 ${
                     msg.sender === 'ai'
                       ? 'bg-blue-500/10 border border-blue-500/20 text-blue-100'
-                      : 'bg-emerald-500/10 border border-emerald-500/20 text-emerald-100 ml-4'
+                      : 'bg-blue-500/10 border border-blue-500/20 text-blue-100 ml-4'
                   }`}
                 >
                   <div className="flex items-center justify-between text-[10px] opacity-75">

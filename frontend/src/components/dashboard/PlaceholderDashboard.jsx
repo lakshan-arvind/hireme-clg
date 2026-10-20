@@ -1,11 +1,13 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  Sparkles, LogOut, Home, Sun, Moon,
+  Sparkles, LogOut, Home,
   Building2, BookOpen, Landmark, UserCheck,
   Rocket, Clock, CheckCircle, ChevronRight
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import BrandLogo from '../ui/BrandLogo';
+import ThemeToggle from '../ui/ThemeToggle';
 import { ROLES } from '../../services/mockAuth';
 
 const ROLE_ICONS = {
@@ -68,21 +70,10 @@ export default function PlaceholderDashboard({ theme, onToggleTheme }) {
 
       {/* Header */}
       <header className="relative z-10 sticky top-0 flex items-center justify-between px-4 sm:px-6 py-4 bg-white/80 dark:bg-[#0B0F19]/80 backdrop-blur-md border-b border-slate-200 dark:border-white/10">
-        <div className="flex items-center gap-3">
-          <div className="w-8 h-8 rounded-lg bg-gradient-to-tr from-blue-600 to-cyan-400 flex items-center justify-center">
-            <Sparkles className="w-4 h-4 text-white" />
-          </div>
-          <span className="font-extrabold text-lg tracking-tight text-heading">
-            Hire<span className="text-blue-500">Me</span>
-          </span>
-        </div>
+        <BrandLogo size="sm" />
 
         <div className="flex items-center gap-2 sm:gap-3">
-          {onToggleTheme && (
-            <button onClick={onToggleTheme} className="p-2.5 rounded-xl glass-panel border border-slate-200 dark:border-white/10 transition-all">
-              {theme === 'dark' ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-indigo-600" />}
-            </button>
-          )}
+          {onToggleTheme && <ThemeToggle theme={theme} onToggle={onToggleTheme} />}
           <button
             onClick={() => navigate('/')}
             className="flex items-center gap-2 px-3 py-2 rounded-xl glass-panel border border-slate-200 dark:border-white/10 text-xs font-semibold text-subtext hover:text-heading transition-all"
@@ -120,7 +111,7 @@ export default function PlaceholderDashboard({ theme, onToggleTheme }) {
         </p>
 
         {/* Authenticated confirmation */}
-        <div className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-500 text-sm font-semibold mb-10">
+        <div className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-blue-500/10 border border-blue-500/20 text-blue-500 text-sm font-semibold mb-10">
           <CheckCircle className="w-4 h-4" />
           Successfully authenticated as {roleData.label}
         </div>

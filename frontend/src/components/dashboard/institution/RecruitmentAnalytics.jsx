@@ -152,7 +152,7 @@ export default function RecruitmentAnalytics() {
                 <span className="w-24 text-xs font-bold text-slate-600 dark:text-slate-400 text-right shrink-0">{stage}</span>
                 <div className="flex-1 flex justify-center">
                   <div
-                    className="h-10 rounded-xl bg-gradient-to-r from-cyan-500 to-teal-600 flex items-center justify-center text-white text-xs font-bold transition-all"
+                    className="h-10 rounded-xl bg-gradient-to-r from-cyan-500 to-sky-600 flex items-center justify-center text-white text-xs font-bold transition-all"
                     style={{ width: `${width}%`, minWidth: '80px' }}
                   >
                     {count}

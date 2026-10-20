@@ -1,9 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useParams, useSearchParams, Link, useLocation } from 'react-router-dom';
 import {
-  Sparkles, ArrowLeft, Mail, Lock, Eye, EyeOff, Sun, Moon,
+  ArrowLeft, Mail, Lock, Eye, EyeOff,
   AlertCircle, CheckCircle2, ChevronRight, Info, ChevronDown, UserCircle2,
 } from 'lucide-react';
+import BrandLogo from '../ui/BrandLogo';
+import ThemeToggle from '../ui/ThemeToggle';
+import AuthShowcase from './AuthShowcase';
 import { useAuth } from '../../context/AuthContext';
 import { getDemoCredentials, getDashboardPath, isLoginAllowedRole } from '../../services/mockAuth';
 import { validateEmail, validatePassword } from '../../utils/validation';
@@ -135,13 +138,13 @@ export default function LoginPage({ theme, onToggleTheme }) {
       {!reduced && (
         <>
           <motion.div
-            className="absolute top-[18%] left-1/2 w-[520px] h-[320px] rounded-full blur-[120px] pointer-events-none bg-gradient-to-r from-emerald-600/40 to-teal-500/30"
+            className="absolute top-[18%] left-1/2 w-[520px] h-[320px] rounded-full blur-[120px] pointer-events-none bg-gradient-to-r from-blue-600/30 via-rose-500/20 to-emerald-500/25"
             initial={{ opacity: 0.12, x: '-50%', y: 0 }}
             animate={{ opacity: [0.12, 0.2, 0.12], y: [0, -12, 0] }}
             transition={{ duration: 8, repeat: Infinity, ease: 'easeInOut' }}
           />
           <motion.div
-            className="absolute bottom-[10%] right-[8%] w-[280px] h-[280px] rounded-full blur-[100px] pointer-events-none bg-teal-600/20"
+            className="absolute bottom-[10%] right-[8%] w-[280px] h-[280px] rounded-full blur-[100px] pointer-events-none bg-rose-500/20"
             initial={{ opacity: 0.08 }}
             animate={{ opacity: [0.08, 0.16, 0.08], scale: [1, 1.06, 1] }}
             transition={{ duration: 10, repeat: Infinity, ease: 'easeInOut', delay: 1 }}
@@ -149,7 +152,7 @@ export default function LoginPage({ theme, onToggleTheme }) {
         </>
       )}
       {reduced && (
-        <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-[520px] h-[320px] rounded-full blur-[120px] pointer-events-none opacity-15 bg-gradient-to-r from-emerald-600/35 to-teal-500/25" />
+        <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-[520px] h-[320px] rounded-full blur-[120px] pointer-events-none opacity-15 bg-gradient-to-r from-blue-600/35 to-sky-500/25" />
       )}
 
       <header className="relative z-10 flex items-center justify-between px-6 py-5 max-w-6xl mx-auto w-full">
@@ -163,28 +166,14 @@ export default function LoginPage({ theme, onToggleTheme }) {
         </button>
 
         <div className="flex items-center gap-3">
-          {onToggleTheme && (
-            <button
-              type="button"
-              onClick={onToggleTheme}
-              className="p-2.5 rounded-xl glass-panel border border-slate-300 dark:border-white/10 transition-all"
-              aria-label="Toggle theme"
-            >
-              {theme === 'dark' ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-slate-600" />}
-            </button>
-          )}
-          <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-lg bg-gradient-to-tr from-emerald-500 to-teal-400 flex items-center justify-center">
-              <Sparkles className="w-4 h-4 text-white" />
-            </div>
-            <span className="font-extrabold text-xl tracking-tight text-heading">
-              Hire<span className="text-emerald-500">Me</span>
-            </span>
-          </div>
+          {onToggleTheme && <ThemeToggle theme={theme} onToggle={onToggleTheme} />}
+          <BrandLogo />
         </div>
       </header>
 
-      <main className="flex-1 flex items-center justify-center px-4 py-8 relative z-10">
+      <main className="flex-1 grid lg:grid-cols-2 gap-12 items-center max-w-6xl mx-auto w-full px-4 sm:px-6 py-8 relative z-10">
+        <AuthShowcase title="Welcome back. Let's keep your career moving." />
+        <div className="flex justify-center">
         <motion.div
           className="w-full max-w-md space-y-6"
           {...heroMotion}
@@ -283,11 +272,11 @@ export default function LoginPage({ theme, onToggleTheme }) {
                           animate={{ opacity: 1, y: 0 }}
                           exit={{ opacity: 0, y: -6 }}
                           transition={{ duration: 0.28, ease: easeSmooth }}
-                          className="p-3.5 rounded-xl bg-emerald-500/10 dark:bg-emerald-500/15 border border-emerald-500/25 flex items-start gap-3"
+                          className="p-3.5 rounded-xl bg-blue-500/10 dark:bg-blue-500/15 border border-blue-500/25 flex items-start gap-3"
                         >
-                          <Info className="w-4 h-4 text-emerald-500 dark:text-emerald-400 flex-shrink-0 mt-0.5" />
+                          <Info className="w-4 h-4 text-blue-500 dark:text-blue-400 flex-shrink-0 mt-0.5" />
                           <div className="flex-1 min-w-0">
-                            <p className="text-xs text-emerald-600 dark:text-emerald-300 font-semibold mb-1">
+                            <p className="text-xs text-blue-600 dark:text-blue-300 font-semibold mb-1">
                               Demo — {getSignInRoleLabel(selectedRole)}
                             </p>
                             <p className="text-xs text-subtext font-mono truncate">
@@ -299,7 +288,7 @@ export default function LoginPage({ theme, onToggleTheme }) {
                             onClick={handleAutoFill}
                             whileHover={{ scale: 1.03 }}
                             whileTap={{ scale: 0.97 }}
-                            className="flex-shrink-0 px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-500 transition-colors"
+                            className="flex-shrink-0 px-3 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-bold hover:bg-blue-500 transition-colors"
                           >
                             Auto-fill
                           </motion.button>
@@ -340,7 +329,7 @@ export default function LoginPage({ theme, onToggleTheme }) {
                         </label>
                         <button
                           type="button"
-                          className="text-xs text-emerald-500 hover:text-emerald-400 font-semibold transition-colors"
+                          className="text-xs text-blue-500 hover:text-blue-400 font-semibold transition-colors"
                           onClick={() => alert(`Password reset email would be sent to: ${email || 'your email'}`)}
                         >
                           Forgot password?
@@ -380,7 +369,7 @@ export default function LoginPage({ theme, onToggleTheme }) {
                         type="checkbox"
                         checked={rememberMe}
                         onChange={(e) => setRememberMe(e.target.checked)}
-                        className="w-4 h-4 rounded border-slate-400 dark:border-slate-500 accent-emerald-500"
+                        className="w-4 h-4 rounded border-slate-400 dark:border-slate-500 accent-blue-500"
                       />
                       <span className="text-sm text-subtext group-hover:text-heading transition-colors">Remember me</span>
                     </label>
@@ -390,19 +379,19 @@ export default function LoginPage({ theme, onToggleTheme }) {
                     <motion.button
                       type="submit"
                       disabled={isSubmitting}
-                      whileHover={reduced ? {} : { scale: 1.01, boxShadow: '0 12px 28px -8px rgba(16, 185, 129, 0.45)' }}
+                      whileHover={reduced ? {} : { scale: 1.01 }}
                       whileTap={reduced ? {} : { scale: 0.98 }}
                       transition={{ duration: 0.18, ease: easeSmooth }}
-                      className="w-full py-3.5 rounded-xl text-white text-sm font-bold bg-gradient-to-r from-emerald-600 to-teal-500 shadow-lg flex items-center justify-center gap-2 disabled:opacity-70"
+                      className="btn-brand w-full !py-3.5 !rounded-xl"
                     >
                       {isSubmitting ? (
                         <>
-                          <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                          Signing in…
+                          <span className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" />
+                          <span>Signing in…</span>
                         </>
                       ) : (
                         <>
-                          Sign in
+                          <span>Sign in</span>
                           <ChevronRight className="w-4 h-4" />
                         </>
                       )}
@@ -413,7 +402,7 @@ export default function LoginPage({ theme, onToggleTheme }) {
                     <StaggerItem>
                       <p className="text-center text-sm text-subtext pt-1">
                         Don&apos;t have an account?{' '}
-                        <Link to={registerPath} className="text-emerald-500 hover:text-emerald-400 font-semibold transition-colors">
+                        <Link to={registerPath} className="text-accent-blue hover:underline font-semibold transition-colors">
                           Create one
                         </Link>
                       </p>
@@ -428,6 +417,7 @@ export default function LoginPage({ theme, onToggleTheme }) {
             Protected by HireMe Enterprise Encryption
           </p>
         </motion.div>
+        </div>
       </main>
     </div>
   );

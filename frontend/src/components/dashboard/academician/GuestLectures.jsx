@@ -211,7 +211,7 @@ export default function GuestLectures() {
             >
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold text-slate-500 dark:text-slate-400">{gl.inviter}</span>
-                <span className="px-3 py-1 rounded-full text-[11px] font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+                <span className="px-3 py-1 rounded-full text-[11px] font-bold bg-blue-500/10 text-blue-600 dark:text-blue-400">
                   Delivered
                 </span>
               </div>
@@ -230,7 +230,7 @@ export default function GuestLectures() {
               <Mic className="w-5 h-5 text-amber-500" /> Speaker & Keynote Offer Profile
             </h2>
             {savedProfileSuccess && (
-              <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400 flex items-center gap-1 bg-emerald-500/10 px-3 py-1 rounded-xl">
+              <span className="text-xs font-bold text-blue-600 dark:text-blue-400 flex items-center gap-1 bg-blue-500/10 px-3 py-1 rounded-xl">
                 <CheckCircle2 className="w-4 h-4" /> Profile Updated!
               </span>
             )}

@@ -114,7 +114,7 @@ export default function Mentorship() {
                   <span className="flex items-center gap-1 font-bold text-amber-400">
                     <Star className="w-3.5 h-3.5 fill-current" /> {m.rating} ({m.reviewsCount} Reviews)
                   </span>
-                  <span className="text-emerald-400 font-bold">{m.price}</span>
+                  <span className="text-blue-400 font-bold">{m.price}</span>
                 </div>
 
                 <div className="flex flex-wrap gap-1">
@@ -145,7 +145,7 @@ export default function Mentorship() {
               <div key={s.id} className="glass-card p-5 rounded-2xl border border-slate-200 dark:border-white/10 space-y-3">
                 <div className="flex justify-between items-start">
                   <div>
-                    <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                    <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-blue-500/10 text-blue-400 border border-blue-500/20">
                       {s.status}
                     </span>
                     <h4 className="font-bold text-heading text-sm mt-1">{s.mentor} ({s.company})</h4>

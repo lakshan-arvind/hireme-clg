@@ -148,7 +148,7 @@ export default function AIInterview({ setCurrentPage }) {
               </div>
 
               <div className="flex items-center gap-3">
-                <span className="text-xs font-black text-emerald-400 bg-emerald-500/10 px-3 py-1 rounded-xl border border-emerald-500/20">
+                <span className="text-xs font-black text-blue-400 bg-blue-500/10 px-3 py-1 rounded-xl border border-blue-500/20">
                   {mock.score}% Score
                 </span>
                 <button

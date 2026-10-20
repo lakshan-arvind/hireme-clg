@@ -86,7 +86,7 @@ export const MOCK_COMPANIES = {
   Zoho: {
     name: 'Zoho Corporation',
     logo: '⚡',
-    color: 'from-emerald-600 to-teal-500',
+    color: 'from-blue-600 to-sky-500',
     tagline: 'Your life\'s work, powered by our life\'s work',
     rating: 4.6,
     reviews: '8.9k',

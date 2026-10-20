@@ -79,7 +79,7 @@ export default function AIInterviewReport({ evaluation, onClose, setCurrentPage 
       {/* OVERALL SCORE & CONSTRUCTIVE DECISION BANNER */}
       <div className={`p-6 rounded-3xl border space-y-4 ${
         data.isReady
-          ? 'bg-gradient-to-r from-emerald-500/10 via-cyan-500/10 to-blue-500/10 border-emerald-500/30'
+          ? 'bg-gradient-to-r from-blue-500/10 via-cyan-500/10 to-blue-500/10 border-blue-500/30'
           : 'bg-gradient-to-r from-amber-500/10 via-rose-500/10 to-purple-500/10 border-amber-500/30'
       }`}>
         <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
@@ -92,7 +92,7 @@ export default function AIInterviewReport({ evaluation, onClose, setCurrentPage 
             <div>
               <div className="flex items-center gap-2">
                 {data.isReady ? (
-                  <span className="text-xs font-bold px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 flex items-center gap-1">
+                  <span className="text-xs font-bold px-3 py-1 rounded-full bg-blue-500/20 text-blue-400 border border-blue-500/30 flex items-center gap-1">
                     <ShieldCheck className="w-4 h-4" /> Ready for Interview Drive
                   </span>
                 ) : (
@@ -147,13 +147,13 @@ export default function AIInterviewReport({ evaluation, onClose, setCurrentPage 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
         {/* Key Strengths */}
         <div className="glass-card p-5 rounded-2xl border border-slate-200 dark:border-white/10 space-y-3">
-          <h3 className="text-xs font-bold text-emerald-400 uppercase tracking-widest flex items-center gap-2">
+          <h3 className="text-xs font-bold text-blue-400 uppercase tracking-widest flex items-center gap-2">
             <CheckCircle2 className="w-4 h-4" /> Demonstrated Strengths
           </h3>
           <ul className="space-y-2 text-xs text-subtext">
             {data.keyStrengths.map((str, i) => (
               <li key={i} className="flex items-start gap-2">
-                <span className="text-emerald-400 font-bold">•</span>
+                <span className="text-blue-400 font-bold">•</span>
                 <span>{str}</span>
               </li>
             ))}
@@ -193,7 +193,7 @@ export default function AIInterviewReport({ evaluation, onClose, setCurrentPage 
                     <span className="text-subtext">Current: <strong className="text-heading">{item.current}%</strong></span>
                     <span className="text-subtext">Required: <strong className="text-heading">{item.required}%</strong></span>
                     <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
-                      isGap ? 'bg-amber-500/20 text-amber-400 border border-amber-500/30' : 'bg-emerald-500/20 text-emerald-400'
+                      isGap ? 'bg-amber-500/20 text-amber-400 border border-amber-500/30' : 'bg-blue-500/20 text-blue-400'
                     }`}>
                       {item.status}
                     </span>

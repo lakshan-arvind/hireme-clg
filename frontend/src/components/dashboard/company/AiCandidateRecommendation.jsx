@@ -66,7 +66,7 @@ export default function AiCandidateRecommendation({ setSelectedCandidate, setAct
                 <div>
                   <div className="flex items-center gap-2">
                     <h3 className="text-base font-bold text-slate-900 dark:text-white">{cand.name}</h3>
-                    <span className="px-3 py-1 rounded-full text-xs font-extrabold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                    <span className="px-3 py-1 rounded-full text-xs font-extrabold bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20">
                       {cand.aiMatchScore}% AI Match
                     </span>
                   </div>
@@ -107,12 +107,12 @@ export default function AiCandidateRecommendation({ setSelectedCandidate, setAct
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-1 text-xs">
               {/* Matched Skills */}
               <div className="space-y-1.5">
-                <span className="font-bold text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
+                <span className="font-bold text-blue-600 dark:text-blue-400 flex items-center gap-1">
                   <CheckCircle2 className="w-3.5 h-3.5" /> Matched Skills ({cand.matchedSkills.length})
                 </span>
                 <div className="flex flex-wrap gap-1">
                   {cand.matchedSkills.map((sk, i) => (
-                    <span key={i} className="px-2 py-0.5 rounded text-[10px] bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 font-medium">
+                    <span key={i} className="px-2 py-0.5 rounded text-[10px] bg-blue-500/10 text-blue-700 dark:text-blue-300 font-medium">
                       {sk}
                     </span>
                   ))}
@@ -148,7 +148,7 @@ export default function AiCandidateRecommendation({ setSelectedCandidate, setAct
                       <p key={i}>• {rk}</p>
                     ))
                   ) : (
-                    <p className="text-emerald-500 font-semibold">• Zero risk indicators identified</p>
+                    <p className="text-blue-500 font-semibold">• Zero risk indicators identified</p>
                   )}
                 </div>
               </div>

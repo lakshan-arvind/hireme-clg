@@ -1,17 +1,15 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Zap, Github, Twitter, Linkedin, Mail } from 'lucide-react';
+import { Github, Twitter, Linkedin, Mail } from 'lucide-react';
+import BrandLogo from './ui/BrandLogo';
 
 export default function Footer() {
   const navigate = useNavigate();
   return (
-    <footer className="relative overflow-hidden border-t transition-colors"
-      style={{
-        borderColor: 'rgba(16,185,129,0.1)',
-        background: 'rgba(6,8,14,1)',
-      }}>
+    <footer className="dark relative overflow-hidden border-t border-white/10 bg-[#06080E] text-slate-200">
 
-      <div className="orb orb-emerald w-[400px] h-[400px] bottom-[-50%] left-[20%] opacity-12" />
+      <div className="orb orb-blue w-[400px] h-[400px] bottom-[-50%] left-[20%] opacity-40" />
+      <div className="orb orb-red w-[320px] h-[320px] top-[-30%] right-[10%] opacity-30" />
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16 relative z-10">
 
@@ -19,21 +17,11 @@ export default function Footer() {
 
           {/* Brand */}
           <div className="sm:col-span-2 space-y-5">
-            <a href="#" className="flex items-center gap-3 group w-fit">
-              <div className="relative w-9 h-9 flex-shrink-0">
-                <div className="absolute inset-0 rounded-xl bg-gradient-to-tr from-emerald-600 to-teal-500 opacity-50 blur-sm group-hover:opacity-90 transition-all" />
-                <div className="relative w-9 h-9 rounded-xl bg-gradient-to-tr from-emerald-600 to-teal-500 p-[2px]">
-                  <div className="w-full h-full bg-[#06080E] rounded-[10px] flex items-center justify-center">
-                    <Zap className="w-4 h-4 text-emerald-400" />
-                  </div>
-                </div>
-              </div>
-              <span className="font-heading font-black text-2xl tracking-tight text-white">
-                Hire<span className="text-gradient-emerald">Me</span>
-              </span>
+            <a href="#" className="block w-fit" aria-label="HireMe home">
+              <BrandLogo size="lg" />
             </a>
 
-            <p className="text-slate-500 text-sm leading-relaxed max-w-sm">
+            <p className="text-slate-400 text-sm leading-relaxed max-w-sm">
               HireMe is an AI-powered Academia–Industry Collaboration &amp; Employability Platform connecting students, companies, academicians, and educational institutions in a unified digital ecosystem.
             </p>
 
@@ -44,13 +32,10 @@ export default function Footer() {
                 <input
                   type="email"
                   placeholder="Enter your email"
-                  className="flex-1 min-w-0 bg-emerald-500/5 border border-emerald-500/15 rounded-xl px-3.5 py-2.5 text-xs text-slate-300 placeholder-slate-600 focus:outline-none focus:border-emerald-500/35 focus:ring-1 focus:ring-emerald-500/15 transition-all"
+                  className="flex-1 min-w-0 bg-blue-500/5 border border-blue-500/15 rounded-xl px-3.5 py-2.5 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-blue-500/35 focus:ring-1 focus:ring-blue-500/15 transition-all"
                 />
-                <button
-                  className="px-4 py-2.5 rounded-xl text-xs font-bold text-white flex-shrink-0 transition-all hover:opacity-90"
-                  style={{ background: 'linear-gradient(135deg, #059669, #14B8A6)', boxShadow: '0 4px 15px rgba(16,185,129,0.3)' }}
-                >
-                  Subscribe
+                <button className="btn-brand !px-4 !py-2.5 !rounded-xl !text-xs flex-shrink-0">
+                  <span>Subscribe</span>
                 </button>
               </div>
             </div>
@@ -59,7 +44,7 @@ export default function Footer() {
             <div className="flex items-center gap-3">
               {[Github, Twitter, Linkedin, Mail].map((Icon, i) => (
                 <a key={i} href="#"
-                  className="w-8 h-8 rounded-lg border border-emerald-500/15 flex items-center justify-center text-slate-600 hover:text-emerald-400 hover:border-emerald-500/30 hover:bg-emerald-500/5 transition-all duration-200">
+                  className="w-8 h-8 rounded-lg border border-blue-500/15 flex items-center justify-center text-slate-400 hover:text-blue-400 hover:border-blue-500/30 hover:bg-blue-500/5 transition-all duration-200">
                   <Icon className="w-3.5 h-3.5" />
                 </a>
               ))}
@@ -79,12 +64,12 @@ export default function Footer() {
                 <li key={item.label}>
                   {item.onClick ? (
                     <button onClick={item.onClick}
-                      className="text-sm text-slate-500 hover:text-emerald-400 transition-colors font-semibold text-left">
+                      className="text-sm text-slate-400 hover:text-blue-400 transition-colors font-semibold text-left">
                       {item.label}
                     </button>
                   ) : (
                     <a href={item.href}
-                      className="text-sm text-slate-500 hover:text-emerald-400 transition-colors">
+                      className="text-sm text-slate-400 hover:text-blue-400 transition-colors">
                       {item.label}
                     </a>
                   )}
@@ -105,7 +90,7 @@ export default function Footer() {
                 <li key={item.label}>
                   <button
                     onClick={() => navigate(`/auth?role=${item.role}`)}
-                    className="text-sm text-slate-500 hover:text-teal-400 transition-colors text-left"
+                    className="text-sm text-slate-400 hover:text-rose-400 transition-colors text-left"
                   >
                     {item.label}
                   </button>
@@ -118,11 +103,11 @@ export default function Footer() {
 
         {/* Bottom Bar */}
         <div className="neon-divider mb-6" />
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-600">
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500">
           <div>© 2026 HireMe Platform. Built for Academia–Industry Collaboration.</div>
           <div className="flex items-center gap-4 sm:gap-6 flex-wrap justify-center">
             {['Privacy Policy', 'Terms of Service', 'Security & Compliance'].map((item) => (
-              <a key={item} href="#" className="hover:text-slate-400 transition-colors">{item}</a>
+              <a key={item} href="#" className="hover:text-slate-200 transition-colors">{item}</a>
             ))}
           </div>
         </div>

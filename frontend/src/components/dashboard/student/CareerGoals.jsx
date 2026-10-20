@@ -20,7 +20,7 @@ export default function CareerGoals() {
       <div className="glass-card p-6 rounded-2xl border border-slate-200 dark:border-white/10 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
         <div>
           <h2 className="text-xl font-extrabold text-heading flex items-center gap-2">
-            <Target className="w-6 h-6 text-emerald-500" />
+            <Target className="w-6 h-6 text-blue-500" />
             Career Roadmap & Target Goals
           </h2>
           <p className="text-sm text-subtext mt-1">
@@ -44,7 +44,7 @@ export default function CareerGoals() {
         </div>
         <div className="glass-card p-5 rounded-2xl border border-slate-200 dark:border-white/10 space-y-1">
           <p className="text-[11px] text-subtext uppercase tracking-widest font-bold">Target Package</p>
-          <p className="text-lg font-black text-heading text-emerald-500">{goal.targetSalary}</p>
+          <p className="text-lg font-black text-heading text-blue-500">{goal.targetSalary}</p>
           <p className="text-xs text-subtext">Entry Level CTC</p>
         </div>
         <div className="glass-card p-5 rounded-2xl border border-slate-200 dark:border-white/10 space-y-1">

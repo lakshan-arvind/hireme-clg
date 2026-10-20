@@ -1,12 +1,15 @@
 import React, { useState, useEffect } from 'react';
 import { AnimatePresence } from 'framer-motion';
 import AnimatedPage from '../ui/AnimatedPage';
+import BrandLogo from '../ui/BrandLogo';
+import ThemeToggle from '../ui/ThemeToggle';
+import SidebarNavItem from '../ui/SidebarNavItem';
 import { useNavigate, useLocation } from 'react-router-dom';
 import {
   LayoutDashboard, User, FileText, Brain, BarChart3, TrendingDown,
   Target, Briefcase, Layers, Code2, BookOpen, Users, MessageSquare,
-  GraduationCap, FolderOpen, ClipboardList, Bell, LogOut, Sun, Moon,
-  Sparkles, Menu, X, ChevronDown, Settings, ChevronRight, FileLock,
+  GraduationCap, FolderOpen, ClipboardList, Bell, LogOut,
+  Menu, X, ChevronDown, Settings, ChevronRight, FileLock,
   Search, Activity, Cpu
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
@@ -40,15 +43,17 @@ import CareerEngine from './student/CareerEngine';
 const NAV_GROUPS = [
   {
     label: 'Overview',
+    accent: 'blue',
     items: [
       { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
-      { id: 'search', label: 'Global Search', icon: Search, highlight: true },
+      { id: 'search', label: 'Global Search', icon: Search, highlight: true, accent: 'blue' },
       { id: 'notifications', label: 'Notifications', icon: Bell, badge: true },
       { id: 'activity', label: 'Activity', icon: Activity },
     ],
   },
   {
     label: 'My Journey',
+    accent: 'red',
     items: [
       { id: 'profile', label: 'My Profile', icon: User },
       { id: 'resume', label: 'Resume', icon: FileText },
@@ -58,6 +63,7 @@ const NAV_GROUPS = [
   },
   {
     label: 'Skills',
+    accent: 'green',
     items: [
       { id: 'skill-assessment', label: 'Skill Assessment', icon: Brain },
       { id: 'skill-profile', label: 'Skill Profile', icon: BarChart3 },
@@ -66,16 +72,18 @@ const NAV_GROUPS = [
   },
   {
     label: 'Career',
+    accent: 'amber',
     items: [
-      { id: 'career-engine', label: 'AI Career Engine', icon: Cpu, highlight: true },
+      { id: 'career-engine', label: 'AI Career Engine', icon: Cpu, highlight: true, accent: 'red' },
       { id: 'career-goals', label: 'Career Goals', icon: Target },
       { id: 'learning', label: 'Personalized Learning', icon: GraduationCap },
     ],
   },
   {
     label: 'Opportunities',
+    accent: 'blue',
     items: [
-      { id: 'jobs', label: 'Jobs & Matching', icon: Briefcase, highlight: true },
+      { id: 'jobs', label: 'Jobs & Matching', icon: Briefcase, highlight: true, accent: 'green' },
       { id: 'internships', label: 'My Internships', icon: Layers },
       { id: 'apprenticeships', label: 'Apprenticeships', icon: Layers },
       { id: 'industry-projects', label: 'Industry Projects', icon: Code2 },
@@ -83,6 +91,7 @@ const NAV_GROUPS = [
   },
   {
     label: 'Growth',
+    accent: 'red',
     items: [
       { id: 'training', label: 'Training & Workshops', icon: BookOpen },
       { id: 'mentorship', label: 'Mentorship', icon: Users },
@@ -91,6 +100,7 @@ const NAV_GROUPS = [
   },
   {
     label: 'Track',
+    accent: 'green',
     items: [
       { id: 'applications', label: 'Applications', icon: ClipboardList },
     ],
@@ -236,14 +246,7 @@ export default function StudentDashboard({ theme, onToggleTheme }) {
       `}>
         {/* Logo */}
         <div className="flex items-center justify-between px-5 py-4 border-b border-slate-200 dark:border-white/8 flex-shrink-0">
-          <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-lg bg-gradient-to-tr from-emerald-600 to-teal-400 flex items-center justify-center">
-              <Sparkles className="w-4 h-4 text-white" />
-            </div>
-            <span className="font-extrabold text-lg tracking-tight text-heading">
-              Hire<span className="text-emerald-500">Me</span>
-            </span>
-          </div>
+          <BrandLogo size="sm" subtitle="Student portal" />
           <button onClick={() => setSidebarOpen(false)} className="lg:hidden text-subtext hover:text-heading p-1">
             <X className="w-5 h-5" />
           </button>
@@ -251,8 +254,8 @@ export default function StudentDashboard({ theme, onToggleTheme }) {
 
         {/* User Card */}
         <div className="px-4 py-3 border-b border-slate-200 dark:border-white/8 flex-shrink-0">
-          <div className="flex items-center gap-3 p-2.5 rounded-xl bg-gradient-to-r from-emerald-500/8 to-teal-500/8 border border-emerald-500/12">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-600 to-teal-500 flex items-center justify-center text-white font-bold text-xs flex-shrink-0">
+          <div className="flex items-center gap-3 p-2.5 rounded-xl bg-gradient-brand-soft border border-slate-200 dark:border-white/10">
+            <div className="w-9 h-9 rounded-xl bg-gradient-brand flex items-center justify-center text-white font-bold text-xs flex-shrink-0 shadow">
               {initials}
             </div>
             <div className="min-w-0">
@@ -270,36 +273,19 @@ export default function StudentDashboard({ theme, onToggleTheme }) {
                 {group.label}
               </p>
               <div className="space-y-0.5">
-                {group.items.map((item) => {
-                  const ItemIcon = item.icon;
-                  const isActive = currentPage === item.id;
-                  return (
-                    <button
-                      key={item.id}
-                      onClick={() => handleNav(item.id)}
-                      className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm font-semibold transition-all group
-                        ${isActive
-                          ? item.highlight
-                            ? 'bg-gradient-to-r from-emerald-600 to-teal-500 text-white shadow-lg shadow-emerald-500/20'
-                            : 'bg-emerald-600 text-white shadow-lg shadow-emerald-600/18'
-                          : item.highlight
-                            ? 'text-emerald-500 dark:text-emerald-400 hover:bg-emerald-500/8'
-                            : 'text-subtext hover:text-heading hover:bg-slate-100 dark:hover:bg-white/5'
-                        }`}
-                    >
-                      <ItemIcon className="w-4 h-4 flex-shrink-0" />
-                      <span className="flex-1 text-left truncate">{item.label}</span>
-                      {item.badge && unreadCount > 0 && (
-                        <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full ${isActive ? 'bg-white/20 text-white' : 'bg-red-500 text-white'}`}>
-                          {unreadCount}
-                        </span>
-                      )}
-                      {item.highlight && !isActive && (
-                        <ChevronRight className="w-3 h-3 opacity-60" />
-                      )}
-                    </button>
-                  );
-                })}
+                {group.items.map((item) => (
+                  <SidebarNavItem
+                    key={item.id}
+                    icon={item.icon}
+                    label={item.label}
+                    active={currentPage === item.id}
+                    onClick={() => handleNav(item.id)}
+                    badge={item.badge && unreadCount > 0 ? unreadCount : null}
+                    highlight={item.highlight}
+                    accent={item.accent || group.accent}
+                    layoutId="student-nav-active"
+                  />
+                ))}
               </div>
             </div>
           ))}
@@ -339,7 +325,7 @@ export default function StudentDashboard({ theme, onToggleTheme }) {
               <div className="hidden sm:flex items-center gap-1.5 text-xs text-subtext">
                 <span>HireMe</span>
                 <ChevronRight className="w-3 h-3" />
-                <span className="text-emerald-500 font-medium">{PAGE_TITLES[currentPage]}</span>
+                <span className="text-accent-blue font-medium">{PAGE_TITLES[currentPage]}</span>
               </div>
             </div>
           </div>
@@ -356,9 +342,7 @@ export default function StudentDashboard({ theme, onToggleTheme }) {
 
             {/* Theme */}
             {onToggleTheme && (
-              <button onClick={onToggleTheme} className="p-2 rounded-xl glass-panel border border-slate-200 dark:border-white/10 transition-all">
-                {theme === 'dark' ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-slate-600" />}
-              </button>
+              <ThemeToggle theme={theme} onToggle={onToggleTheme} className="!p-2" />
             )}
 
             {/* Notifications bell */}
@@ -380,7 +364,7 @@ export default function StudentDashboard({ theme, onToggleTheme }) {
                 onClick={() => setUserMenuOpen(v => !v)}
                 className="flex items-center gap-2 px-3 py-2 rounded-xl glass-panel border border-slate-200 dark:border-white/10 hover:bg-slate-100 dark:hover:bg-white/5 transition-all"
               >
-                <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-emerald-600 to-teal-500 flex items-center justify-center text-white font-bold text-xs">
+                <div className="w-7 h-7 rounded-lg bg-gradient-brand flex items-center justify-center text-white font-bold text-xs">
                   {initials}
                 </div>
                 <span className="hidden sm:block text-sm font-semibold text-heading truncate max-w-[100px]">

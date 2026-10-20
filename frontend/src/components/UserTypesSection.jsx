@@ -1,180 +1,186 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { motion, AnimatePresence } from 'framer-motion';
 import { GraduationCap, Building2, BookOpen, ShieldCheck, CheckCircle2, ArrowRight, UserCheck } from 'lucide-react';
+import SegmentedTabs from './ui/SegmentedTabs';
+import SmartImage from './ui/SmartImage';
+import { MEDIA } from '../data/media';
+
+// Each stakeholder gets one colour from the RGB palette (+ amber).
+const ACCENTS = {
+  blue:  { tile: 'icon-tile-blue',  text: 'text-accent-blue',  bar: 'from-blue-500 to-sky-400',      check: 'text-blue-600 dark:text-blue-400' },
+  red:   { tile: 'icon-tile-red',   text: 'text-accent-red',   bar: 'from-rose-500 to-orange-400',   check: 'text-rose-600 dark:text-rose-400' },
+  green: { tile: 'icon-tile-green', text: 'text-accent-green', bar: 'from-emerald-500 to-teal-400',  check: 'text-emerald-600 dark:text-emerald-400' },
+  amber: { tile: 'icon-tile-amber', text: 'text-accent-amber', bar: 'from-amber-500 to-yellow-400',  check: 'text-amber-600 dark:text-amber-400' },
+};
+
+const ROLES = [
+  {
+    id: 'student', title: 'For Students', shortTitle: 'Students',
+    icon: GraduationCap, accent: 'blue', media: MEDIA.roles.student,
+    tagline: 'Take control of your employability journey',
+    description: 'Transform your academic knowledge into market-ready skills with AI guidance, mock interviews, live projects, and direct company placement matching.',
+    capabilities: [
+      'Build AI-parsed skill profile & upload multiple resume versions',
+      'Take standardized technical, aptitude, & soft skill assessments',
+      'Discover exact skill gaps for dream companies (e.g. Google, Amazon)',
+      'Receive personalized course & certification recommendations',
+      'Apply for jobs, internships, apprenticeships & live industry projects',
+      'Practice unlimited voice-enabled AI mock interviews with feedback',
+      'Maintain a tamper-proof verified Digital Portfolio for recruiters',
+    ],
+    ctaText: 'Access Student Portal',
+  },
+  {
+    id: 'industry', title: 'For Industry & Employers', shortTitle: 'Industry',
+    icon: Building2, accent: 'red', media: MEDIA.roles.company,
+    tagline: 'Hire pre-screened & verified technical talent',
+    description: 'Streamline recruitment by sourcing candidates based on verified skill scores rather than unverified resume claims.',
+    capabilities: [
+      'Post jobs, internships, apprenticeships & real-world projects',
+      'Define structured skill requirements & mandatory cutoffs',
+      'Search candidate database filtered by verified skill assessments',
+      'Receive AI-matched candidate shortlists with compatibility scores',
+      'Track recruitment lifecycle (Applied → Screening → Interview → Placed)',
+      'Provide industry mentorship, bootcamps & guest workshops',
+    ],
+    ctaText: 'Access Industry Portal',
+  },
+  {
+    id: 'academician', title: 'For Academicians & Faculty', shortTitle: 'Academicians',
+    icon: BookOpen, accent: 'amber', media: MEDIA.roles.academician,
+    tagline: 'Bridge academic research with industrial practice',
+    description: 'Discover faculty development programs, industrial training, sponsored research, and corporate consultancy opportunities.',
+    capabilities: [
+      'Apply for faculty internships & industrial training programs',
+      'Participate in Faculty Development Programs (FDPs) with tech leaders',
+      'Access industry problem statements for research & consultancy',
+      'Offer technical mentorship & guest lectures to industry partners',
+      'Collaborate on joint industry-academia research projects',
+    ],
+    ctaText: 'Access Academician Portal',
+  },
+  {
+    id: 'institution', title: 'For Educational Institutions', shortTitle: 'Institutions',
+    icon: ShieldCheck, accent: 'green', media: MEDIA.roles.institution,
+    tagline: 'Monitor skill analytics & boost placement outcomes',
+    description: 'Gain centralized visibility into student technical skills, department skill gaps, internship participation, and placement readiness.',
+    capabilities: [
+      'Monitor aggregate student skill distribution across departments',
+      'Identify common high-priority skill gaps to update curricula',
+      'Track student participation in internships, projects & training',
+      'Calculate Placement Readiness Scores for upcoming campus drives',
+      'Analyze regional industry skill demand trends for strategy',
+    ],
+    ctaText: 'Access Institution Portal',
+  },
+];
 
 export default function UserTypesSection() {
   const navigate = useNavigate();
   const [selectedRole, setSelectedRole] = useState('student');
-
-  const roles = [
-    {
-      id: 'student', title: 'For Students', shortTitle: 'Students',
-      icon: GraduationCap,
-      accentFrom: '#059669', accentTo: '#34D399', textCls: 'text-emerald-400',
-      tagline: 'Take Control of Your Employability Journey',
-      description: 'Transform your academic knowledge into market-ready skills with AI guidance, mock interviews, live projects, and direct company placement matching.',
-      capabilities: [
-        'Build AI-parsed skill profile & upload multiple resume versions',
-        'Take standardized technical, aptitude, & soft skill assessments',
-        'Discover exact skill gaps for dream companies (e.g. Google, Amazon)',
-        'Receive personalized course & certification recommendations',
-        'Apply for jobs, internships, apprenticeships & live industry projects',
-        'Practice unlimited voice-enabled AI mock interviews with feedback',
-        'Maintain a tamper-proof verified Digital Portfolio for recruiters'
-      ],
-      ctaText: 'Access Student Portal'
-    },
-    {
-      id: 'industry', title: 'For Industry & Employers', shortTitle: 'Industry',
-      icon: Building2,
-      accentFrom: '#00E5FF', accentTo: '#22D3EE', textCls: 'text-cyan-400',
-      tagline: 'Hire Pre-Screened & Verified Technical Talent',
-      description: 'Streamline recruitment by sourcing candidates based on verified skill scores rather than unverified resume claims.',
-      capabilities: [
-        'Post jobs, internships, apprenticeships & real-world projects',
-        'Define structured skill requirements & mandatory cutoffs',
-        'Search candidate database filtered by verified skill assessments',
-        'Receive AI-matched candidate shortlists with compatibility scores',
-        'Track recruitment lifecycle (Applied → Screening → Interview → Placed)',
-        'Provide industry mentorship, bootcamps & guest workshops'
-      ],
-      ctaText: 'Access Industry Portal'
-    },
-    {
-      id: 'academician', title: 'For Academicians & Faculty', shortTitle: 'Academicians',
-      icon: BookOpen,
-      accentFrom: '#F0047F', accentTo: '#F472B6', textCls: 'text-pink-400',
-      tagline: 'Bridge Academic Research with Industrial Practice',
-      description: 'Discover faculty development programs, industrial training, sponsored research, and corporate consultancy opportunities.',
-      capabilities: [
-        'Apply for faculty internships & industrial training programs',
-        'Participate in Faculty Development Programs (FDPs) with tech leaders',
-        'Access industry problem statements for research & consultancy',
-        'Offer technical mentorship & guest lectures to industry partners',
-        'Collaborate on joint industry-academia research projects'
-      ],
-      ctaText: 'Access Academician Portal'
-    },
-    {
-      id: 'institution', title: 'For Educational Institutions', shortTitle: 'Institutions',
-      icon: ShieldCheck,
-      accentFrom: '#A3E635', accentTo: '#10B981', textCls: 'text-lime-400',
-      tagline: 'Monitor Skill Analytics & Boost Placement Outcomes',
-      description: 'Gain centralized visibility into student technical skills, department skill gaps, internship participation, and placement readiness.',
-      capabilities: [
-        'Monitor aggregate student skill distribution across departments',
-        'Identify common high-priority skill gaps to update curricula',
-        'Track student participation in internships, projects & training',
-        'Calculate Placement Readiness Scores for upcoming campus drives',
-        'Analyze regional industry skill demand trends for strategy'
-      ],
-      ctaText: 'Access Institution Portal'
-    }
-  ];
-
-  const current = roles.find(r => r.id === selectedRole) || roles[0];
+  const current = ROLES.find((r) => r.id === selectedRole) || ROLES[0];
+  const accent = ACCENTS[current.accent];
+  const Icon = current.icon;
 
   return (
     <section id="user-types" className="py-20 sm:py-28 relative bg-section-main transition-colors overflow-hidden">
-      <div className="orb orb-teal w-[600px] h-[600px] bottom-[-20%] right-[-10%] opacity-20" />
+      <div className="orb orb-blue w-[600px] h-[600px] bottom-[-20%] right-[-10%] opacity-25" />
+      <div className="orb orb-red  w-[420px] h-[420px] top-[5%] left-[-10%] opacity-20" />
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
 
-        {/* Header */}
         <div className="text-center max-w-3xl mx-auto space-y-4">
-          <div className="inline-flex items-center gap-2 pill-badge pill-emerald">
+          <div className="inline-flex items-center gap-2 pill-badge pill-brand">
             <UserCheck className="w-3.5 h-3.5" />
             <span>Stakeholder Portals</span>
           </div>
-          <h2 className="text-3xl sm:text-4xl lg:text-5xl font-black text-white tracking-tight">
-            Tailored Experiences for{' '}
-            <span className="text-gradient-vivid">Every Stakeholder</span>
+          <h2 className="text-3xl sm:text-4xl lg:text-5xl font-black text-heading tracking-tight">
+            Tailored experiences for{' '}
+            <span className="text-gradient-vivid">every stakeholder</span>
           </h2>
-          <p className="text-slate-400 text-base sm:text-lg">
+          <p className="text-subtext text-base sm:text-lg">
             HireMe empowers four key pillars of the academia-industry ecosystem with custom workflows.
           </p>
         </div>
 
-        {/* Role Selector Tabs */}
         <div className="mt-10 sm:mt-12 flex justify-center px-2">
-          <div className="glass-panel p-1.5 rounded-2xl border border-emerald-500/10 flex flex-wrap justify-center gap-2 w-full max-w-3xl">
-            {roles.map((r) => {
-              const Icon = r.icon;
-              const isActive = selectedRole === r.id;
-              return (
-                <button
-                  key={r.id}
-                  onClick={() => setSelectedRole(r.id)}
-                  className={`flex items-center gap-2 px-4 sm:px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all flex-1 min-w-[110px] justify-center ${
-                    isActive ? 'text-white shadow-lg' : 'text-slate-500 hover:text-slate-300 hover:bg-emerald-500/5'
-                  }`}
-                  style={isActive ? {
-                    background: `linear-gradient(135deg, ${r.accentFrom}, ${r.accentTo})`,
-                    boxShadow: `0 4px 15px ${r.accentFrom}55`
-                  } : {}}
-                >
-                  <Icon className={`w-4 h-4 flex-shrink-0 ${isActive ? 'text-white' : 'text-slate-600'}`} />
-                  <span className="truncate">{r.shortTitle}</span>
-                </button>
-              );
-            })}
-          </div>
+          <SegmentedTabs
+            items={ROLES.map((r) => ({ id: r.id, label: r.shortTitle, icon: r.icon }))}
+            value={selectedRole}
+            onChange={setSelectedRole}
+            layoutId="stakeholder-tab"
+            className="w-full max-w-3xl"
+            stretch
+          />
         </div>
 
-        {/* Selected Role Card */}
-        <div className="mt-8 sm:mt-10 max-w-5xl mx-auto">
-          <div className="neon-card !p-6 sm:!p-10 space-y-6 sm:space-y-8 relative overflow-hidden"
-            style={{ borderColor: `${current.accentFrom}30` }}>
-            {/* Top accent line */}
-            <div className="absolute top-0 left-0 right-0 h-[2px] rounded-t-3xl"
-              style={{ background: `linear-gradient(90deg, ${current.accentFrom}, ${current.accentTo})` }} />
-
-            {/* Role Header */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 sm:gap-6 border-b border-white/5 pb-6">
-              <div className="flex items-center gap-4">
-                <div className="relative w-14 h-14 flex-shrink-0">
-                  <div className="absolute inset-0 rounded-2xl blur-sm opacity-40"
-                    style={{ background: current.accentFrom }} />
-                  <div className="relative w-14 h-14 rounded-2xl flex items-center justify-center border border-white/5"
-                    style={{ background: `linear-gradient(135deg, ${current.accentFrom}20, ${current.accentTo}15)` }}>
-                    {React.createElement(current.icon, { className: `w-7 h-7 ${current.textCls}` })}
-                  </div>
-                </div>
-                <div>
-                  <span className={`text-xs font-extrabold uppercase tracking-widest ${current.textCls}`}>{current.tagline}</span>
-                  <h3 className="text-xl sm:text-2xl lg:text-3xl font-black text-white">{current.title}</h3>
+        <div className="mt-8 sm:mt-10 max-w-6xl mx-auto">
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={current.id}
+              initial={{ opacity: 0, y: 18 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -12 }}
+              transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+              className="neon-card !p-0 overflow-hidden grid lg:grid-cols-[0.9fr_1.1fr] hover:!translate-y-0"
+            >
+              {/* Photo */}
+              <div className="relative min-h-[220px] lg:min-h-full">
+                <SmartImage photo={current.media.key} alt={current.media.alt} w={760} h={820} className="absolute inset-0" />
+                <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent" />
+                <div className="absolute bottom-0 left-0 right-0 p-6 keep-dark">
+                  <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/15 backdrop-blur text-white text-[11px] font-bold uppercase tracking-wider">
+                    <Icon className="w-3.5 h-3.5" /> {current.shortTitle}
+                  </span>
+                  <p className="mt-2 text-white text-lg font-bold leading-snug drop-shadow">{current.tagline}</p>
                 </div>
               </div>
 
-              <button
-                onClick={() => navigate('/auth')}
-                className="px-5 sm:px-6 py-3 rounded-xl text-white font-bold text-xs sm:text-sm transition-all flex items-center justify-center gap-2 group whitespace-nowrap flex-shrink-0"
-                style={{ background: `linear-gradient(135deg, ${current.accentFrom}, ${current.accentTo})`, boxShadow: `0 4px 20px ${current.accentFrom}50` }}
-              >
-                <span>{current.ctaText}</span>
-                <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
-              </button>
-            </div>
+              {/* Details */}
+              <div className="relative p-6 sm:p-10 space-y-6">
+                <div className={`absolute top-0 left-0 right-0 h-1 bg-gradient-to-r ${accent.bar}`} />
 
-            <p className="text-sm sm:text-base text-slate-400 leading-relaxed">{current.description}</p>
-
-            {/* Capabilities List */}
-            <div className="space-y-3">
-              <div className={`text-xs font-bold uppercase tracking-wider ${current.textCls}`}>Key Capabilities &amp; Features</div>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 sm:gap-3">
-                {current.capabilities.map((cap, i) => (
-                  <div key={i}
-                    className="p-3 sm:p-3.5 rounded-xl border border-white/5 flex items-start gap-3 text-xs sm:text-sm text-slate-400"
-                    style={{ background: `linear-gradient(135deg, ${current.accentFrom}06, transparent)` }}>
-                    <CheckCircle2 className={`w-4 h-4 flex-shrink-0 mt-0.5 ${current.textCls}`} />
-                    <span>{cap}</span>
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div className="flex items-center gap-4">
+                    <span className={`icon-tile ${accent.tile} w-14 h-14 flex-shrink-0`}><Icon className="w-7 h-7" /></span>
+                    <h3 className="text-xl sm:text-2xl lg:text-3xl font-black text-heading">{current.title}</h3>
                   </div>
-                ))}
+                  <motion.button
+                    whileHover={{ x: 2 }}
+                    onClick={() => navigate('/auth')}
+                    className="btn-neon !px-5 !py-3 !rounded-xl !text-sm whitespace-nowrap flex-shrink-0"
+                  >
+                    <span>{current.ctaText}</span>
+                    <ArrowRight className="w-4 h-4" />
+                  </motion.button>
+                </div>
+
+                <p className="text-sm sm:text-base text-body leading-relaxed">{current.description}</p>
+
+                <div className="space-y-3">
+                  <div className={`text-xs font-bold uppercase tracking-wider ${accent.text}`}>Key capabilities</div>
+                  <motion.ul
+                    initial="hidden"
+                    animate="show"
+                    variants={{ hidden: {}, show: { transition: { staggerChildren: 0.05 } } }}
+                    className="grid grid-cols-1 md:grid-cols-2 gap-2.5"
+                  >
+                    {current.capabilities.map((cap) => (
+                      <motion.li
+                        key={cap}
+                        variants={{ hidden: { opacity: 0, x: -8 }, show: { opacity: 1, x: 0 } }}
+                        className="p-3 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/[0.03] flex items-start gap-2.5 text-xs sm:text-sm text-body"
+                      >
+                        <CheckCircle2 className={`w-4 h-4 flex-shrink-0 mt-0.5 ${accent.check}`} />
+                        <span>{cap}</span>
+                      </motion.li>
+                    ))}
+                  </motion.ul>
+                </div>
               </div>
-            </div>
-
-          </div>
+            </motion.div>
+          </AnimatePresence>
         </div>
-
       </div>
     </section>
   );

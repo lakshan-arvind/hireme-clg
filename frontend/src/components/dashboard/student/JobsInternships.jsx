@@ -193,7 +193,7 @@ export default function JobsInternships({ setCurrentPage }) {
             <p className="text-xs text-subtext mt-1">Cross-analyzing PyTorch, React, and FastAPI skill profiles against open positions.</p>
           </div>
           <div className="w-64 bg-slate-200 dark:bg-white/10 h-2 rounded-full mx-auto overflow-hidden">
-            <div className="bg-gradient-to-r from-blue-500 via-cyan-400 to-emerald-400 h-full rounded-full animate-pulse w-3/4" />
+            <div className="bg-gradient-to-r from-blue-500 via-cyan-400 to-blue-400 h-full rounded-full animate-pulse w-3/4" />
           </div>
         </div>
       ) : (
@@ -318,7 +318,7 @@ export default function JobsInternships({ setCurrentPage }) {
                         <span className="px-2.5 py-1 rounded-xl bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 text-subtext font-medium flex items-center gap-1">
                           <Briefcase className="w-3 h-3 text-blue-500" /> {opp.workMode}
                         </span>
-                        <span className="px-2.5 py-1 rounded-xl bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-bold">
+                        <span className="px-2.5 py-1 rounded-xl bg-blue-500/10 text-blue-400 border border-blue-500/20 font-bold">
                           {opp.package}
                         </span>
                       </div>

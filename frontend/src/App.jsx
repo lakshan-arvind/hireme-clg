@@ -73,7 +73,7 @@ import EcosystemAnalytics from './components/dashboard/admin/EcosystemAnalytics'
 ───────────────────────────────────────────────────────────────── */
 function LandingPage({ theme, onToggleTheme }) {
   return (
-    <div className="min-h-screen bg-section-main text-slate-900 dark:text-slate-100 transition-colors duration-300 selection:bg-blue-500 selection:text-white">
+    <div className="min-h-screen bg-section-main text-slate-900 dark:text-slate-100 transition-colors duration-300">
       <Navbar theme={theme} onToggleTheme={onToggleTheme} />
       <main>
         <HeroSection />
@@ -95,18 +95,25 @@ function LandingPage({ theme, onToggleTheme }) {
 /* ─────────────────────────────────────────────────────────────────
    Root App — Theme state lives here, shared to all pages
 ───────────────────────────────────────────────────────────────── */
+const THEME_STORAGE_KEY = 'hireme-theme';
+
+function getInitialTheme() {
+  // index.html applies the saved/system theme before first paint; mirror it here.
+  if (typeof document !== 'undefined' && document.documentElement.classList.contains('light')) return 'light';
+  return 'dark';
+}
+
 export default function App() {
-  const [theme, setTheme] = useState('dark');
+  const [theme, setTheme] = useState(getInitialTheme);
 
   useEffect(() => {
     const root = document.documentElement;
-    if (theme === 'dark') {
-      root.classList.add('dark');
-      root.classList.remove('light');
-    } else {
-      root.classList.add('light');
-      root.classList.remove('dark');
-    }
+    root.classList.add('theme-transition');
+    root.classList.toggle('dark', theme === 'dark');
+    root.classList.toggle('light', theme === 'light');
+    try { localStorage.setItem(THEME_STORAGE_KEY, theme); } catch { /* storage unavailable */ }
+    const t = setTimeout(() => root.classList.remove('theme-transition'), 400);
+    return () => clearTimeout(t);
   }, [theme]);
 
   const toggleTheme = () => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));

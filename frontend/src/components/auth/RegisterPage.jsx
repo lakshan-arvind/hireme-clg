@@ -1,10 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useParams, Link } from 'react-router-dom';
 import {
-  Sparkles, ArrowLeft, Mail, Lock, Eye, EyeOff, Sun, Moon,
+  ArrowLeft, Mail, Lock, Eye, EyeOff,
   GraduationCap, Building2, BookOpen, Landmark, UserCheck,
   AlertCircle, CheckCircle2, ChevronRight, User
 } from 'lucide-react';
+import BrandLogo from '../ui/BrandLogo';
+import ThemeToggle from '../ui/ThemeToggle';
+import AuthShowcase from './AuthShowcase';
 import { useAuth } from '../../context/AuthContext';
 import { ROLES, getDashboardPath, isLoginPortalRole } from '../../services/mockAuth';
 import { validateEmail, validatePassword, validateRequired } from '../../utils/validation';
@@ -169,24 +172,14 @@ export default function RegisterPage({ theme, onToggleTheme }) {
         </button>
 
         <div className="flex items-center gap-3">
-          {onToggleTheme && (
-            <button onClick={onToggleTheme} className="p-2.5 rounded-xl glass-panel border border-slate-300 dark:border-white/10 transition-all" aria-label="Toggle theme">
-              {theme === 'dark' ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-slate-600" />}
-            </button>
-          )}
-          <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-lg bg-gradient-to-tr from-emerald-500 to-teal-400 flex items-center justify-center">
-              <Sparkles className="w-4 h-4 text-white" />
-            </div>
-            <span className="font-extrabold text-xl tracking-tight text-heading">
-              Hire<span className="text-emerald-500">Me</span>
-            </span>
-          </div>
+          {onToggleTheme && <ThemeToggle theme={theme} onToggle={onToggleTheme} />}
+          <BrandLogo />
         </div>
       </header>
 
-      <main className="flex-1 flex items-center justify-center px-4 py-10 relative z-10">
-        <div className="w-full max-w-md">
+      <main className="flex-1 grid lg:grid-cols-2 gap-12 items-center max-w-6xl mx-auto w-full px-4 sm:px-6 py-10 relative z-10">
+        <AuthShowcase title="Join the ecosystem that turns skills into offers." />
+        <div className="w-full max-w-md mx-auto">
           <MotionAuthCard className="glass-panel rounded-3xl p-8 border border-slate-200 dark:border-white/10 shadow-2xl">
             <div className="flex flex-col items-center text-center mb-8">
               <div className={`w-full h-1 bg-gradient-to-r ${roleData.gradient} rounded-full mb-6`} />
@@ -322,16 +315,16 @@ export default function RegisterPage({ theme, onToggleTheme }) {
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className={`w-full py-3.5 rounded-xl text-white text-sm font-bold bg-gradient-to-r ${roleData.gradient} shadow-lg transition-all flex items-center justify-center gap-2 disabled:opacity-70`}
+                  className="btn-brand w-full !py-3.5 !rounded-xl"
                 >
                   {isSubmitting ? (
                     <>
-                      <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                      Creating account…
+                      <span className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" />
+                      <span>Creating account…</span>
                     </>
                   ) : (
                     <>
-                      Create {roleData.label} Account
+                      <span>Create {roleData.label} Account</span>
                       <ChevronRight className="w-4 h-4" />
                     </>
                   )}
@@ -339,7 +332,7 @@ export default function RegisterPage({ theme, onToggleTheme }) {
 
                 <p className="text-center text-sm text-subtext pt-2">
                   Already have an account?{' '}
-                  <Link to={`/auth?role=${role}`} className="text-emerald-500 hover:text-emerald-400 font-semibold">
+                  <Link to={`/auth?role=${role}`} className="text-accent-blue hover:underline font-semibold">
                     Sign in
                   </Link>
                 </p>

@@ -26,7 +26,7 @@ export default function CandidateDetailModal({ candidate, onClose, onUpdateStage
             <div>
               <div className="flex items-center gap-2">
                 <h2 className="text-xl font-black text-slate-900 dark:text-white">{candidate.name}</h2>
-                <span className="px-3 py-0.5 rounded-full text-xs font-extrabold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                <span className="px-3 py-0.5 rounded-full text-xs font-extrabold bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20">
                   {candidate.aiMatchScore}% AI Match
                 </span>
               </div>
@@ -61,8 +61,8 @@ export default function CandidateDetailModal({ candidate, onClose, onUpdateStage
             <span className="text-xs font-bold text-purple-600 dark:text-purple-400 uppercase">AI Interview Score</span>
             <p className="text-2xl font-black text-slate-900 dark:text-white mt-1">{candidate.aiInterviewScore ?? 0}%</p>
           </div>
-          <div className="p-4 rounded-2xl bg-emerald-50/50 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-800/60 text-center">
-            <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400 uppercase">Placement Readiness</span>
+          <div className="p-4 rounded-2xl bg-blue-50/50 dark:bg-blue-950/20 border border-blue-200 dark:border-blue-800/60 text-center">
+            <span className="text-xs font-bold text-blue-600 dark:text-blue-400 uppercase">Placement Readiness</span>
             <p className="text-sm font-black text-emerald-700 dark:text-emerald-300 mt-2">{candidate.readinessStatus || 'Under Review'}</p>
           </div>
         </div>

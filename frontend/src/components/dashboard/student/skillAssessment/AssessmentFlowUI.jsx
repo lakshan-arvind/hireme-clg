@@ -39,7 +39,7 @@ export function JobJourneyStepper({ current }) {
                   active
                     ? 'bg-blue-600 border-blue-400 text-white shadow-lg shadow-blue-500/30'
                     : done
-                      ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-400'
+                      ? 'bg-blue-500/20 border-blue-500/40 text-blue-400'
                       : 'border-slate-200 dark:border-white/10 text-subtext'
                 }`}
               >
@@ -90,7 +90,7 @@ export function JourneyStepper({ current }) {
                   active
                     ? 'bg-purple-600 border-purple-400 text-white shadow-lg shadow-purple-500/30'
                     : done
-                      ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-400'
+                      ? 'bg-blue-500/20 border-blue-500/40 text-blue-400'
                       : 'border-slate-200 dark:border-white/10 text-subtext'
                 }`}
               >
@@ -110,11 +110,12 @@ export function IntroHero({ onStart, loading, user }) {
     <motion.div
       initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
-      className="relative overflow-hidden rounded-3xl border border-purple-500/30 p-8 md:p-12 text-center"
+      className="relative overflow-hidden rounded-3xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0E1220] p-8 md:p-12 text-center shadow-sm"
     >
-      <div className="absolute inset-0 bg-gradient-to-br from-purple-600/20 via-transparent to-cyan-600/20" />
+      <div className="absolute inset-0 bg-gradient-brand-soft" />
+      <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-brand" />
       <div className="relative space-y-6 max-w-xl mx-auto">
-        <div className="w-16 h-16 mx-auto rounded-2xl bg-gradient-to-tr from-purple-600 to-cyan-500 flex items-center justify-center shadow-xl shadow-purple-500/30">
+        <div className="w-16 h-16 mx-auto rounded-2xl bg-gradient-brand flex items-center justify-center shadow-xl">
           <Sparkles className="w-8 h-8 text-white" />
         </div>
         <h3 className="text-2xl font-extrabold text-heading">AI Skill Analysis Studio</h3>
@@ -122,7 +123,7 @@ export function IntroHero({ onStart, loading, user }) {
           A guided experience—not a boring form. Pick your path, upload your resume, battle through adaptive
           challenges, and leave with a visual performance dashboard.
         </p>
-        <div className="flex flex-wrap justify-center gap-2 text-[10px] font-bold uppercase tracking-wide text-purple-300">
+        <div className="flex flex-wrap justify-center gap-2 text-[10px] font-bold uppercase tracking-wide text-subtext">
           {['Adaptive quiz', 'Live coding', 'Voice interview', 'Career graphs'].map((t) => (
             <span key={t} className="px-3 py-1 rounded-full bg-white/5 border border-white/10">{t}</span>
           ))}
@@ -130,7 +131,7 @@ export function IntroHero({ onStart, loading, user }) {
         <button
           onClick={onStart}
           disabled={loading}
-          className="inline-flex items-center gap-2 px-8 py-3.5 rounded-2xl bg-gradient-to-r from-purple-600 to-cyan-600 text-white font-bold shadow-lg shadow-purple-500/25 disabled:opacity-60"
+          className="btn-brand !px-8 !py-3.5"
         >
           {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : <Sparkles className="w-5 h-5" />}
           Enter the studio
@@ -245,7 +246,7 @@ export function ResumeDropzone({ onUpload, onExisting, loading, skills, error })
       {skills?.length > 0 && (
         <div className="flex flex-wrap gap-1.5">
           {skills.slice(0, 10).map((s) => (
-            <span key={s} className="text-[10px] px-2 py-1 rounded-lg bg-emerald-500/15 text-emerald-400 border border-emerald-500/25">{s}</span>
+            <span key={s} className="text-[10px] px-2 py-1 rounded-lg bg-blue-500/15 text-blue-400 border border-blue-500/25">{s}</span>
           ))}
         </div>
       )}
@@ -343,7 +344,7 @@ export function CodingStudio({ problems, answers, onChange, onSubmit, loading })
       <div className="flex items-center gap-2 px-4 py-2 bg-[#161b22] border-b border-white/10 text-[10px] text-slate-400">
         <span className="w-3 h-3 rounded-full bg-red-500/80" />
         <span className="w-3 h-3 rounded-full bg-amber-500/80" />
-        <span className="w-3 h-3 rounded-full bg-emerald-500/80" />
+        <span className="w-3 h-3 rounded-full bg-blue-500/80" />
         <span className="ml-2 font-mono">hireme-sandbox · Python</span>
       </div>
       <div className="grid grid-cols-1 lg:grid-cols-2 min-h-[320px]">
@@ -366,7 +367,7 @@ export function CodingStudio({ problems, answers, onChange, onSubmit, loading })
         </div>
         <div className="flex flex-col bg-[#010409]">
           <textarea
-            className="flex-1 min-h-[240px] font-mono text-sm p-4 text-emerald-100 bg-transparent resize-none focus:outline-none"
+            className="flex-1 min-h-[240px] font-mono text-sm p-4 text-blue-100 bg-transparent resize-none focus:outline-none"
             value={answers[p.id] || ''}
             onChange={(e) => onChange(p.id, e.target.value)}
             spellCheck={false}
@@ -377,7 +378,7 @@ export function CodingStudio({ problems, answers, onChange, onSubmit, loading })
         <button
           onClick={onSubmit}
           disabled={loading}
-          className="px-6 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-cyan-600 text-white text-sm font-bold"
+          className="px-6 py-2 rounded-xl bg-gradient-to-r from-blue-600 to-cyan-600 text-white text-sm font-bold"
         >
           Run & continue to interview
         </button>

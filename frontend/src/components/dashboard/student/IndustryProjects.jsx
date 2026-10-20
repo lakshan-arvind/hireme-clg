@@ -168,7 +168,7 @@ export default function IndustryProjects({ setCurrentPage }) {
                         <p className="font-bold text-heading">{d.title}</p>
                         <p className="text-[10px] text-subtext font-mono">{d.file}</p>
                       </div>
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-blue-500/10 text-blue-400 border border-blue-500/20">
                         {d.status}
                       </span>
                     </div>
@@ -198,7 +198,7 @@ export default function IndustryProjects({ setCurrentPage }) {
                   disabled={addedToPortfolio}
                   className={`w-full py-2.5 rounded-xl font-bold text-xs transition-all flex items-center justify-center gap-2 ${
                     addedToPortfolio
-                      ? 'bg-emerald-500/20 text-emerald-400 cursor-default'
+                      ? 'bg-blue-500/20 text-blue-400 cursor-default'
                       : 'bg-gradient-to-r from-indigo-600 to-purple-600 text-white shadow-lg shadow-indigo-500/20'
                   }`}
                 >
@@ -267,7 +267,7 @@ export default function IndustryProjects({ setCurrentPage }) {
                       disabled={isApplied}
                       className={`px-4 py-2 rounded-xl font-bold transition-all ${
                         isApplied
-                          ? 'bg-emerald-500/20 text-emerald-400 cursor-default'
+                          ? 'bg-blue-500/20 text-blue-400 cursor-default'
                           : 'bg-indigo-600 hover:bg-indigo-500 text-white shadow-md shadow-indigo-500/20'
                       }`}
                     >

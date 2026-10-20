@@ -16,7 +16,7 @@ export function PageHeader({ title, subtitle, icon: Icon, actions }) {
   );
 }
 
-export function KpiCard({ label, value, icon: Icon, color = 'from-cyan-500 to-teal-600', onClick }) {
+export function KpiCard({ label, value, icon: Icon, color = 'from-cyan-500 to-sky-600', onClick }) {
   return (
     <div
       onClick={onClick}
@@ -39,7 +39,7 @@ export function StatusBadge({ status, size = 'sm' }) {
     'Nearly Ready': 'bg-blue-500/10 text-blue-600 border-blue-500/20',
     'Needs Improvement': 'bg-amber-500/10 text-amber-600 border-amber-500/20',
     'Not Ready': 'bg-rose-500/10 text-rose-600 border-rose-500/20',
-    Active: 'bg-emerald-500/10 text-emerald-600 border-emerald-500/20',
+    Active: 'bg-blue-500/10 text-blue-600 border-blue-500/20',
     Completed: 'bg-blue-500/10 text-blue-600 border-blue-500/20',
     Applied: 'bg-amber-500/10 text-amber-600 border-amber-500/20',
     Selected: 'bg-purple-500/10 text-purple-600 border-purple-500/20',
@@ -147,7 +147,7 @@ export function BarChartPanel({ title, subtitle, data, valueKey = 'count', label
               </div>
               <div className="w-full h-3 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
                 <div
-                  className="h-full rounded-full bg-gradient-to-r from-cyan-500 to-teal-600 transition-all duration-500"
+                  className="h-full rounded-full bg-gradient-to-r from-cyan-500 to-sky-600 transition-all duration-500"
                   style={{ width: `${pct}%` }}
                 />
               </div>

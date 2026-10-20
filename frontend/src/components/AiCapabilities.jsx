@@ -1,9 +1,7 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import {
-  Brain, Sparkles, CheckCircle2, Mic, Play, Pause,
-  Volume2, Cpu, FileText, Check, AlertCircle, ArrowRight
-} from 'lucide-react';
+import { Brain, Sparkles, CheckCircle2, Mic, Play, Pause, Volume2, Cpu, FileText, Check, AlertCircle, ArrowRight, Zap } from 'lucide-react';
+import SegmentedTabs from './ui/SegmentedTabs';
 
 const FV = (delay = 0) => ({
   initial: { opacity: 0, y: 24 },
@@ -89,35 +87,16 @@ export default function AiCapabilities() {
 
         {/* Feature Selector Tabs */}
         <div className="flex justify-center mb-10 px-2">
-          <div className="p-1.5 rounded-2xl bg-slate-900/80 border border-white/10 flex flex-wrap justify-center gap-2 shadow-xl backdrop-blur-md">
-            {[
-              { id: 'gap', label: '⚡ Skill-Gap Analyzer', color: '#67E8F9' },
-              { id: 'interview', label: '🎙️ AI Mock Interviewer', color: '#A78BFA' },
-              { id: 'parser', label: '📄 AI Resume Parser', color: '#6EE7B7' },
-            ].map((tab) => {
-              const isActive = activeWidget === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  onClick={() => setActiveWidget(tab.id)}
-                  className={`px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all duration-300 relative select-none ${
-                    isActive ? 'text-white shadow-lg' : 'text-slate-400 hover:text-white hover:bg-white/5'
-                  }`}
-                  style={
-                    isActive
-                      ? {
-                          background: `linear-gradient(135deg, ${tab.color}35, rgba(124,58,237,0.45))`,
-                          border: `1px solid ${tab.color}60`,
-                          boxShadow: `0 0 20px ${tab.color}25`,
-                        }
-                      : {}
-                  }
-                >
-                  {tab.label}
-                </button>
-              );
-            })}
-          </div>
+          <SegmentedTabs
+            items={[
+              { id: 'gap', label: 'Skill-Gap Analyzer', icon: Zap },
+              { id: 'interview', label: 'AI Mock Interviewer', icon: Mic },
+              { id: 'parser', label: 'AI Resume Parser', icon: FileText },
+            ]}
+            value={activeWidget}
+            onChange={setActiveWidget}
+            layoutId="ai-widget-tab"
+          />
         </div>
 
         {/* Dynamic Widget Container */}
@@ -174,7 +153,7 @@ export default function AiCapabilities() {
 
                   <div className="md:col-span-4 flex items-center justify-end gap-4">
                     <div className="text-right">
-                      <div className="text-3xl font-black text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-emerald-400">
+                      <div className="text-3xl font-black text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-blue-400">
                         {currentRole.matchScore}%
                       </div>
                       <div className="text-[10px] font-mono uppercase text-slate-400 tracking-wider">Candidate Match</div>
@@ -250,13 +229,13 @@ export default function AiCapabilities() {
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -16 }}
                 transition={{ duration: 0.35 }}
-                className="card-neon !p-6 sm:!p-10 space-y-6 border border-teal-500/25 shadow-2xl relative overflow-hidden"
+                className="card-neon !p-6 sm:!p-10 space-y-6 border border-sky-500/25 shadow-2xl relative overflow-hidden"
               >
-                <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-emerald-500 via-teal-500 to-cyan-500" />
+                <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-blue-500 via-sky-500 to-cyan-500" />
 
                 <div className="flex items-center justify-between border-b border-white/5 pb-5">
                   <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-teal-500/20 border border-teal-500/30 flex items-center justify-center text-teal-400">
+                    <div className="w-10 h-10 rounded-xl bg-sky-500/20 border border-sky-500/30 flex items-center justify-center text-sky-400">
                       <Mic className="w-5 h-5" />
                     </div>
                     <div>
@@ -264,15 +243,15 @@ export default function AiCapabilities() {
                       <h3 className="text-xl font-bold text-white mt-0.5">AI Technical Interview Simulator</h3>
                     </div>
                   </div>
-                  <span className="px-3 py-1 rounded-full bg-teal-500/15 border border-teal-500/30 text-teal-300 font-mono text-xs">
+                  <span className="px-3 py-1 rounded-full bg-sky-500/15 border border-sky-500/30 text-sky-300 font-mono text-xs">
                     Voice Wave Engine Active
                   </span>
                 </div>
 
                 {/* AI Prompt Box */}
-                <div className="p-5 rounded-2xl bg-[#060816] border border-teal-500/20 space-y-2.5">
+                <div className="p-5 rounded-2xl bg-[#060816] border border-sky-500/20 space-y-2.5">
                   <div className="flex items-center justify-between text-xs">
-                    <span className="flex items-center gap-2 font-bold text-teal-400">
+                    <span className="flex items-center gap-2 font-bold text-sky-400">
                       <Brain className="w-4 h-4" />
                       <span>AI Interviewer (Principal Architect Rubric)</span>
                     </span>
@@ -296,7 +275,7 @@ export default function AiCapabilities() {
                       style={{
                         background: isPlayingAudio ? 'rgba(244,63,94,0.2)' : 'rgba(6,182,212,0.2)',
                         border: `1px solid ${isPlayingAudio ? '#F43F5E' : '#06B6D4'}`,
-                        color: isPlayingAudio ? '#FDA4AF' : '#67E8F9',
+                        color: isPlayingAudio ? '#FDA4AF' : '#3B82F6',
                       }}
                     >
                       {isPlayingAudio ? (
@@ -322,7 +301,7 @@ export default function AiCapabilities() {
                         style={{
                           height: isPlayingAudio ? `${Math.max(15, (height * (Math.sin(i + Date.now()) + 1.2)) % 100)}%` : `${height * 0.4}%`,
                           background: isPlayingAudio
-                            ? 'linear-gradient(to top, #7C3AED, #00E5FF)'
+                            ? 'linear-gradient(to top, #7C3AED, #3B82F6)'
                             : 'rgba(255,255,255,0.15)',
                         }}
                       />
@@ -337,10 +316,10 @@ export default function AiCapabilities() {
                 {/* Score breakdown metrics */}
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                   {[
-                    { label: 'Technical Depth', val: '94%', color: '#A78BFA' },
-                    { label: 'Articulation', val: '89%', color: '#67E8F9' },
-                    { label: 'Pace & Latency', val: '135 wpm', color: '#6EE7B7' },
-                    { label: 'Edge-Case Coverage', val: '91%', color: '#FCD34D' },
+                    { label: 'Technical Depth', val: '94%', color: '#3B82F6' },
+                    { label: 'Articulation', val: '89%', color: '#3B82F6' },
+                    { label: 'Pace & Latency', val: '135 wpm', color: '#10B981' },
+                    { label: 'Edge-Case Coverage', val: '91%', color: '#F59E0B' },
                   ].map((m) => (
                     <div key={m.label} className="p-3 rounded-xl bg-white/[0.02] border border-white/5 text-center">
                       <div className="text-lg font-black" style={{ color: m.color }}>{m.val}</div>
@@ -359,13 +338,13 @@ export default function AiCapabilities() {
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -16 }}
                 transition={{ duration: 0.35 }}
-                className="card-neon !p-6 sm:!p-10 space-y-6 border border-emerald-500/25 shadow-2xl relative overflow-hidden"
+                className="card-neon !p-6 sm:!p-10 space-y-6 border border-blue-500/25 shadow-2xl relative overflow-hidden"
               >
-                <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-emerald-500 via-teal-400 to-cyan-400" />
+                <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-blue-500 via-sky-400 to-cyan-400" />
 
                 <div className="flex items-center justify-between border-b border-white/5 pb-5">
                   <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-emerald-500/20 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
+                    <div className="w-10 h-10 rounded-xl bg-blue-500/20 border border-blue-500/30 flex items-center justify-center text-blue-400">
                       <FileText className="w-5 h-5" />
                     </div>
                     <div>
@@ -373,7 +352,7 @@ export default function AiCapabilities() {
                       <h3 className="text-xl font-bold text-white mt-0.5">Automated Resume Entity Parser</h3>
                     </div>
                   </div>
-                  <span className="px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 font-mono text-xs">
+                  <span className="px-3 py-1 rounded-full bg-blue-500/15 border border-blue-500/30 text-blue-300 font-mono text-xs">
                     File: rahul_sharma_swe.pdf
                   </span>
                 </div>
@@ -403,10 +382,10 @@ export default function AiCapabilities() {
                 <div className="p-4 rounded-2xl bg-[#060814] text-slate-200 border border-white/10 font-mono text-xs space-y-2 overflow-x-auto shadow-inner">
                   <div className="text-slate-400 text-[11px]">// Normalized JSON Profile mapped against Global Standard Taxonomy (ESCO/O*NET)</div>
                   <div className="text-cyan-400">&#123;</div>
-                  <div className="pl-4"><span className="text-violet-300">"candidate_id"</span>: <span className="text-emerald-300">"HM-2026-8941"</span>,</div>
+                  <div className="pl-4"><span className="text-violet-300">"candidate_id"</span>: <span className="text-blue-300">"HM-2026-8941"</span>,</div>
                   <div className="pl-4"><span className="text-violet-300">"verification_status"</span>: <span className="text-emerald-300">"CRYPTOGRAPHICALLY_VERIFIED"</span>,</div>
-                  <div className="pl-4"><span className="text-violet-300">"core_domain"</span>: <span className="text-emerald-300">"Artificial Intelligence & Backend Systems"</span>,</div>
-                  <div className="pl-4"><span className="text-violet-300">"inferred_experience_tier"</span>: <span className="text-emerald-300">"L4 Pre-Screened"</span>,</div>
+                  <div className="pl-4"><span className="text-violet-300">"core_domain"</span>: <span className="text-blue-300">"Artificial Intelligence & Backend Systems"</span>,</div>
+                  <div className="pl-4"><span className="text-violet-300">"inferred_experience_tier"</span>: <span className="text-blue-300">"L4 Pre-Screened"</span>,</div>
                   <div className="pl-4"><span className="text-violet-300">"taxonomy_matches"</span>: [ <span className="text-amber-300">"Cloud Native Architecture"</span>, <span className="text-amber-300">"Deep Learning Pipelines"</span> ]</div>
                   <div className="text-cyan-400">&#125;</div>
                 </div>

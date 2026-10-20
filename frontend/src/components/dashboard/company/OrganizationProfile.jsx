@@ -73,7 +73,7 @@ export default function OrganizationProfile() {
         <div className="flex items-center gap-3 flex-wrap justify-end">
           {saveError && <span className="text-xs text-rose-600">{saveError}</span>}
           {savedSuccess && (
-            <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 flex items-center gap-1 bg-emerald-500/10 px-3 py-1.5 rounded-xl border border-emerald-500/20">
+            <span className="text-xs font-semibold text-blue-600 dark:text-blue-400 flex items-center gap-1 bg-blue-500/10 px-3 py-1.5 rounded-xl border border-blue-500/20">
               <CheckCircle2 className="w-4 h-4" /> Profile Updated!
             </span>
           )}
@@ -232,7 +232,7 @@ export default function OrganizationProfile() {
               <button
                 type="button"
                 onClick={() => addItem('benefits', newBenefit, setNewBenefit)}
-                className="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-500 transition-colors flex items-center gap-1"
+                className="px-4 py-2 rounded-xl bg-blue-600 text-white text-xs font-bold hover:bg-blue-500 transition-colors flex items-center gap-1"
               >
                 <Plus className="w-4 h-4" /> Add Perk
               </button>

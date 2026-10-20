@@ -99,7 +99,7 @@ export default function DocumentCenter() {
   return (
     <div className="space-y-6 animate-fadeIn">
       {toast && (
-        <div className="fixed top-20 right-4 z-50 px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold shadow-lg flex items-center gap-2">
+        <div className="fixed top-20 right-4 z-50 px-4 py-2 rounded-xl bg-blue-600 text-white text-xs font-bold shadow-lg flex items-center gap-2">
           <CheckCircle2 className="w-4 h-4" /> {toast}
         </div>
       )}

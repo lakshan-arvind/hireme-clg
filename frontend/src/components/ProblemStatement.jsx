@@ -116,7 +116,7 @@ export default function ProblemStatement() {
                   onClick={() => setActiveTab(tab.id)}
                   className={`flex items-center gap-2.5 px-5 py-3 rounded-xl text-xs sm:text-sm font-bold transition-all flex-1 min-w-[140px] justify-center ${
                     isActive
-                      ? 'bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-lg shadow-emerald-500/25 scale-[1.02]'
+                      ? 'bg-gradient-to-r from-blue-600 to-sky-600 text-white shadow-lg shadow-blue-500/25 scale-[1.02]'
                       : 'text-slate-400 hover:text-slate-200 hover:bg-white/5'
                   }`}
                 >
@@ -160,18 +160,18 @@ export default function ProblemStatement() {
           </div>
 
           {/* The HireMe Solution Column */}
-          <div className="glass-panel rounded-3xl p-6 sm:p-8 border border-emerald-500/30 bg-gradient-to-b from-emerald-950/20 to-transparent space-y-6 relative overflow-hidden">
-            <div className="flex items-center justify-between border-b border-emerald-500/20 pb-4">
+          <div className="glass-panel rounded-3xl p-6 sm:p-8 border border-blue-500/30 bg-gradient-to-b from-blue-950/20 to-transparent space-y-6 relative overflow-hidden">
+            <div className="flex items-center justify-between border-b border-blue-500/20 pb-4">
               <div className="flex items-center gap-3">
-                <div className="p-2 rounded-xl bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                <div className="p-2 rounded-xl bg-blue-500/10 text-blue-400 border border-blue-500/20">
                   <CheckCircle2 className="w-5 h-5" />
                 </div>
                 <div>
-                  <div className="text-xs font-bold text-emerald-400 uppercase tracking-wider">The HireMe AI Solution</div>
+                  <div className="text-xs font-bold text-blue-400 uppercase tracking-wider">The HireMe AI Solution</div>
                   <h3 className="text-lg font-bold text-white">Continuous AI Pathway</h3>
                 </div>
               </div>
-              <span className="px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-400 text-xs font-semibold border border-emerald-500/20">
+              <span className="px-3 py-1 rounded-full bg-blue-500/10 text-blue-400 text-xs font-semibold border border-blue-500/20">
                 Automated
               </span>
             </div>

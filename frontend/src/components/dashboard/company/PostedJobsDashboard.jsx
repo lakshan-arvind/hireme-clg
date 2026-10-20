@@ -11,7 +11,7 @@ import { POSTED_OPPORTUNITIES, CANDIDATES_PIPELINE } from '../../../data/company
 const STAGE_STYLES = {
   Applied: 'bg-blue-500/10 text-blue-600 border-blue-500/20',
   Screening: 'bg-purple-500/10 text-purple-600 border-purple-500/20',
-  Shortlisted: 'bg-emerald-500/10 text-emerald-600 border-emerald-500/20',
+  Shortlisted: 'bg-blue-500/10 text-blue-600 border-blue-500/20',
   Interview: 'bg-cyan-500/10 text-cyan-600 border-cyan-500/20',
   Selected: 'bg-indigo-500/10 text-indigo-600 border-indigo-500/20',
   Placed: 'bg-amber-500/10 text-amber-600 border-amber-500/20',
@@ -221,7 +221,7 @@ export default function PostedJobsDashboard({ setSelectedCandidate, setActiveTab
                         <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20">
                           {job.classification || job.type || 'Job'}
                         </span>
-                        <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-600 border border-emerald-500/20">
+                        <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-blue-500/10 text-blue-600 border border-blue-500/20">
                           {job.status || 'Active'}
                         </span>
                       </div>
@@ -242,7 +242,7 @@ export default function PostedJobsDashboard({ setSelectedCandidate, setActiveTab
                         <p className="text-[10px] font-bold text-slate-400 uppercase">Applicants</p>
                       </div>
                       <div className="text-center">
-                        <p className="text-xl font-black text-emerald-600">{shortlisted.length}</p>
+                        <p className="text-xl font-black text-blue-600">{shortlisted.length}</p>
                         <p className="text-[10px] font-bold text-slate-400 uppercase">Shortlisted</p>
                       </div>
                       {isExpanded ? (

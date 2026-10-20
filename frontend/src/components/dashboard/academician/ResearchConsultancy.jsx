@@ -141,7 +141,7 @@ export default function ResearchConsultancy() {
                   </div>
 
                   <div className="flex items-center gap-3">
-                    <span className="px-3.5 py-1.5 rounded-full text-xs font-extrabold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                    <span className="px-3.5 py-1.5 rounded-full text-xs font-extrabold bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20">
                       {item.fundingStatus}
                     </span>
                     <button
@@ -233,7 +233,7 @@ export default function ResearchConsultancy() {
                             isCurrent
                               ? 'bg-amber-600 text-white shadow-md'
                               : isPast
-                              ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+                              ? 'bg-blue-500/10 text-blue-600 dark:text-blue-400'
                               : 'text-slate-400 hover:text-slate-600 dark:hover:text-slate-200'
                           }`}
                         >
@@ -265,7 +265,7 @@ export default function ResearchConsultancy() {
               <div>
                 <span className="text-xs font-bold text-amber-600 dark:text-amber-400 uppercase tracking-wider">{selectedModalItem.organization}</span>
                 <h2 className="text-xl font-extrabold text-slate-900 dark:text-white">{selectedModalItem.title}</h2>
-                <span className="inline-block mt-1 px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+                <span className="inline-block mt-1 px-3 py-1 rounded-full text-xs font-bold bg-blue-500/10 text-blue-600 dark:text-blue-400">
                   {selectedModalItem.fundingStatus}
                 </span>
               </div>
@@ -336,7 +336,7 @@ export default function ResearchConsultancy() {
             </div>
 
             {submittedSuccess ? (
-              <div className="p-6 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 text-center space-y-2">
+              <div className="p-6 rounded-2xl bg-blue-500/10 border border-blue-500/20 text-center space-y-2">
                 <CheckCircle2 className="w-8 h-8 text-emerald-500 mx-auto" />
                 <h3 className="text-sm font-bold text-emerald-600 dark:text-emerald-400">Outcome Submitted Successfully!</h3>
                 <p className="text-xs text-slate-500">Project status updated to 'Submitted'.</p>

@@ -77,7 +77,7 @@ export default function IndustryCollaboration() {
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
         <div>
           <h1 className="text-2xl font-black text-slate-900 dark:text-white flex items-center gap-2">
-            <Handshake className="w-7 h-7 text-emerald-500" /> Academia–Industry Collaboration
+            <Handshake className="w-7 h-7 text-blue-500" /> Academia–Industry Collaboration
           </h1>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
             Build joint research labs, industry training hubs & enterprise technology partnerships
@@ -90,7 +90,7 @@ export default function IndustryCollaboration() {
               onClick={() => setActiveTab('active')}
               className={`px-4 py-2 rounded-xl text-xs font-bold transition-all ${
                 activeTab === 'active'
-                  ? 'bg-emerald-600 text-white shadow-md'
+                  ? 'bg-blue-600 text-white shadow-md'
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
@@ -100,7 +100,7 @@ export default function IndustryCollaboration() {
               onClick={() => setActiveTab('discover')}
               className={`px-4 py-2 rounded-xl text-xs font-bold transition-all ${
                 activeTab === 'discover'
-                  ? 'bg-emerald-600 text-white shadow-md'
+                  ? 'bg-blue-600 text-white shadow-md'
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
@@ -110,7 +110,7 @@ export default function IndustryCollaboration() {
 
           <button
             onClick={() => setIsModalOpen(true)}
-            className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow-lg shadow-emerald-600/30 transition-all flex items-center gap-2"
+            className="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs shadow-lg shadow-blue-600/30 transition-all flex items-center gap-2"
           >
             <Plus className="w-4 h-4" /> Initiate Request
           </button>
@@ -123,7 +123,7 @@ export default function IndustryCollaboration() {
           {collaborations.map((col) => (
             <div
               key={col.id}
-              className="p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm hover:shadow-xl hover:border-emerald-500/40 transition-all flex flex-col justify-between space-y-4"
+              className="p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm hover:shadow-xl hover:border-blue-500/40 transition-all flex flex-col justify-between space-y-4"
             >
               <div className="space-y-3">
                 <div className="flex items-start justify-between">
@@ -131,12 +131,12 @@ export default function IndustryCollaboration() {
                     <span className="text-3xl p-3 rounded-2xl bg-slate-100 dark:bg-slate-800">{col.logo}</span>
                     <div>
                       <h3 className="text-base font-bold text-slate-900 dark:text-white">{col.partner}</h3>
-                      <p className="text-xs font-semibold text-emerald-600 dark:text-emerald-400">{col.type}</p>
+                      <p className="text-xs font-semibold text-blue-600 dark:text-blue-400">{col.type}</p>
                     </div>
                   </div>
                   <span className={`px-3 py-1 rounded-full text-[11px] font-bold ${
                     col.status.includes('Active')
-                      ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20'
+                      ? 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20'
                       : 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20'
                   }`}>
                     {col.status}
@@ -155,7 +155,7 @@ export default function IndustryCollaboration() {
               </div>
 
               <div className="pt-2 flex items-center justify-end">
-                <button className="text-xs font-bold text-emerald-600 dark:text-emerald-400 hover:underline flex items-center gap-1">
+                <button className="text-xs font-bold text-blue-600 dark:text-blue-400 hover:underline flex items-center gap-1">
                   Manage Collaboration Workspace <ArrowUpRight className="w-3.5 h-3.5" />
                 </button>
               </div>
@@ -200,7 +200,7 @@ export default function IndustryCollaboration() {
                     setFormData({ ...formData, partner: partner.name });
                     setIsModalOpen(true);
                   }}
-                  className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow-md shadow-emerald-600/20 transition-all flex items-center justify-center gap-2"
+                  className="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs shadow-md shadow-blue-600/20 transition-all flex items-center justify-center gap-2"
                 >
                   <Send className="w-4 h-4" /> Send Collaboration Request
                 </button>
@@ -223,7 +223,7 @@ export default function IndustryCollaboration() {
 
             <div>
               <h2 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                <Handshake className="w-5 h-5 text-emerald-500" /> Initiate Collaboration Request
+                <Handshake className="w-5 h-5 text-blue-500" /> Initiate Collaboration Request
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
                 Propose a new industry research lab, guest lecture series or training partnership
@@ -231,9 +231,9 @@ export default function IndustryCollaboration() {
             </div>
 
             {requestSubmitted ? (
-              <div className="p-6 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 text-center space-y-2">
+              <div className="p-6 rounded-2xl bg-blue-500/10 border border-blue-500/20 text-center space-y-2">
                 <CheckCircle2 className="w-8 h-8 text-emerald-500 mx-auto" />
-                <h3 className="text-sm font-bold text-emerald-600 dark:text-emerald-400">Collaboration Proposal Submitted!</h3>
+                <h3 className="text-sm font-bold text-blue-600 dark:text-blue-400">Collaboration Proposal Submitted!</h3>
                 <p className="text-xs text-slate-500">The industry coordinator has been notified.</p>
               </div>
             ) : (
@@ -247,7 +247,7 @@ export default function IndustryCollaboration() {
                     placeholder="e.g. Google Research, TCS, Microsoft..."
                     value={formData.partner}
                     onChange={(e) => setFormData({ ...formData, partner: e.target.value })}
-                    className="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-900 dark:text-white focus:outline-none focus:border-emerald-500"
+                    className="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-900 dark:text-white focus:outline-none focus:border-blue-500"
                     required
                   />
                 </div>
@@ -277,7 +277,7 @@ export default function IndustryCollaboration() {
                     placeholder="Outline key objectives, student/faculty benefit, and technical scope..."
                     value={formData.scope}
                     onChange={(e) => setFormData({ ...formData, scope: e.target.value })}
-                    className="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-900 dark:text-white focus:outline-none focus:border-emerald-500"
+                    className="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-900 dark:text-white focus:outline-none focus:border-blue-500"
                   />
                 </div>
 
@@ -290,7 +290,7 @@ export default function IndustryCollaboration() {
                     placeholder="Name / Email of partner contact..."
                     value={formData.contactPerson}
                     onChange={(e) => setFormData({ ...formData, contactPerson: e.target.value })}
-                    className="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-900 dark:text-white focus:outline-none focus:border-emerald-500"
+                    className="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-900 dark:text-white focus:outline-none focus:border-blue-500"
                   />
                 </div>
 
@@ -304,7 +304,7 @@ export default function IndustryCollaboration() {
                   </button>
                   <button
                     type="submit"
-                    className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow-lg shadow-emerald-600/30"
+                    className="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs shadow-lg shadow-blue-600/30"
                   >
                     Submit Proposal
                   </button>

@@ -107,7 +107,7 @@ export default function Apprenticeships({ setCurrentPage }) {
                   {activeApprenticeship.logo}
                 </div>
                 <div>
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                  <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-blue-500/10 text-blue-400 border border-blue-500/20">
                     Active Apprenticeship
                   </span>
                   <h3 className="text-lg font-black text-heading mt-1">{activeApprenticeship.title}</h3>
@@ -180,7 +180,7 @@ export default function Apprenticeships({ setCurrentPage }) {
                     disabled={addedToPortfolio}
                     className={`w-full py-2.5 rounded-xl font-bold text-xs transition-all flex items-center justify-center gap-2 ${
                       addedToPortfolio
-                        ? 'bg-emerald-500/20 text-emerald-400 cursor-default'
+                        ? 'bg-blue-500/20 text-blue-400 cursor-default'
                         : 'bg-gradient-to-r from-cyan-600 to-blue-600 text-white shadow-lg shadow-cyan-500/20'
                     }`}
                   >
@@ -250,7 +250,7 @@ export default function Apprenticeships({ setCurrentPage }) {
                           </p>
                         </div>
                       </div>
-                      <span className="text-sm font-bold text-emerald-400 bg-emerald-500/10 px-2.5 py-1 rounded-xl">
+                      <span className="text-sm font-bold text-blue-400 bg-blue-500/10 px-2.5 py-1 rounded-xl">
                         {item.stipend}
                       </span>
                     </div>
@@ -276,7 +276,7 @@ export default function Apprenticeships({ setCurrentPage }) {
                         disabled={isApplied}
                         className={`px-4 py-1.5 rounded-xl font-bold transition-all ${
                           isApplied
-                            ? 'bg-emerald-500/20 text-emerald-400 cursor-default'
+                            ? 'bg-blue-500/20 text-blue-400 cursor-default'
                             : 'bg-cyan-600 hover:bg-cyan-500 text-white shadow-md'
                         }`}
                       >

@@ -36,7 +36,7 @@ export default function OpportunityDetailModal({ opportunity, onClose, onApply, 
                   <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-blue-500/10 text-blue-500 border border-blue-500/20">
                     {opportunity.type}
                   </span>
-                  <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                  <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-blue-500/10 text-blue-400 border border-blue-500/20">
                     {opportunity.matchPercentage}% AI Match
                   </span>
                 </div>
@@ -55,7 +55,7 @@ export default function OpportunityDetailModal({ opportunity, onClose, onApply, 
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               <div className="p-3 rounded-2xl bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10">
                 <p className="text-[10px] font-bold text-subtext uppercase tracking-wider">Package / Stipend</p>
-                <p className="text-xs font-black text-emerald-400 mt-0.5">{opportunity.package}</p>
+                <p className="text-xs font-black text-blue-400 mt-0.5">{opportunity.package}</p>
               </div>
               <div className="p-3 rounded-2xl bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10">
                 <p className="text-[10px] font-bold text-subtext uppercase tracking-wider">Location & Mode</p>
@@ -181,7 +181,7 @@ export default function OpportunityDetailModal({ opportunity, onClose, onApply, 
                 disabled={isApplied}
                 className={`px-6 py-2.5 rounded-xl font-bold text-xs transition-all flex items-center gap-2 ${
                   isApplied
-                    ? 'bg-emerald-500/20 text-emerald-400 cursor-default'
+                    ? 'bg-blue-500/20 text-blue-400 cursor-default'
                     : 'bg-gradient-to-r from-blue-600 to-cyan-500 hover:from-blue-500 hover:to-cyan-400 text-white shadow-lg shadow-blue-500/25'
                 }`}
               >

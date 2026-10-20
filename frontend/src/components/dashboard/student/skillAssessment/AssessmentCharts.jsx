@@ -135,7 +135,7 @@ export function ImprovementGapChart({ areas }) {
           <p className="text-xs font-bold text-heading truncate">{row.name}</p>
           <div className="relative h-8 rounded-lg bg-slate-100 dark:bg-white/5 overflow-hidden">
             <div
-              className="absolute inset-y-1 left-1 rounded-md bg-emerald-500/25 border border-emerald-500/40"
+              className="absolute inset-y-1 left-1 rounded-md bg-blue-500/25 border border-blue-500/40"
               style={{ width: `calc(${row.target}% - 8px)`, maxWidth: 'calc(100% - 8px)' }}
             />
             <div

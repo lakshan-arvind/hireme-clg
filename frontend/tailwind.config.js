@@ -1,3 +1,5 @@
+import contrastSafetyNet from './theme/contrastSafetyNet.js';
+
 /** @type {import('tailwindcss').Config} */
 export default {
   darkMode: 'class',
@@ -5,14 +7,16 @@ export default {
   theme: {
     extend: {
       colors: {
+        // RGB brand palette — red, green and blue used in balance, amber as a warm highlight.
         brand: {
           dark:    '#07090F',
-          darkAlt: '#080A16',
-          card:    '#0A0C1C',
-          violet:  '#7C3AED',
-          indigo:  '#6366F1',
-          cyan:    '#06B6D4',
-          accent:  '#A78BFA',
+          darkAlt: '#0B0E17',
+          card:    '#0E1220',
+          red:     '#F43F5E',
+          green:   '#10B981',
+          blue:    '#3B82F6',
+          amber:   '#F59E0B',
+          ink:     '#0F172A',
         }
       },
       fontFamily: {
@@ -21,10 +25,11 @@ export default {
         mono:    ['JetBrains Mono', 'monospace'],
       },
       boxShadow: {
-        'neon-sm':  '0 0 12px rgba(124,58,237,0.35)',
-        'neon-md':  '0 0 24px rgba(124,58,237,0.4), 0 0 48px rgba(124,58,237,0.15)',
-        'neon-lg':  '0 0 40px rgba(124,58,237,0.45), 0 0 80px rgba(124,58,237,0.2)',
+        'neon-sm':  '0 2px 10px rgba(15,23,42,0.12)',
+        'neon-md':  '0 8px 24px rgba(15,23,42,0.14), 0 2px 6px rgba(15,23,42,0.08)',
+        'neon-lg':  '0 18px 48px rgba(15,23,42,0.18), 0 4px 12px rgba(15,23,42,0.1)',
         'card-dark':'0 4px 24px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.03)',
+        'soft':     '0 1px 2px rgba(15,23,42,0.04), 0 8px 24px -8px rgba(15,23,42,0.1)',
       },
       animation: {
         'float-y':    'floatY 6s ease-in-out infinite',
@@ -46,10 +51,9 @@ export default {
         ticker:        { '0%': { transform:'translateX(0)' }, '100%': { transform:'translateX(-50%)' } },
       },
       backgroundImage: {
-        'violet-glow': 'radial-gradient(ellipse at center, rgba(124,58,237,0.3) 0%, transparent 60%)',
-        'neon-card-bg': 'linear-gradient(135deg, rgba(124,58,237,0.07) 0%, rgba(99,102,241,0.04) 100%)',
+        'brand-gradient': 'linear-gradient(90deg, #F43F5E 0%, #F59E0B 33%, #10B981 66%, #3B82F6 100%)',
       },
     },
   },
-  plugins: [],
+  plugins: [contrastSafetyNet],
 }

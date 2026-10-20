@@ -241,7 +241,7 @@ export default function OpportunityManagement() {
                   {opp.classification}
                 </span>
                 <div className="flex items-center gap-2">
-                  <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-2.5 py-0.5 rounded-full">
+                  <span className="text-xs font-bold text-blue-600 dark:text-blue-400 bg-blue-500/10 px-2.5 py-0.5 rounded-full">
                     {opp.status}
                   </span>
                   <button
@@ -305,7 +305,7 @@ export default function OpportunityManagement() {
             </div>
 
             {postSuccess ? (
-              <div className="p-6 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 text-center space-y-2">
+              <div className="p-6 rounded-2xl bg-blue-500/10 border border-blue-500/20 text-center space-y-2">
                 <CheckCircle2 className="w-8 h-8 text-emerald-500 mx-auto" />
                 <h3 className="text-sm font-bold text-emerald-600 dark:text-emerald-400">Opportunity Published Successfully!</h3>
                 <p className="text-xs text-slate-500">Live on candidate search & AI matching engine.</p>

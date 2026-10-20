@@ -148,7 +148,7 @@ export default function InitialSkillQuiz({ company = 'Google', role = 'AI/ML Eng
       ) : (
         /* Quiz Summary Screen */
         <div className="p-8 text-center space-y-6 animate-fadeIn">
-          <div className="w-20 h-20 rounded-full bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center text-emerald-400 mx-auto text-3xl font-black">
+          <div className="w-20 h-20 rounded-full bg-blue-500/20 border border-blue-500/40 flex items-center justify-center text-blue-400 mx-auto text-3xl font-black">
             {calculateScore()}%
           </div>
 

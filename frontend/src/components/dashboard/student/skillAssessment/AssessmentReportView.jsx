@@ -30,7 +30,7 @@ export default function AssessmentReportView({ report, setCurrentPage }) {
   return (
     <div className="space-y-6">
       {/* Hero dashboard */}
-      <div className="relative overflow-hidden rounded-3xl border border-emerald-500/25 bg-gradient-to-br from-emerald-600/15 via-purple-600/10 to-cyan-600/15 p-6 md:p-8">
+      <div className="relative overflow-hidden rounded-3xl border border-blue-500/25 bg-gradient-to-br from-blue-600/15 via-purple-600/10 to-cyan-600/15 p-6 md:p-8">
         <div className="absolute top-0 right-0 w-64 h-64 bg-purple-500/10 rounded-full blur-3xl -translate-y-1/2 translate-x-1/3" />
         <div className="relative grid grid-cols-1 lg:grid-cols-3 gap-8 items-center">
           <div className="flex justify-center lg:justify-start">
@@ -38,15 +38,15 @@ export default function AssessmentReportView({ report, setCurrentPage }) {
           </div>
           <div className="lg:col-span-2 space-y-3">
             <div className="flex items-center gap-2">
-              <Award className="w-6 h-6 text-emerald-400" />
+              <Award className="w-6 h-6 text-blue-400" />
               <h3 className="text-xl md:text-2xl font-extrabold text-heading">Performance intelligence report</h3>
             </div>
-            <p className="text-sm font-semibold text-emerald-400">
+            <p className="text-sm font-semibold text-blue-400">
               {report.performance_report?.verdict || report.structured_insights?.readiness_level}
             </p>
             <p className="text-sm text-subtext leading-relaxed line-clamp-6 md:line-clamp-none">{report.narrative}</p>
             <div className="flex flex-wrap gap-2 pt-1">
-              <span className="text-xs px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+              <span className="text-xs px-3 py-1 rounded-full bg-blue-500/20 text-blue-300 border border-blue-500/30">
                 {eligible.length} companies unlocked
               </span>
               <span className="text-xs px-3 py-1 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30">

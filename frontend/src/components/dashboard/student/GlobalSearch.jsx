@@ -25,12 +25,12 @@ const TYPE_COLORS = {
   Internship: 'bg-cyan-500/10 text-cyan-500',
   Apprenticeship: 'bg-indigo-500/10 text-indigo-500',
   'Industry Project': 'bg-purple-500/10 text-purple-500',
-  Training: 'bg-emerald-500/10 text-emerald-500',
+  Training: 'bg-blue-500/10 text-blue-500',
   Workshop: 'bg-amber-500/10 text-amber-600',
   Certification: 'bg-rose-500/10 text-rose-500',
   Mentor: 'bg-pink-500/10 text-pink-500',
   Research: 'bg-violet-500/10 text-violet-500',
-  'Faculty Opportunity': 'bg-teal-500/10 text-teal-500',
+  'Faculty Opportunity': 'bg-sky-500/10 text-sky-500',
 };
 
 const EMPTY_FILTERS = {
@@ -179,7 +179,7 @@ export default function GlobalSearch({ setCurrentPage }) {
                     <span className="flex items-center gap-1"><MapPin className="w-3 h-3" />{item.location}</span>
                     <span className="flex items-center gap-1"><Briefcase className="w-3 h-3" />{item.workMode}</span>
                     <span className="flex items-center gap-1"><Calendar className="w-3 h-3" />{item.deadline}</span>
-                    <span className="text-emerald-500 font-semibold">{item.eligibility}</span>
+                    <span className="text-blue-500 font-semibold">{item.eligibility}</span>
                   </div>
 
                   {item.skills?.length > 0 && (
@@ -194,7 +194,7 @@ export default function GlobalSearch({ setCurrentPage }) {
                     <button
                       onClick={() => handleApply(item)}
                       disabled={isApplied}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${isApplied ? 'bg-emerald-500/15 text-emerald-500 cursor-default' : 'bg-blue-600 text-white hover:bg-blue-700'}`}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${isApplied ? 'bg-blue-500/15 text-blue-500 cursor-default' : 'bg-blue-600 text-white hover:bg-blue-700'}`}
                     >
                       {isApplied ? 'Applied ✓' : 'Apply'}
                     </button>

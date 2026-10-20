@@ -1,9 +1,12 @@
 import React, { useState } from 'react';
 import AnimatedTabPanel from '../ui/AnimatedTabPanel';
+import BrandLogo from '../ui/BrandLogo';
+import ThemeToggle from '../ui/ThemeToggle';
+import SidebarNavItem from '../ui/SidebarNavItem';
 import { useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard, GraduationCap, Briefcase, BookOpen, Handshake,
-  Users, Mic, Calendar, Bell, LogOut, Sun, Moon, Sparkles, Menu, X,
+  Users, Mic, Calendar, Bell, LogOut, Sparkles, Menu, X,
   ChevronDown, Settings, ChevronRight, UserCheck
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
@@ -22,6 +25,8 @@ import FacultyNotifications from './academician/FacultyNotifications';
 import { PORTAL_SWITCH_OPTIONS } from '../../utils/portalSwitchRoles';
 
 // ── Sidebar Groups ───────────────────────────────────────────────
+const GROUP_ACCENTS = ['blue', 'red', 'green', 'amber'];
+
 const NAV_GROUPS = [
   {
     label: 'Overview',
@@ -93,19 +98,7 @@ export default function AcademicianDashboard({ theme, onToggleTheme }) {
       <aside className="hidden lg:flex flex-col w-64 border-r border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shrink-0 sticky top-0 h-screen z-30">
         {/* Brand Header */}
         <div className="p-6 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-amber-500 to-orange-500 flex items-center justify-center text-white shadow-lg shadow-amber-500/25">
-              <Sparkles className="w-5 h-5" />
-            </div>
-            <div>
-              <span className="text-lg font-black tracking-tight text-slate-900 dark:text-white block leading-none">
-                HireMe
-              </span>
-              <span className="text-[10px] font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400 mt-1 block">
-                Faculty Portal
-              </span>
-            </div>
-          </div>
+          <BrandLogo subtitle="Faculty portal" />
         </div>
 
         {/* Navigation */}
@@ -115,31 +108,19 @@ export default function AcademicianDashboard({ theme, onToggleTheme }) {
               <p className="px-3 text-[10px] font-extrabold uppercase tracking-wider text-slate-400 dark:text-slate-500">
                 {group.label}
               </p>
-              {group.items.map((item) => {
-                const Icon = item.icon;
-                const isActive = activeTab === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    onClick={() => setActiveTab(item.id)}
-                    className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold transition-all ${
-                      isActive
-                        ? 'bg-amber-600 text-white shadow-md shadow-amber-600/20'
-                        : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'
-                    }`}
-                  >
-                    <div className="flex items-center gap-2.5">
-                      <Icon className="w-4 h-4 shrink-0" />
-                      <span>{item.label}</span>
-                    </div>
-                    {item.badge && unreadCount > 0 && (
-                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500 text-white">
-                        {unreadCount}
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
+              {group.items.map((item) => (
+                <SidebarNavItem
+                  key={item.id}
+                  icon={item.icon}
+                  label={item.label}
+                  active={activeTab === item.id}
+                  onClick={() => setActiveTab(item.id)}
+                  badge={item.badge && unreadCount > 0 ? unreadCount : null}
+                  highlight={item.highlight}
+                  accent={item.accent || GROUP_ACCENTS[idx % GROUP_ACCENTS.length]}
+                  layoutId="portal-nav-active"
+                />
+              ))}
             </div>
           ))}
         </div>
@@ -147,7 +128,7 @@ export default function AcademicianDashboard({ theme, onToggleTheme }) {
         {/* User Card & Logout */}
         <div className="p-4 border-t border-slate-200 dark:border-slate-800 space-y-3">
           <div className="flex items-center gap-3 p-2 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/60 dark:border-slate-700/60">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-500 to-orange-500 flex items-center justify-center text-white font-bold text-xs shadow-md">
+            <div className="w-9 h-9 rounded-xl bg-gradient-brand flex items-center justify-center text-white font-bold text-xs shadow-md">
               {FACULTY.name.split(' ').map((n) => n[0]).join('').slice(0, 2)}
             </div>
             <div className="flex-1 min-w-0">
@@ -184,13 +165,7 @@ export default function AcademicianDashboard({ theme, onToggleTheme }) {
           {/* Right Controls */}
           <div className="flex items-center gap-3">
             {/* Theme Toggle */}
-            <button
-              onClick={onToggleTheme}
-              className="p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-              title="Toggle Theme"
-            >
-              {theme === 'dark' ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-slate-600" />}
-            </button>
+            <ThemeToggle theme={theme} onToggle={onToggleTheme} />
 
             {/* Notification Bell Shortcut */}
             <button
@@ -253,7 +228,7 @@ export default function AcademicianDashboard({ theme, onToggleTheme }) {
                         setMobileMenuOpen(false);
                       }}
                       className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold ${
-                        activeTab === item.id ? 'bg-amber-600 text-white' : 'text-slate-600 dark:text-slate-400'
+                        activeTab === item.id ? 'keep-dark bg-slate-900 text-white dark:bg-white dark:text-slate-900' : 'text-slate-600 dark:text-slate-400'
                       }`}
                     >
                       <div className="flex items-center gap-2">

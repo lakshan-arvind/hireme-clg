@@ -35,7 +35,7 @@ export function KpiCard({ label, value, icon: Icon, color = 'from-rose-500 to-or
 
 export function StatusBadge({ status, size = 'sm' }) {
   const colors = {
-    Active: 'bg-emerald-500/10 text-emerald-600 border-emerald-500/20',
+    Active: 'bg-blue-500/10 text-blue-600 border-blue-500/20',
     Inactive: 'bg-slate-500/10 text-slate-500 border-slate-500/20',
     Suspended: 'bg-rose-500/10 text-rose-600 border-rose-500/20',
     Pending: 'bg-amber-500/10 text-amber-600 border-amber-500/20',
@@ -44,7 +44,7 @@ export function StatusBadge({ status, size = 'sm' }) {
     Verified: 'bg-emerald-500/10 text-emerald-600 border-emerald-500/20',
     'Pending Review': 'bg-amber-500/10 text-amber-600 border-amber-500/20',
     'Under Review': 'bg-blue-500/10 text-blue-600 border-blue-500/20',
-    Published: 'bg-emerald-500/10 text-emerald-600 border-emerald-500/20',
+    Published: 'bg-blue-500/10 text-blue-600 border-blue-500/20',
     Draft: 'bg-slate-500/10 text-slate-500 border-slate-500/20',
     Success: 'bg-emerald-500/10 text-emerald-600 border-emerald-500/20',
     Failed: 'bg-rose-500/10 text-rose-600 border-rose-500/20',

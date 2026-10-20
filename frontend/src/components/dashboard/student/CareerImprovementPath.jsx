@@ -320,12 +320,12 @@ export default function CareerImprovementPath({ setCurrentPage }) {
                       </div>
 
                       <div className="pt-2 border-t border-slate-200 dark:border-white/10 flex justify-between items-center">
-                        <span className="text-[10px] text-emerald-400 font-bold">{res.certificate}</span>
+                        <span className="text-[10px] text-blue-400 font-bold">{res.certificate}</span>
                         <button
                           onClick={() => handleEnroll(res.id, res.link)}
                           className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 ${
                             isEnrolled
-                              ? 'bg-emerald-500/20 text-emerald-400 cursor-default'
+                              ? 'bg-blue-500/20 text-blue-400 cursor-default'
                               : 'bg-blue-600 hover:bg-blue-500 text-white shadow-md shadow-blue-500/20'
                           }`}
                         >
@@ -376,7 +376,7 @@ export default function CareerImprovementPath({ setCurrentPage }) {
                       </div>
                     </div>
 
-                    <span className="text-xs font-black px-3 py-1 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 text-white shadow-md">
+                    <span className="text-xs font-black px-3 py-1 rounded-xl bg-gradient-to-r from-blue-500 to-sky-500 text-white shadow-md">
                       {alt.matchScore}% Match
                     </span>
                   </div>
@@ -389,7 +389,7 @@ export default function CareerImprovementPath({ setCurrentPage }) {
                     <p className="text-[10px] font-bold text-subtext uppercase">Matching Skills:</p>
                     <div className="flex flex-wrap gap-1">
                       {alt.matchingSkills.map((sk, i) => (
-                        <span key={i} className="text-[10px] px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-semibold">
+                        <span key={i} className="text-[10px] px-2 py-0.5 rounded bg-blue-500/10 text-blue-400 border border-blue-500/20 font-semibold">
                           ✓ {sk}
                         </span>
                       ))}
@@ -435,7 +435,7 @@ export default function CareerImprovementPath({ setCurrentPage }) {
               key={s.step}
               className={`p-4 rounded-2xl border space-y-2 relative transition-all ${
                 s.status === 'completed'
-                  ? 'bg-emerald-500/10 border-emerald-500/30'
+                  ? 'bg-blue-500/10 border-blue-500/30'
                   : s.status === 'active'
                   ? 'bg-blue-500/10 border-blue-500/40 ring-2 ring-blue-500/20'
                   : s.status === 'goal'

@@ -51,7 +51,7 @@ export default function ApplicationDetailModal({ application, notifications, onC
           <div className="p-3 rounded-xl bg-slate-50 dark:bg-white/5"><Calendar className="w-3.5 h-3.5 text-subtext mb-1" /><p className="text-subtext">Applied</p><p className="font-semibold text-heading">{application.appliedDate}</p></div>
           <div className="p-3 rounded-xl bg-slate-50 dark:bg-white/5"><MapPin className="w-3.5 h-3.5 text-subtext mb-1" /><p className="text-subtext">Location</p><p className="font-semibold text-heading">{application.location}</p></div>
           <div className="p-3 rounded-xl bg-slate-50 dark:bg-white/5"><Briefcase className="w-3.5 h-3.5 text-subtext mb-1" /><p className="text-subtext">Work Mode</p><p className="font-semibold text-heading">{application.workMode}</p></div>
-          <div className="p-3 rounded-xl bg-slate-50 dark:bg-white/5"><Building2 className="w-3.5 h-3.5 text-subtext mb-1" /><p className="text-subtext">Eligibility</p><p className="font-semibold text-emerald-500">{application.eligibility}</p></div>
+          <div className="p-3 rounded-xl bg-slate-50 dark:bg-white/5"><Building2 className="w-3.5 h-3.5 text-subtext mb-1" /><p className="text-subtext">Eligibility</p><p className="font-semibold text-blue-500">{application.eligibility}</p></div>
         </div>
 
         {application.skills?.length > 0 && (

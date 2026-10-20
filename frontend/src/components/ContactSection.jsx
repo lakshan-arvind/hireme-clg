@@ -59,7 +59,7 @@ export default function ContactSection() {
 
           {/* Left Column: Direct Channels */}
           <motion.div {...FV(0.1)} className="lg:col-span-5 space-y-4">
-            <div className="card-neon !p-6 sm:!p-8 space-y-6 border border-emerald-500/18">
+            <div className="card-neon !p-6 sm:!p-8 space-y-6 border border-blue-500/18">
               <div className="flex items-center gap-2">
                 <Sparkles className="w-5 h-5 text-cyan-400" />
                 <h3 className="text-xl font-bold text-white">Direct Communication</h3>
@@ -75,21 +75,21 @@ export default function ContactSection() {
                     dept: 'Support & Student Inquiries',
                     email: 'support@hireme.ai',
                     sub: '24/7 Response for technical questions',
-                    color: '#67E8F9',
+                    color: '#3B82F6',
                   },
                   {
                     icon: Building,
                     dept: 'Corporate & Hiring Partnerships',
                     email: 'partnerships@hireme.ai',
                     sub: 'Enterprise hiring, live projects & mentorship',
-                    color: '#A78BFA',
+                    color: '#3B82F6',
                   },
                   {
                     icon: Globe,
                     dept: 'University & Institutional Deans',
                     email: 'institutions@hireme.ai',
                     sub: 'Campus licensing, FDPs & accreditation metrics',
-                    color: '#6EE7B7',
+                    color: '#10B981',
                   },
                 ].map((ch) => {
                   const Icon = ch.icon;
@@ -120,7 +120,7 @@ export default function ContactSection() {
 
               {/* Status Indicator */}
               <div className="pt-2 border-t border-white/5 flex items-center gap-2 text-xs text-slate-400">
-                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
+                <span className="w-2 h-2 rounded-full bg-blue-400 animate-ping" />
                 <span>AI Support Gateway Online • Instant Routing</span>
               </div>
             </div>
@@ -129,7 +129,7 @@ export default function ContactSection() {
           {/* Right Column: Contact Form */}
           <motion.div {...FV(0.2)} className="lg:col-span-7">
             <div className="card-neon !p-6 sm:!p-10 border border-cyan-500/25 space-y-6 shadow-2xl relative overflow-hidden">
-              <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-emerald-400 via-teal-400 to-cyan-400" />
+              <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-blue-400 via-sky-400 to-cyan-400" />
 
               <div className="border-b border-white/5 pb-4">
                 <h3 className="text-xl sm:text-2xl font-bold text-white">Transmit a Dispatch</h3>
@@ -139,7 +139,7 @@ export default function ContactSection() {
               </div>
 
               {submitted ? (
-                <div className="p-8 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 text-center space-y-4">
+                <div className="p-8 rounded-2xl bg-blue-500/10 border border-blue-500/30 text-center space-y-4">
                   <CheckCircle2 className="w-12 h-12 text-emerald-400 mx-auto animate-bounce" />
                   <h4 className="text-xl font-bold text-white">Transmission Acknowledged</h4>
                   <p className="text-xs sm:text-sm text-slate-300 max-w-md mx-auto leading-relaxed">

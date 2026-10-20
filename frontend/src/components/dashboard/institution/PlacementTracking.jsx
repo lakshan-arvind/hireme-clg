@@ -7,7 +7,7 @@ import { getPlacements, sendPlacementReport, downloadPlacementReport } from '../
 import { isMockMode } from '../../../services/apiClient';
 
 const STAGE_STYLES = {
-  Shortlisted: 'bg-emerald-500/10 text-emerald-600 border-emerald-500/20',
+  Shortlisted: 'bg-blue-500/10 text-blue-600 border-blue-500/20',
   'Not Shortlisted': 'bg-rose-500/10 text-rose-600 border-rose-500/20',
   'Assessment Passed': 'bg-blue-500/10 text-blue-600 border-blue-500/20',
   Applied: 'bg-slate-500/10 text-slate-600 border-slate-500/20',
@@ -184,10 +184,10 @@ export default function PlacementTracking() {
                 {isExpanded && (
                   <div className="border-t border-slate-200 dark:border-slate-800 p-5 space-y-4 bg-slate-50/50 dark:bg-slate-950/30">
                     {p.shortlisted ? (
-                      <div className="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-start gap-3">
+                      <div className="p-4 rounded-xl bg-blue-500/10 border border-blue-500/20 flex items-start gap-3">
                         <CheckCircle2 className="w-5 h-5 text-emerald-500 shrink-0 mt-0.5" />
                         <div>
-                          <p className="text-sm font-bold text-emerald-700 dark:text-emerald-300">Student Shortlisted</p>
+                          <p className="text-sm font-bold text-blue-700 dark:text-blue-300">Student Shortlisted</p>
                           <p className="text-xs text-slate-600 dark:text-slate-400 mt-1">
                             Congratulations message sent to student account. Score: {p.overall_score}%
                           </p>

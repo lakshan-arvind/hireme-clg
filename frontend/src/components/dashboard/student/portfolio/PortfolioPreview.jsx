@@ -128,7 +128,7 @@ export default function PortfolioPreview({ data, privacy }) {
         <SectionCard title="Certifications" icon={Award}>
           <div className="flex flex-wrap gap-2">
             {certifications.filter((c) => c.verified).map((c) => (
-              <span key={c.id} className="px-3 py-1.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-xs font-semibold text-emerald-500">
+              <span key={c.id} className="px-3 py-1.5 rounded-xl bg-blue-500/10 border border-blue-500/20 text-xs font-semibold text-blue-500">
                 {c.name}
               </span>
             ))}

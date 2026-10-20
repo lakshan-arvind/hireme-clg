@@ -85,7 +85,7 @@ export default function OpportunityOnboarding({ initialPreferences, onComplete }
             <div
               key={s}
               className={`h-2.5 rounded-full transition-all duration-300 ${
-                s === step ? 'w-8 bg-blue-500' : s < step ? 'w-2.5 bg-emerald-500' : 'w-2.5 bg-slate-300 dark:bg-white/10'
+                s === step ? 'w-8 bg-blue-500' : s < step ? 'w-2.5 bg-blue-500' : 'w-2.5 bg-slate-300 dark:bg-white/10'
               }`}
             />
           ))}
@@ -187,7 +187,7 @@ export default function OpportunityOnboarding({ initialPreferences, onComplete }
         <div className="space-y-6 animate-fadeIn">
           <div>
             <h3 className="text-sm font-bold text-heading flex items-center gap-2 mb-3">
-              <Briefcase className="w-4 h-4 text-emerald-500" /> Work Mode Preferences
+              <Briefcase className="w-4 h-4 text-blue-500" /> Work Mode Preferences
             </h3>
             <div className="grid grid-cols-3 gap-3">
               {WORK_MODES.map(mode => {
@@ -199,7 +199,7 @@ export default function OpportunityOnboarding({ initialPreferences, onComplete }
                     onClick={() => toggleItem('workModes', mode)}
                     className={`p-4 rounded-2xl text-xs font-bold transition-all text-center border ${
                       active
-                        ? 'bg-emerald-600 text-white border-emerald-500 shadow-lg shadow-emerald-500/25'
+                        ? 'bg-blue-600 text-white border-blue-500 shadow-lg shadow-blue-500/25'
                         : 'bg-slate-100 dark:bg-white/5 border-slate-200 dark:border-white/10 text-subtext hover:text-heading'
                     }`}
                   >

@@ -205,7 +205,7 @@ export default function AssessmentPrepModal({ opportunity, onClose, onApplicatio
             3. AI Skill Mapping
           </span>
           <span className="text-subtext">•</span>
-          <span className={`flex items-center gap-1.5 ${step === 5 ? 'text-emerald-400 font-bold' : 'text-subtext'}`}>
+          <span className={`flex items-center gap-1.5 ${step === 5 ? 'text-blue-400 font-bold' : 'text-subtext'}`}>
             4. Ready
           </span>
         </div>
@@ -365,7 +365,7 @@ export default function AssessmentPrepModal({ opportunity, onClose, onApplicatio
                     </div>
                   </div>
                   {uploadProgress === 100 && (
-                    <span className="text-xs font-bold text-emerald-400 flex items-center gap-1">
+                    <span className="text-xs font-bold text-blue-400 flex items-center gap-1">
                       <CheckCircle2 className="w-4 h-4" /> Ready for AI Analysis
                     </span>
                   )}
@@ -412,7 +412,7 @@ export default function AssessmentPrepModal({ opportunity, onClose, onApplicatio
               <p className="text-xs text-subtext mt-1">HireMe AI parser is extracting technical skills, education & experience credentials...</p>
             </div>
             <div className="w-64 bg-slate-200 dark:bg-white/10 h-2 rounded-full mx-auto overflow-hidden">
-              <div className="bg-gradient-to-r from-blue-500 via-cyan-400 to-emerald-400 h-full rounded-full animate-pulse w-4/5" />
+              <div className="bg-gradient-to-r from-blue-500 via-cyan-400 to-blue-400 h-full rounded-full animate-pulse w-4/5" />
             </div>
           </div>
         )}
@@ -421,16 +421,16 @@ export default function AssessmentPrepModal({ opportunity, onClose, onApplicatio
         {step === 4 && parsedData && (
           <div className="p-6 max-h-[65vh] overflow-y-auto space-y-5 animate-fadeIn">
             {/* Skill Match Banner */}
-            <div className="p-4 rounded-2xl bg-gradient-to-r from-emerald-500/10 via-cyan-500/10 to-blue-500/10 border border-emerald-500/20 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+            <div className="p-4 rounded-2xl bg-gradient-to-r from-blue-500/10 via-cyan-500/10 to-blue-500/10 border border-blue-500/20 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
               <div>
-                <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-400">
+                <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-blue-500/20 text-blue-400">
                   {parsedData.skillMapping.matchVerdict}
                 </span>
                 <h3 className="text-base font-black text-heading mt-1">
                   {parsedData.skillMapping.matchPercentage}% Skill Match vs {opportunity?.title || 'Job Requirements'}
                 </h3>
               </div>
-              <div className="text-2xl font-black text-emerald-400">
+              <div className="text-2xl font-black text-blue-400">
                 {parsedData.skillMapping.matchPercentage}%
               </div>
             </div>
@@ -438,13 +438,13 @@ export default function AssessmentPrepModal({ opportunity, onClose, onApplicatio
             {/* Skill Mapping Matrix: Matched vs Gaps */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               {/* Matched Skills */}
-              <div className="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 space-y-2">
-                <h4 className="text-xs font-bold text-emerald-400 flex items-center gap-1.5">
+              <div className="p-4 rounded-2xl bg-blue-500/10 border border-blue-500/20 space-y-2">
+                <h4 className="text-xs font-bold text-blue-400 flex items-center gap-1.5">
                   <CheckCircle2 className="w-4 h-4" /> Verified Matched Skills ({parsedData.skillMapping.matchedSkills.length})
                 </h4>
                 <div className="flex flex-wrap gap-1.5 pt-1">
                   {parsedData.skillMapping.matchedSkills.map((sk, i) => (
-                    <span key={i} className="text-xs px-2.5 py-1 rounded-xl bg-emerald-500/20 text-emerald-300 font-bold flex items-center gap-1">
+                    <span key={i} className="text-xs px-2.5 py-1 rounded-xl bg-blue-500/20 text-blue-300 font-bold flex items-center gap-1">
                       ✓ {sk}
                     </span>
                   ))}
@@ -502,7 +502,7 @@ export default function AssessmentPrepModal({ opportunity, onClose, onApplicatio
               </button>
               <button
                 onClick={() => setStep(5)}
-                className="px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center gap-2 transition-all shadow-lg shadow-emerald-500/20"
+                className="px-6 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs flex items-center gap-2 transition-all shadow-lg shadow-blue-500/20"
               >
                 Confirm Profile & Skill Verification <CheckCircle2 className="w-4 h-4" />
               </button>
@@ -513,12 +513,12 @@ export default function AssessmentPrepModal({ opportunity, onClose, onApplicatio
         {/* STEP 5: Assessment Ready State */}
         {step === 5 && (
           <div className="p-8 text-center space-y-5 animate-fadeIn my-4">
-            <div className="w-16 h-16 rounded-full bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center text-emerald-400 mx-auto">
+            <div className="w-16 h-16 rounded-full bg-blue-500/20 border border-blue-500/40 flex items-center justify-center text-blue-400 mx-auto">
               <ShieldCheck className="w-8 h-8" />
             </div>
 
             <div>
-              <span className="text-xs font-bold px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+              <span className="text-xs font-bold px-3 py-1 rounded-full bg-blue-500/10 text-blue-400 border border-blue-500/20">
                 100% Verification Complete
               </span>
               <h3 className="text-xl font-black text-heading mt-2">

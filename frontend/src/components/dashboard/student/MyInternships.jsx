@@ -104,7 +104,7 @@ export default function MyInternships({ setCurrentPage }) {
                 </div>
                 <div>
                   <div className="flex items-center gap-2">
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-blue-500/10 text-blue-400 border border-blue-500/20">
                       {activeInternship.status}
                     </span>
                     <span className="text-xs text-subtext font-mono">{activeInternship.duration}</span>
@@ -131,7 +131,7 @@ export default function MyInternships({ setCurrentPage }) {
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
               <div className="p-3 rounded-xl bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10">
                 <p className="text-[10px] font-bold text-subtext uppercase">Stipend</p>
-                <p className="font-bold text-emerald-400 mt-0.5">{activeInternship.stipend}</p>
+                <p className="font-bold text-blue-400 mt-0.5">{activeInternship.stipend}</p>
               </div>
               <div className="p-3 rounded-xl bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10">
                 <p className="text-[10px] font-bold text-subtext uppercase">Start / End Dates</p>
@@ -171,7 +171,7 @@ export default function MyInternships({ setCurrentPage }) {
                       onClick={() => toggleTaskStatus(t.id)}
                       className={`p-3.5 rounded-xl border transition-all cursor-pointer flex items-center justify-between gap-3 ${
                         t.status === 'Completed'
-                          ? 'bg-emerald-500/10 border-emerald-500/20 text-subtext line-through'
+                          ? 'bg-blue-500/10 border-blue-500/20 text-subtext line-through'
                           : 'bg-slate-100 dark:bg-white/5 border-slate-200 dark:border-white/10 text-heading hover:border-blue-500/40'
                       }`}
                     >
@@ -216,11 +216,11 @@ export default function MyInternships({ setCurrentPage }) {
               <div className="glass-card p-6 rounded-2xl border border-slate-200 dark:border-white/10 space-y-4">
                 <div className="flex justify-between items-center">
                   <h3 className="text-sm font-bold text-heading flex items-center gap-2">
-                    <FileText className="w-4 h-4 text-emerald-500" /> Internship Reports & Documents
+                    <FileText className="w-4 h-4 text-blue-500" /> Internship Reports & Documents
                   </h3>
                   <button
                     onClick={() => setShowUploadModal(true)}
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs"
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs"
                   >
                     <Plus className="w-3.5 h-3.5" /> Submit Report
                   </button>
@@ -271,7 +271,7 @@ export default function MyInternships({ setCurrentPage }) {
                     disabled={addedToPortfolio}
                     className={`w-full py-2.5 rounded-xl font-bold text-xs transition-all flex items-center justify-center gap-2 ${
                       addedToPortfolio
-                        ? 'bg-emerald-500/20 text-emerald-400 cursor-default'
+                        ? 'bg-blue-500/20 text-blue-400 cursor-default'
                         : 'bg-gradient-to-r from-blue-600 to-cyan-500 text-white shadow-lg shadow-blue-500/20'
                     }`}
                   >
@@ -297,7 +297,7 @@ export default function MyInternships({ setCurrentPage }) {
                     </span>
                     <h3 className="text-base font-bold text-heading mt-1">{item.title}</h3>
                   </div>
-                  <span className="text-xs font-bold text-emerald-400 bg-emerald-500/10 px-2.5 py-1 rounded-xl">
+                  <span className="text-xs font-bold text-blue-400 bg-blue-500/10 px-2.5 py-1 rounded-xl">
                     {item.salary}
                   </span>
                 </div>

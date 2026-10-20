@@ -55,7 +55,7 @@ export default function PlacementTracker({ setSelectedCandidate }) {
         {placedCandidates.map((cand) => (
           <div
             key={cand.id}
-            className="p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm hover:shadow-xl hover:border-emerald-500/40 transition-all flex flex-col justify-between space-y-4"
+            className="p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm hover:shadow-xl hover:border-blue-500/40 transition-all flex flex-col justify-between space-y-4"
           >
             <div className="space-y-3">
               <div className="flex items-start justify-between">
@@ -65,7 +65,7 @@ export default function PlacementTracker({ setSelectedCandidate }) {
                 </div>
                 <span className={`px-3 py-1 rounded-full text-xs font-extrabold ${
                   cand.offerDetails?.placementStatus === 'Placed'
-                    ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20'
+                    ? 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20'
                     : 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20'
                 }`}>
                   {cand.offerDetails?.placementStatus || 'In Pipeline'}
@@ -91,12 +91,12 @@ export default function PlacementTracker({ setSelectedCandidate }) {
                 {cand.offerDetails?.placementStatus !== 'Placed' ? (
                   <button
                     onClick={() => updateOfferDetails(cand.id, 'Accepted', cand.offerDetails?.joiningDate || 'Jul 01, 2027', 'Placed')}
-                    className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition-all shadow-md shadow-emerald-600/20"
+                    className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold transition-all shadow-md shadow-blue-600/20"
                   >
                     Confirm Final Placement
                   </button>
                 ) : (
-                  <span className="text-xs font-bold text-emerald-600 flex items-center gap-1">
+                  <span className="text-xs font-bold text-blue-600 flex items-center gap-1">
                     <CheckCircle2 className="w-4 h-4" /> Placement Record Verified
                   </span>
                 )}

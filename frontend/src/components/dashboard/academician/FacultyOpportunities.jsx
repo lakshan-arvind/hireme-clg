@@ -326,7 +326,7 @@ export default function FacultyOpportunities() {
                             isCurrent
                               ? 'bg-indigo-600 text-white shadow-sm'
                               : isPast
-                              ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+                              ? 'bg-blue-500/10 text-blue-600 dark:text-blue-400'
                               : 'text-slate-400 hover:text-slate-600 dark:hover:text-slate-200'
                           }`}
                         >

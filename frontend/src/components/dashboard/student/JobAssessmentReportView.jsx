@@ -73,8 +73,8 @@ export default function JobAssessmentReportView({
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <div className="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/20">
-          <h4 className="text-xs font-bold text-emerald-400 mb-2">What you did well</h4>
+        <div className="p-4 rounded-2xl bg-blue-500/10 border border-blue-500/20">
+          <h4 className="text-xs font-bold text-blue-400 mb-2">What you did well</h4>
           <ul className="text-xs text-subtext space-y-1.5">
             {(report.strengths || []).map((s) => (
               <li key={s} className="flex gap-2">
@@ -165,7 +165,7 @@ export default function JobAssessmentReportView({
           type="button"
           onClick={onApply}
           disabled={applying}
-          className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-emerald-600 to-cyan-500 text-white font-black text-sm flex items-center justify-center gap-2 disabled:opacity-60"
+          className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-blue-600 to-cyan-500 text-white font-black text-sm flex items-center justify-center gap-2 disabled:opacity-60"
         >
           <Send className="w-4 h-4" />
           {applying ? 'Submitting application…' : `Apply to ${opportunity?.company}`}

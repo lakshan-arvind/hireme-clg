@@ -84,7 +84,7 @@ export default function FacultyProfileManager() {
             <span className="text-xs font-semibold text-rose-600 dark:text-rose-400">{saveError}</span>
           )}
           {savedSuccess && (
-            <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 flex items-center gap-1 bg-emerald-500/10 px-3 py-1.5 rounded-xl border border-emerald-500/20">
+            <span className="text-xs font-semibold text-blue-600 dark:text-blue-400 flex items-center gap-1 bg-blue-500/10 px-3 py-1.5 rounded-xl border border-blue-500/20">
               <CheckCircle2 className="w-4 h-4" /> Profile Updated!
             </span>
           )}
@@ -434,7 +434,7 @@ export default function FacultyProfileManager() {
                 {faculty.certifications.map((cert, index) => (
                   <div key={index} className="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-800 dark:text-slate-200">
                     <span className="flex items-center gap-2">
-                      <Award className="w-4 h-4 text-emerald-500" /> {cert}
+                      <Award className="w-4 h-4 text-blue-500" /> {cert}
                     </span>
                     <button
                       type="button"
@@ -458,7 +458,7 @@ export default function FacultyProfileManager() {
                 <button
                   type="button"
                   onClick={() => addArrayItem('certifications', newCertification, setNewCertification)}
-                  className="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-500 transition-colors flex items-center gap-1"
+                  className="px-4 py-2 rounded-xl bg-blue-600 text-white text-xs font-bold hover:bg-blue-500 transition-colors flex items-center gap-1"
                 >
                   <Plus className="w-4 h-4" /> Add
                 </button>

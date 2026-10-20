@@ -157,7 +157,7 @@ export default function CareerEngine({ setCurrentPage }) {
                   <p className="font-bold text-heading text-sm mt-1">{r.title}</p>
                   {r.organization && <p className="text-xs text-subtext">{r.organization}</p>}
                 </div>
-                <span className="text-[10px] font-bold text-emerald-500">{r.eligibility}</span>
+                <span className="text-[10px] font-bold text-blue-500">{r.eligibility}</span>
               </div>
               <p className="text-[11px] text-subtext mb-2"><strong className="text-blue-500">Why:</strong> {r.reason}</p>
               <div className="flex gap-2 text-[10px] text-subtext">

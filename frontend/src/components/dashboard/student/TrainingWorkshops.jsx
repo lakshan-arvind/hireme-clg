@@ -46,10 +46,10 @@ export default function TrainingWorkshops() {
   return (
     <div className="space-y-6">
       {/* Top Banner */}
-      <div className="glass-card p-6 rounded-3xl border border-slate-200 dark:border-white/10 bg-gradient-to-r from-emerald-600/10 via-teal-500/10 to-blue-600/10 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+      <div className="glass-card p-6 rounded-3xl border border-slate-200 dark:border-white/10 bg-gradient-to-r from-blue-600/10 via-sky-500/10 to-blue-600/10 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2">
-            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-blue-500/10 text-blue-400 border border-blue-500/20">
               Industry Upskilling & Bootcamps
             </span>
             <span className="text-xs text-subtext font-mono">• Verified Certifications</span>
@@ -76,7 +76,7 @@ export default function TrainingWorkshops() {
             onClick={() => setActiveTab(tab.id)}
             className={`px-4 py-2.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap ${
               activeTab === tab.id
-                ? 'bg-emerald-600 text-white shadow-lg shadow-emerald-500/20'
+                ? 'bg-blue-600 text-white shadow-lg shadow-blue-500/20'
                 : 'text-subtext hover:bg-slate-100 dark:hover:bg-white/5'
             }`}
           >
@@ -119,13 +119,13 @@ export default function TrainingWorkshops() {
           const isCompleted = prog.status === 'Completed';
 
           return (
-            <div key={prog.id} className="glass-card p-5 rounded-2xl border border-slate-200 dark:border-white/10 space-y-4 hover:border-emerald-500/40 transition-all flex flex-col justify-between">
+            <div key={prog.id} className="glass-card p-5 rounded-2xl border border-slate-200 dark:border-white/10 space-y-4 hover:border-blue-500/40 transition-all flex flex-col justify-between">
               <div className="space-y-3">
                 <div className="flex justify-between items-center">
                   <span className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full ${
                     prog.type === 'Bootcamp' ? 'bg-purple-500/10 text-purple-400 border border-purple-500/20' :
                     prog.type === 'Certification Program' ? 'bg-blue-500/10 text-blue-400 border border-blue-500/20' :
-                    'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
+                    'bg-blue-500/10 text-blue-400 border border-blue-500/20'
                   }`}>
                     {prog.type}
                   </span>
@@ -141,9 +141,9 @@ export default function TrainingWorkshops() {
                 </div>
 
                 <div className="flex flex-col gap-1.5 text-xs text-subtext pt-2 border-t border-slate-200 dark:border-white/5">
-                  <span className="flex items-center gap-1.5"><Calendar className="w-3.5 h-3.5 text-emerald-400" /> {prog.date}</span>
-                  <span className="flex items-center gap-1.5"><Clock className="w-3.5 h-3.5 text-emerald-400" /> {prog.duration} ({prog.mode})</span>
-                  <span className="flex items-center gap-1.5"><Users className="w-3.5 h-3.5 text-emerald-400" /> {prog.seatsLeft} Seats Remaining</span>
+                  <span className="flex items-center gap-1.5"><Calendar className="w-3.5 h-3.5 text-blue-400" /> {prog.date}</span>
+                  <span className="flex items-center gap-1.5"><Clock className="w-3.5 h-3.5 text-blue-400" /> {prog.duration} ({prog.mode})</span>
+                  <span className="flex items-center gap-1.5"><Users className="w-3.5 h-3.5 text-blue-400" /> {prog.seatsLeft} Seats Remaining</span>
                 </div>
 
                 <div className="flex flex-wrap gap-1">
@@ -161,10 +161,10 @@ export default function TrainingWorkshops() {
                   disabled={isCompleted}
                   className={`w-full py-2.5 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 ${
                     isCompleted
-                      ? 'bg-emerald-500/20 text-emerald-400 cursor-default'
+                      ? 'bg-blue-500/20 text-blue-400 cursor-default'
                       : isRegistered
                       ? 'bg-amber-500/20 text-amber-400 hover:bg-amber-500/30'
-                      : 'bg-emerald-600 hover:bg-emerald-500 text-white shadow-md shadow-emerald-500/20'
+                      : 'bg-blue-600 hover:bg-blue-500 text-white shadow-md shadow-blue-500/20'
                   }`}
                 >
                   {isCompleted ? <><CheckCircle2 className="w-4 h-4" /> Completed & Certified</> :

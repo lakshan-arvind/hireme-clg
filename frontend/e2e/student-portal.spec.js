@@ -54,7 +54,7 @@ test.describe('Student Portal', () => {
 
   test('document center shows owner access banner', async ({ page }) => {
     await page.goto('/student/documents');
-    await expect(page.getByText(/Secure Document Center/i)).toBeVisible();
+    await expect(page.getByText(/Secure Document Center/i).first()).toBeVisible();
     await expect(page.getByText(/Full Access|Owner|accessible/i).first()).toBeVisible();
   });
 });

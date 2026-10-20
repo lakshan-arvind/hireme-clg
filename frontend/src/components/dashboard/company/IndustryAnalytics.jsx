@@ -69,7 +69,7 @@ export default function IndustryAnalytics() {
                 </div>
                 <div className="w-full h-3 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
                   <div
-                    className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-600 transition-all duration-500"
+                    className="h-full rounded-full bg-gradient-to-r from-blue-500 to-sky-600 transition-all duration-500"
                     style={{ width: `${sk.demand}%` }}
                   />
                 </div>

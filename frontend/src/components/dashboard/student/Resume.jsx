@@ -356,7 +356,7 @@ export default function Resume() {
                 </div>
               </div>
               <div>
-                <p className="text-xs font-bold text-emerald-500 flex items-center gap-1">
+                <p className="text-xs font-bold text-blue-500 flex items-center gap-1">
                   <CheckCircle2 className="w-3.5 h-3.5" /> AI analysis for {targetRole}
                 </p>
                 <p className="text-xs text-subtext mt-1">
@@ -369,7 +369,7 @@ export default function Resume() {
               <p className="text-xs font-bold text-heading uppercase tracking-wider">Analysis Highlights</p>
               <div className="space-y-2">
                 {highlights.map((item) => (
-                  <div key={item} className="flex items-center gap-2 text-xs text-emerald-500">
+                  <div key={item} className="flex items-center gap-2 text-xs text-blue-500">
                     <CheckCircle2 className="w-3.5 h-3.5 flex-shrink-0" />
                     <span>{item}</span>
                   </div>

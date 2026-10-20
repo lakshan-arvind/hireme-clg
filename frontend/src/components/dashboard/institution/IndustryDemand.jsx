@@ -86,7 +86,7 @@ export default function IndustryDemand() {
                 <td className="py-2.5 px-3 font-semibold">{row.industry}</td>
                 {SKILL_KEYS.map((k) => {
                   const val = row[k];
-                  const intensity = val >= 80 ? 'bg-emerald-500' : val >= 60 ? 'bg-cyan-500' : val >= 40 ? 'bg-amber-400' : 'bg-slate-300 dark:bg-slate-600';
+                  const intensity = val >= 80 ? 'bg-blue-500' : val >= 60 ? 'bg-cyan-500' : val >= 40 ? 'bg-amber-400' : 'bg-slate-300 dark:bg-slate-600';
                   return (
                     <td key={k} className="py-2.5 px-2 text-center">
                       <span className={`inline-block px-2 py-1 rounded-lg text-white font-bold text-[10px] ${intensity}`}>{val}</span>

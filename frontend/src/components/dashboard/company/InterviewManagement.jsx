@@ -194,9 +194,9 @@ export default function InterviewManagement({ setSelectedCandidate }) {
             </div>
 
             {scheduleSuccess ? (
-              <div className="p-4 rounded-xl bg-emerald-500/10 text-center space-y-1">
+              <div className="p-4 rounded-xl bg-blue-500/10 text-center space-y-1">
                 <CheckCircle2 className="w-6 h-6 text-emerald-500 mx-auto" />
-                <p className="text-xs font-bold text-emerald-600">Interview Scheduled & Candidate Notified!</p>
+                <p className="text-xs font-bold text-blue-600">Interview Scheduled & Candidate Notified!</p>
               </div>
             ) : (
               <form onSubmit={handleScheduleSubmit} className="space-y-4">
@@ -269,9 +269,9 @@ export default function InterviewManagement({ setSelectedCandidate }) {
             </div>
 
             {feedbackSuccess ? (
-              <div className="p-4 rounded-xl bg-emerald-500/10 text-center space-y-1">
+              <div className="p-4 rounded-xl bg-blue-500/10 text-center space-y-1">
                 <CheckCircle2 className="w-6 h-6 text-emerald-500 mx-auto" />
-                <p className="text-xs font-bold text-emerald-600">Evaluation Saved & Candidate Record Updated!</p>
+                <p className="text-xs font-bold text-blue-600">Evaluation Saved & Candidate Record Updated!</p>
               </div>
             ) : (
               <form onSubmit={handleFeedbackSubmit} className="space-y-4">

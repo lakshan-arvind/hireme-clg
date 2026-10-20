@@ -15,7 +15,7 @@ export default function InstitutionHome() {
   const { user } = useAuth();
   const institutionProfile = useMemo(() => getInstitutionProfile(user), [user]);
   const studentKpis = [
-    { label: 'Total Students', value: INSTITUTION_STATS.totalStudents, icon: Users, color: 'from-cyan-500 to-teal-600' },
+    { label: 'Total Students', value: INSTITUTION_STATS.totalStudents, icon: Users, color: 'from-cyan-500 to-sky-600' },
     { label: 'Active Students', value: INSTITUTION_STATS.activeStudents, icon: Users, color: 'from-blue-500 to-indigo-600' },
     { label: 'Assessed Students', value: INSTITUTION_STATS.assessedStudents, icon: BarChart3, color: 'from-purple-500 to-pink-600' },
     { label: 'Complete Profiles', value: INSTITUTION_STATS.completeProfiles, icon: GraduationCap, color: 'from-emerald-500 to-teal-600' },
@@ -40,7 +40,7 @@ export default function InstitutionHome() {
     { label: 'Students Placed', value: INSTITUTION_STATS.studentsPlaced, icon: Award, color: 'from-emerald-500 to-teal-600' },
     { label: 'Placement Rate', value: INSTITUTION_STATS.placementRate, icon: TrendingUp, color: 'from-blue-500 to-indigo-600' },
     { label: 'Participating Companies', value: INSTITUTION_STATS.participatingCompanies, icon: Landmark, color: 'from-purple-500 to-pink-600' },
-    { label: 'Active Recruitment Drives', value: INSTITUTION_STATS.activeRecruitmentDrives, icon: Briefcase, color: 'from-cyan-500 to-teal-600' },
+    { label: 'Active Recruitment Drives', value: INSTITUTION_STATS.activeRecruitmentDrives, icon: Briefcase, color: 'from-cyan-500 to-sky-600' },
   ];
 
   const skillChartData = DASHBOARD_CHARTS.skillDistribution.map((s) => ({
@@ -68,7 +68,7 @@ export default function InstitutionHome() {
   return (
     <div className="space-y-8 animate-fadeIn">
       {/* Banner */}
-      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-slate-900 via-cyan-950 to-teal-950 p-8 text-white border border-cyan-500/20 shadow-xl">
+      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-slate-900 via-cyan-950 to-sky-950 p-8 text-white border border-cyan-500/20 shadow-xl">
         <div className="absolute right-0 top-0 -mr-16 -mt-16 w-96 h-96 rounded-full bg-cyan-500/10 blur-3xl pointer-events-none" />
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div className="flex items-start gap-4">

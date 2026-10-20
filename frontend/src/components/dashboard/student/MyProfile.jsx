@@ -222,7 +222,7 @@ export default function MyProfile() {
 
         <div className="space-y-4">
           <div className="glass-panel rounded-2xl p-5 border border-slate-200 dark:border-white/8">
-            <h3 className="font-bold text-heading text-sm mb-3 flex items-center gap-2"><Languages className="w-4 h-4 text-emerald-500" /> Languages</h3>
+            <h3 className="font-bold text-heading text-sm mb-3 flex items-center gap-2"><Languages className="w-4 h-4 text-blue-500" /> Languages</h3>
             <div className="space-y-1.5">
               {(form.languages || []).map((l) => (
                 <div key={l} className="flex items-center gap-2 text-sm">

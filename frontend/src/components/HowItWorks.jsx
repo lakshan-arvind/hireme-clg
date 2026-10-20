@@ -21,8 +21,8 @@ export default function HowItWorks() {
       title: 'Skill Assessment & AI Resume Extraction',
       shortTitle: 'Assessment & Parsing',
       icon: FileText,
-      accentColor: '#A78BFA',
-      badgeCls: 'pill-violet',
+      accentColor: '#3B82F6',
+      badgeCls: 'pill-blue',
       phase: 'Step 1: Ingestion',
       desc: 'Students upload their resume or take standardized technical, aptitude, and domain assessments. The NLP engine parses raw input into structured, verified skill taxonomies.',
       detail: 'Extracts 85+ parameters including libraries, architectures, frameworks, and coding velocity against global industry benchmarks.',
@@ -38,8 +38,8 @@ export default function HowItWorks() {
       title: 'Career Goals & Target Role Selection',
       shortTitle: 'Goal Formulation',
       icon: Target,
-      accentColor: '#67E8F9',
-      badgeCls: 'pill-cyan',
+      accentColor: '#F43F5E',
+      badgeCls: 'pill-rose',
       phase: 'Step 2: Objectives',
       desc: 'Students select target roles, preferred industries, and dream companies. HireMe queries live employer job descriptions and benchmark hiring bars.',
       detail: 'Retrieves real-time salary insights, requisite qualifications, and trending tech stacks across partner enterprises.',
@@ -55,8 +55,8 @@ export default function HowItWorks() {
       title: 'AI Skill-Gap Intelligence Engine',
       shortTitle: 'Skill-Gap Scoring',
       icon: Brain,
-      accentColor: '#F9A8D4',
-      badgeCls: 'pill-pink',
+      accentColor: '#10B981',
+      badgeCls: 'pill-emerald',
       phase: 'Step 3: Neural Scoring',
       desc: 'The neural engine executes high-dimensional vector matching between candidate capabilities and corporate requisites, pinpointing critical deficits.',
       detail: 'Produces quantitative readiness percentages and ranks gaps by hiring priority (Must-Have vs Nice-to-Have).',
@@ -72,7 +72,7 @@ export default function HowItWorks() {
       title: 'Personalized Learning & Industry Projects',
       shortTitle: 'Targeted Upskilling',
       icon: BookOpen,
-      accentColor: '#FCD34D',
+      accentColor: '#F59E0B',
       badgeCls: 'pill-amber',
       phase: 'Step 4: Bridging Gaps',
       desc: 'HireMe curates targeted course modules, certifications, and hands-on industry project briefs specifically mapped to close the candidate’s measured gaps.',
@@ -89,8 +89,8 @@ export default function HowItWorks() {
       title: 'Internships, Apprenticeships & Mentorship',
       shortTitle: 'Workplace Exposure',
       icon: Briefcase,
-      accentColor: '#6EE7B7',
-      badgeCls: 'pill-emerald',
+      accentColor: '#3B82F6',
+      badgeCls: 'pill-blue',
       phase: 'Step 5: Corporate Immersion',
       desc: 'Candidates are matched with verified corporate internships and apprenticeships. Mentors provide weekly rubric feedback logged directly to the candidate profile.',
       detail: 'Structured corporate feedback eliminates unverified claims and builds a rock-solid track record.',
@@ -106,8 +106,8 @@ export default function HowItWorks() {
       title: 'AI Mock Interview Simulation & Diagnostics',
       shortTitle: 'Interview Readiness',
       icon: Cpu,
-      accentColor: '#A78BFA',
-      badgeCls: 'pill-violet',
+      accentColor: '#F43F5E',
+      badgeCls: 'pill-rose',
       phase: 'Step 6: High-Fidelity Drill',
       desc: 'Students practice role-specific technical and behavioral interviews with conversational AI, receiving second-by-second analytics on depth and clarity.',
       detail: 'Speech-to-text NLP scores domain depth, problem decomposition, code correctness, and communication pace.',
@@ -123,8 +123,8 @@ export default function HowItWorks() {
       title: 'Automated Placement & Verified Portfolio',
       shortTitle: 'Career Placement',
       icon: Zap,
-      accentColor: '#67E8F9',
-      badgeCls: 'pill-cyan',
+      accentColor: '#10B981',
+      badgeCls: 'pill-emerald',
       phase: 'Step 7: Final Outcome',
       desc: 'Qualified candidates are highlighted directly in recruiter search feeds. Hiring partners review tamper-proof portfolios and extend interview offers.',
       detail: 'Guaranteed tamper-proof cryptographic portfolio containing assessment results, code submissions, and mentor sign-offs.',
@@ -142,8 +142,8 @@ export default function HowItWorks() {
   return (
     <section id="how-it-works" className="relative py-20 sm:py-28 bg-section-main overflow-hidden">
       {/* Background orbs */}
-      <div className="orb orb-emerald w-[550px] h-[550px] top-[10%] left-[-10%] opacity-28" />
-      <div className="orb orb-cyan    w-[400px] h-[400px] bottom-[-5%] right-[-5%] opacity-22" />
+      <div className="orb orb-blue    w-[550px] h-[550px] top-[10%] left-[-10%] opacity-30" />
+      <div className="orb orb-red     w-[400px] h-[400px] bottom-[-5%] right-[-5%] opacity-25" />
 
       <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
 
@@ -177,8 +177,8 @@ export default function HowItWorks() {
                   onClick={() => setActiveStep(idx)}
                   className={`w-full text-left p-3.5 sm:p-4 rounded-2xl transition-all duration-300 flex items-center justify-between group relative overflow-hidden ${
                     isActive
-                      ? 'bg-slate-900/90 dark:bg-[#0E1222] border shadow-lg'
-                      : 'bg-slate-900/40 dark:bg-white/[0.02] border border-white/5 hover:bg-white/[0.06] hover:border-white/10'
+                      ? 'bg-white dark:bg-[#111727] border shadow-lg'
+                      : 'bg-white/60 dark:bg-white/[0.02] border border-slate-200 dark:border-white/5 hover:bg-white dark:hover:bg-white/[0.06] hover:border-slate-300 dark:hover:border-white/10'
                   }`}
                   style={{
                     borderColor: isActive ? `${item.accentColor}50` : undefined,
@@ -197,21 +197,21 @@ export default function HowItWorks() {
                     <div
                       className="w-10 h-10 rounded-xl flex items-center justify-center font-mono font-bold text-xs flex-shrink-0 transition-all duration-300"
                       style={{
-                        background: isActive ? `${item.accentColor}20` : 'rgba(255,255,255,0.04)',
+                        background: isActive ? `${item.accentColor}1F` : 'rgba(148,163,184,0.1)',
                         color: isActive ? item.accentColor : '#64748B',
-                        border: `1px solid ${isActive ? `${item.accentColor}40` : 'rgba(255,255,255,0.06)'}`,
+                        border: `1px solid ${isActive ? `${item.accentColor}40` : 'rgba(148,163,184,0.18)'}`,
                       }}
                     >
                       <Icon className="w-4 h-4" />
                     </div>
 
                     <div className="min-w-0 text-left">
-                      <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                      <div className="text-[10px] font-bold uppercase tracking-wider text-subtext">
                         {item.phase}
                       </div>
                       <div
                         className={`text-sm font-semibold truncate transition-colors duration-200 ${
-                          isActive ? 'text-white' : 'text-slate-300 group-hover:text-white'
+                          isActive ? 'text-heading' : 'text-body group-hover:text-heading'
                         }`}
                       >
                         {item.shortTitle}
@@ -243,7 +243,7 @@ export default function HowItWorks() {
                 className="card-neon !p-6 sm:!p-8 space-y-6 relative overflow-hidden"
                 style={{
                   borderColor: `${current.accentColor}40`,
-                  boxShadow: `0 20px 50px -15px rgba(0,0,0,0.7), 0 0 35px ${current.accentColor}18`,
+                  boxShadow: `0 20px 50px -18px rgba(15,23,42,0.35), 0 0 35px ${current.accentColor}18`,
                 }}
               >
                 {/* Glowing top line */}
@@ -255,7 +255,7 @@ export default function HowItWorks() {
                 />
 
                 {/* Card Header */}
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-white/5 pb-5">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 dark:border-white/5 pb-5">
                   <div className="flex items-center gap-3.5">
                     <div
                       className="w-12 h-12 rounded-2xl flex items-center justify-center flex-shrink-0"
@@ -274,7 +274,7 @@ export default function HowItWorks() {
                         </span>
                         <span className="text-xs font-mono text-slate-400">Step {activeStep + 1} of 7</span>
                       </div>
-                      <h3 className="text-xl sm:text-2xl font-bold text-white mt-1">
+                      <h3 className="text-xl sm:text-2xl font-bold text-heading mt-1">
                         {current.title}
                       </h3>
                     </div>
@@ -294,18 +294,18 @@ export default function HowItWorks() {
 
                 {/* Description */}
                 <div className="space-y-3">
-                  <p className="text-slate-300 text-sm sm:text-base leading-relaxed">
+                  <p className="text-body text-sm sm:text-base leading-relaxed">
                     {current.desc}
                   </p>
                   <div
                     className="p-3.5 rounded-xl border flex items-start gap-2.5"
                     style={{
-                      background: 'rgba(255,255,255,0.02)',
-                      borderColor: 'rgba(255,255,255,0.06)',
+                      background: 'rgb(var(--surface-muted))',
+                      borderColor: 'rgb(var(--border-soft))',
                     }}
                   >
                     <Sparkles className="w-4 h-4 flex-shrink-0 mt-0.5" style={{ color: current.accentColor }} />
-                    <p className="text-xs text-slate-400 leading-relaxed">
+                    <p className="text-xs text-subtext leading-relaxed">
                       {current.detail}
                     </p>
                   </div>
@@ -318,12 +318,12 @@ export default function HowItWorks() {
                       <div className="flex gap-1.5">
                         <span className="w-2.5 h-2.5 rounded-full bg-rose-500/80" />
                         <span className="w-2.5 h-2.5 rounded-full bg-amber-500/80" />
-                        <span className="w-2.5 h-2.5 rounded-full bg-emerald-500/80" />
+                        <span className="w-2.5 h-2.5 rounded-full bg-blue-500/80" />
                       </div>
                       <span className="text-slate-400 ml-1">hireme-pipeline --stage={activeStep + 1}</span>
                     </div>
-                    <span className="flex items-center gap-1.5 text-emerald-400 text-[10px]">
-                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                    <span className="flex items-center gap-1.5 text-blue-400 text-[10px]">
+                      <span className="w-1.5 h-1.5 rounded-full bg-blue-400 animate-pulse" />
                       LIVE EXECUTION
                     </span>
                   </div>
@@ -331,7 +331,7 @@ export default function HowItWorks() {
                   <div className="space-y-1.5 pt-1">
                     {current.terminalLogs.map((log, i) => (
                       <div key={i} className="flex items-start gap-2">
-                        {log.type === 'ok' && <span className="text-emerald-400">✓</span>}
+                        {log.type === 'ok' && <span className="text-blue-400">✓</span>}
                         {log.type === 'exec' && <span className="text-cyan-400">⚡</span>}
                         {log.type === 'done' && <span className="text-violet-400">➜</span>}
                         <span

@@ -115,7 +115,7 @@ export default function CandidateSearch({ setSelectedCandidate }) {
                   <p className="text-xs text-slate-500 dark:text-slate-400 font-medium line-clamp-2">{cand.headline}</p>
                 </div>
                 <div className="text-right shrink-0">
-                  <span className="px-2.5 py-1 rounded-full text-xs font-black bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 block">
+                  <span className="px-2.5 py-1 rounded-full text-xs font-black bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20 block">
                     {cand.aiMatchScore}% Match
                   </span>
                   <span className="text-[10px] text-slate-400 mt-0.5 block">{cand.readinessStatus}</span>

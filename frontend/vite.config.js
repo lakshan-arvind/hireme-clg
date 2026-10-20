@@ -20,6 +20,9 @@ export default defineConfig({
   server: {
     port: 3000,
     host: '127.0.0.1',
+    // Fail loudly if 3000 is taken instead of silently moving to another port,
+    // which leaves open tabs with a broken HMR WebSocket.
+    strictPort: true,
     open: false,
     proxy: {
       '/api/v1': {

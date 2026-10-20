@@ -1,10 +1,13 @@
 import React from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import AnimatedRouteOutlet from '../ui/AnimatedRouteOutlet';
+import BrandLogo from '../ui/BrandLogo';
+import ThemeToggle from '../ui/ThemeToggle';
+import SidebarNavItem from '../ui/SidebarNavItem';
 import {
   LayoutDashboard, Users, BarChart3, TrendingDown, GraduationCap, Briefcase,
   Layers, FolderGit2, Target, UserCheck, TrendingUp, Handshake, FileText,
-  Bell, LogOut, Sun, Moon, Sparkles, Menu, X, ChevronDown, Search, Landmark
+  Bell, LogOut, Menu, X, ChevronDown, Search, Landmark
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { INSTITUTION_NOTIFICATIONS } from '../../data/institutionMockData';
@@ -97,41 +100,26 @@ export default function InstitutionDashboard({ theme, onToggleTheme }) {
       {/* Sidebar Desktop */}
       <aside className="hidden lg:flex flex-col w-64 border-r border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shrink-0 sticky top-0 h-screen z-30">
         <div className="p-6 border-b border-slate-200 dark:border-slate-800">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-cyan-500 to-teal-600 flex items-center justify-center text-white shadow-lg shadow-cyan-500/25">
-              <Sparkles className="w-5 h-5" />
-            </div>
-            <div>
-              <span className="text-lg font-black tracking-tight text-slate-900 dark:text-white block leading-none">HireMe</span>
-              <span className="text-[10px] font-bold uppercase tracking-wider text-cyan-600 dark:text-cyan-400 mt-1 block">Institution Portal</span>
-            </div>
-          </div>
+          <BrandLogo subtitle="Institution portal" />
         </div>
 
         <div className="flex-1 overflow-y-auto p-4 space-y-1 custom-scrollbar">
-          {NAV_ITEMS.map((item) => {
-            const Icon = item.icon;
-            const active = isActive(item.path);
-            return (
-              <Link
-                key={item.path}
-                to={item.path}
-                className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-semibold transition-all ${
-                  active
-                    ? 'bg-cyan-600 text-white shadow-md shadow-cyan-600/20'
-                    : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'
-                }`}
-              >
-                <Icon className="w-4 h-4 shrink-0" />
-                <span>{item.label}</span>
-              </Link>
-            );
-          })}
+          {NAV_ITEMS.map((item, idx) => (
+            <SidebarNavItem
+              key={item.path}
+              icon={item.icon}
+              label={item.label}
+              active={isActive(item.path)}
+              onClick={() => navigate(item.path)}
+              accent={['blue', 'red', 'green', 'amber'][idx % 4]}
+              layoutId="institution-nav-active"
+            />
+          ))}
         </div>
 
         <div className="p-4 border-t border-slate-200 dark:border-slate-800 space-y-3">
           <div className="flex items-center gap-3 p-2 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/60 dark:border-slate-700/60">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-cyan-500 to-teal-600 flex items-center justify-center text-white text-lg shadow-md">
+            <div className="w-9 h-9 rounded-xl bg-gradient-brand flex items-center justify-center text-white text-lg shadow-md">
               {institutionProfile.logo}
             </div>
             <div className="flex-1 min-w-0">
@@ -178,13 +166,7 @@ export default function InstitutionDashboard({ theme, onToggleTheme }) {
                   className="w-40 lg:w-52 pl-9 pr-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs focus:outline-none focus:ring-2 focus:ring-cyan-500/40"
                 />
               </form>
-
-              <button
-                onClick={onToggleTheme}
-                className="p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-              >
-                {theme === 'dark' ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-slate-600" />}
-              </button>
+              <ThemeToggle theme={theme} onToggle={onToggleTheme} />
 
               <div className="relative">
                 <button
@@ -254,7 +236,7 @@ export default function InstitutionDashboard({ theme, onToggleTheme }) {
                     to={item.path}
                     onClick={() => setMobileMenuOpen(false)}
                     className={`flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold ${
-                      isActive(item.path) ? 'bg-cyan-600 text-white' : 'text-slate-600 dark:text-slate-400'
+                      isActive(item.path) ? 'keep-dark bg-slate-900 text-white dark:bg-white dark:text-slate-900' : 'text-slate-600 dark:text-slate-400'
                     }`}
                   >
                     <Icon className="w-4 h-4" /> {item.label}
