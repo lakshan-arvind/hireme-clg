@@ -4,7 +4,12 @@ from docx import Document
 from fastapi.testclient import TestClient
 
 from main import app
-from app.services.resume_parser import parse_resume, _find_skills, _calculate_ats_score
+from app.services.resume_parser import (
+    InvalidResumeError,
+    parse_resume,
+    _find_skills,
+    _calculate_ats_score,
+)
 from app.services import resume_storage
 
 
@@ -57,6 +62,34 @@ class TestResumeParser:
         assert "Python" in analysis["technical_skills"]
         assert analysis["ats_score"] >= 55
         assert len(analysis["education"]) >= 1
+        assert analysis["resume_validation"]["is_resume"] is True
+
+    def test_reject_non_resume_document(self):
+        invoice = make_docx_bytes([
+            "TAX INVOICE",
+            "Invoice No: 4521   Date: 12/03/2025",
+            "Bill To: Acme Traders, Chennai",
+            "Item: Office chairs x 10 ..... Rs 45,000",
+            "GSTIN: 33ABCDE1234F1Z5",
+            "Amount Due: Rs 53,100. Terms and conditions apply.",
+        ])
+        with pytest.raises(InvalidResumeError):
+            parse_resume(invoice, "resume.docx")
+
+    def test_reject_essay_without_resume_structure(self):
+        essay = make_docx_bytes([
+            "The History of the Printing Press",
+            "The printing press transformed how knowledge spread across Europe in the fifteenth century. "
+            "Before its invention, books were copied by hand, which made them rare and expensive. "
+            "Johannes Gutenberg combined movable metal type, oil-based ink and a wooden press to "
+            "produce pages quickly, and within decades print shops appeared in most major cities.",
+        ])
+        with pytest.raises(InvalidResumeError):
+            parse_resume(essay, "my_cv.docx")
+
+    def test_reject_renamed_file(self):
+        with pytest.raises(InvalidResumeError):
+            parse_resume(b"\x89PNG\r\n\x1a\nnot really a pdf", "resume.pdf")
 
 
 class TestResumeAPI:
@@ -133,6 +166,16 @@ class TestResumeAPI:
             files={"file": ("empty.pdf", b"", "application/pdf")},
         )
         assert res.status_code == 400
+
+    def test_reject_fake_resume_upload(self, client):
+        content = make_docx_bytes(["Shopping list", "Milk, eggs, bread, rice and vegetables for the week."])
+        res = client.post(
+            "/api/v1/students/resume/upload",
+            params={"student_id": "test_stu_fake"},
+            files={"file": ("resume.docx", content, "application/vnd.openxmlformats-officedocument.wordprocessingml.document")},
+        )
+        assert res.status_code == 422
+        assert "doesn't look like a resume" in res.json()["detail"]
 
     def test_get_profile(self, client):
         res = client.get("/api/v1/students/profile/usr_stu_001")

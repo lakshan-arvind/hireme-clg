@@ -103,14 +103,14 @@ export default function CompanyDashboard({ theme, onToggleTheme }) {
         {/* Brand Header */}
         <div className="p-6 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center text-white shadow-lg shadow-indigo-500/25">
+            <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-teal-500 to-emerald-600 flex items-center justify-center text-white shadow-lg shadow-teal-500/25">
               <Sparkles className="w-5 h-5" />
             </div>
             <div>
               <span className="text-lg font-black tracking-tight text-slate-900 dark:text-white block leading-none">
                 HireMe
               </span>
-              <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400 mt-1 block">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-teal-600 dark:text-teal-400 mt-1 block">
                 Company Portal
               </span>
             </div>
@@ -133,7 +133,7 @@ export default function CompanyDashboard({ theme, onToggleTheme }) {
                     onClick={() => setActiveTab(item.id)}
                     className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold transition-all ${
                       isActive
-                        ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/20'
+                        ? 'bg-teal-600 text-white shadow-md shadow-teal-600/20'
                         : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'
                     }`}
                   >
@@ -142,7 +142,7 @@ export default function CompanyDashboard({ theme, onToggleTheme }) {
                       <span>{item.label}</span>
                     </div>
                     {item.badge && unreadCount > 0 && (
-                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-500 text-white">
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-teal-500 text-white">
                         {unreadCount}
                       </span>
                     )}
@@ -156,7 +156,7 @@ export default function CompanyDashboard({ theme, onToggleTheme }) {
         {/* User Card & Logout */}
         <div className="p-4 border-t border-slate-200 dark:border-slate-800 space-y-3">
           <div className="flex items-center gap-3 p-2 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/60 dark:border-slate-700/60">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center text-white font-bold text-xs shadow-md">
+            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-teal-500 to-emerald-600 flex items-center justify-center text-white font-bold text-xs shadow-md">
               {COMPANY_PROFILE.logo}
             </div>
             <div className="flex-1 min-w-0">
@@ -198,7 +198,7 @@ export default function CompanyDashboard({ theme, onToggleTheme }) {
               className="p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
               title="Toggle Theme"
             >
-              {theme === 'dark' ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-indigo-600" />}
+              {theme === 'dark' ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-slate-600" />}
             </button>
 
             {/* Notification Shortcut */}
@@ -208,7 +208,7 @@ export default function CompanyDashboard({ theme, onToggleTheme }) {
             >
               <Bell className="w-4 h-4" />
               {unreadCount > 0 && (
-                <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-indigo-500 animate-pulse" />
+                <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-teal-500 animate-pulse" />
               )}
             </button>
 
@@ -216,7 +216,7 @@ export default function CompanyDashboard({ theme, onToggleTheme }) {
             <div className="relative">
               <button
                 onClick={() => setRoleMenuOpen(!roleMenuOpen)}
-                className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800/60 text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 transition-all"
+                className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-teal-50 dark:bg-teal-950/60 border border-teal-200 dark:border-teal-800/60 text-xs font-bold text-teal-600 dark:text-teal-400 hover:bg-teal-100 dark:hover:bg-teal-900/60 transition-all"
               >
                 <span>Company / Industry</span>
                 <ChevronDown className="w-3.5 h-3.5" />
@@ -231,7 +231,7 @@ export default function CompanyDashboard({ theme, onToggleTheme }) {
                       onClick={() => handleRoleSwitch(r.id)}
                       className={`w-full text-left px-3 py-2 rounded-xl text-xs font-semibold transition-colors ${
                         r.id === 'company'
-                          ? 'bg-indigo-600 text-white font-bold'
+                          ? 'bg-teal-600 text-white font-bold'
                           : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
                       }`}
                     >
@@ -262,7 +262,7 @@ export default function CompanyDashboard({ theme, onToggleTheme }) {
                         setMobileMenuOpen(false);
                       }}
                       className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold ${
-                        activeTab === item.id ? 'bg-indigo-600 text-white' : 'text-slate-600 dark:text-slate-400'
+                        activeTab === item.id ? 'bg-teal-600 text-white' : 'text-slate-600 dark:text-slate-400'
                       }`}
                     >
                       <div className="flex items-center gap-2">

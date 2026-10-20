@@ -56,7 +56,7 @@ export default function FacultyNotifications() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
         <div>
           <h1 className="text-2xl font-black text-slate-900 dark:text-white flex items-center gap-2">
-            <Bell className="w-7 h-7 text-indigo-500" /> Faculty Role Notifications
+            <Bell className="w-7 h-7 text-amber-500" /> Faculty Role Notifications
           </h1>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
             Research grants, FDP invitations, mentorship requests & collaboration alerts
@@ -65,7 +65,7 @@ export default function FacultyNotifications() {
 
         <button
           onClick={markAllRead}
-          className="px-4 py-2 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 text-xs font-bold hover:bg-indigo-100 transition-colors flex items-center gap-1.5 self-start sm:self-auto"
+          className="px-4 py-2 rounded-xl bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 text-xs font-bold hover:bg-amber-100 transition-colors flex items-center gap-1.5 self-start sm:self-auto"
         >
           <CheckCircle2 className="w-4 h-4" /> Mark All as Read
         </button>
@@ -79,7 +79,7 @@ export default function FacultyNotifications() {
             onClick={() => setFilter(f)}
             className={`px-3.5 py-1.5 rounded-xl font-semibold text-xs transition-all ${
               filter === f
-                ? 'bg-indigo-600 text-white shadow-md'
+                ? 'bg-amber-600 text-white shadow-md'
                 : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700'
             }`}
           >
@@ -95,13 +95,13 @@ export default function FacultyNotifications() {
             key={note.id}
             className={`p-5 rounded-2xl border transition-all flex items-start justify-between gap-4 ${
               note.unread
-                ? 'bg-indigo-50/50 dark:bg-indigo-950/20 border-indigo-200 dark:border-indigo-800/60'
+                ? 'bg-amber-50/50 dark:bg-amber-950/20 border-amber-200 dark:border-amber-800/60'
                 : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800'
             }`}
           >
             <div className="flex items-start gap-3.5">
               <span className={`p-2.5 rounded-xl text-white shadow-sm shrink-0 ${
-                note.unread ? 'bg-indigo-600' : 'bg-slate-400 dark:bg-slate-700'
+                note.unread ? 'bg-amber-600' : 'bg-slate-400 dark:bg-slate-700'
               }`}>
                 <Bell className="w-4 h-4" />
               </span>
@@ -110,7 +110,7 @@ export default function FacultyNotifications() {
                 <div className="flex items-center gap-2">
                   <h3 className="text-sm font-bold text-slate-900 dark:text-white">{note.title}</h3>
                   {note.unread && (
-                    <span className="w-2 h-2 rounded-full bg-indigo-500 animate-pulse" />
+                    <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" />
                   )}
                 </div>
                 <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">{note.message}</p>

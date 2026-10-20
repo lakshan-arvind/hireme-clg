@@ -145,9 +145,16 @@ async def upload_session_resume(
     max_bytes = settings.MAX_UPLOAD_SIZE_MB * 1024 * 1024
     if len(content) > max_bytes:
         raise HTTPException(status_code=400, detail=f"File exceeds {settings.MAX_UPLOAD_SIZE_MB}MB limit")
+    if not content:
+        raise HTTPException(status_code=400, detail="Uploaded file is empty. Please upload your resume.")
 
     target_role = doc.get("target_roles", [""])[0] if doc.get("target_roles") else "Software Engineer"
-    analysis = parse_resume(content, file.filename, target_role=target_role)
+    try:
+        analysis = parse_resume(content, file.filename, target_role=target_role)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
     record = resume_storage.save_resume_file(user["id"], file.filename, content)
     resume_storage.save_analysis(user["id"], analysis)
 
@@ -183,6 +190,21 @@ async def use_existing_resume(session_id: str, user=Depends(require_roles("stude
         raise HTTPException(status_code=404, detail="Upload a resume first from Resume page or here")
 
     analysis = record["analysis"]
+    if not analysis.get("resume_validation", {}).get("is_resume"):
+        # Profile resume was stored before validation existed; re-check the actual file.
+        stored = record.get("stored_filename")
+        file_path = resume_storage.get_resume_file_path(stored) if stored else None
+        if not file_path or not file_path.is_file():
+            raise HTTPException(status_code=404, detail="Resume file missing. Please upload your resume here.")
+        target_role = doc.get("target_roles", [""])[0] if doc.get("target_roles") else "Software Engineer"
+        try:
+            analysis = parse_resume(file_path.read_bytes(), record.get("original_filename", file_path.name), target_role=target_role)
+        except ValueError as exc:
+            raise HTTPException(
+                status_code=422,
+                detail=f"The resume saved in your profile is not valid. {exc}",
+            ) from exc
+        resume_storage.save_analysis(user["id"], analysis)
     skills = analysis.get("technical_skills", [])
     await _save_session(
         db,

@@ -1,80 +1,164 @@
 import React from 'react';
-import { TrendingUp, Award, BookOpen, ShieldCheck, Sparkles } from 'lucide-react';
+import { motion } from 'framer-motion';
+import { TrendingUp, Award, BookOpen, ShieldCheck, Sparkles, CheckCircle2 } from 'lucide-react';
+
+const FV = (delay = 0) => ({
+  initial: { opacity: 0, y: 24 },
+  whileInView: { opacity: 1, y: 0 },
+  viewport: { once: true, margin: '-60px' },
+  transition: { duration: 0.6, delay, ease: [0.22, 1, 0.36, 1] },
+});
 
 export default function BenefitsSection() {
   const benefits = [
     {
       icon: TrendingUp,
-      title: '70% Faster Hiring Cycle',
+      metric: '70%',
+      metricLabel: 'Faster Hiring Turnaround',
+      title: 'Accelerated Recruitment',
       stakeholder: 'For Employers',
-      color: 'from-blue-500 to-indigo-600',
-      description: 'Pre-verified assessment scores eliminate preliminary manual resume screening, allowing recruiters to shortlist candidate pipelines in hours.'
+      color: '#67E8F9',
+      badgeCls: 'pill-cyan',
+      description: 'Pre-screened candidates with cryptographically verified assessment scores eliminate manual resume sorting, allowing recruiters to finalize candidate shortlists in hours.',
+      highlights: ['Pre-vetted talent pipelines', 'Zero resume fraud', 'Real-time candidate chat'],
     },
     {
       icon: Award,
-      title: '3x Placement Readiness',
+      metric: '3.4x',
+      metricLabel: 'Higher Placement Rate',
+      title: 'Targeted Employability',
       stakeholder: 'For Students',
-      color: 'from-indigo-500 to-purple-600',
-      description: 'Targeted skill-gap identification and AI mock interview practice boost candidate interview confidence and technical performance.'
+      color: '#34D399',
+      badgeCls: 'pill-emerald',
+      description: 'Precise skill-gap identification, targeted course suggestions, and voice-enabled AI mock interviews dramatically boost technical interview confidence and offer rates.',
+      highlights: ['Personalized gap analysis', 'Voice AI interview drills', 'Lifelong verified portfolio'],
     },
     {
       icon: BookOpen,
-      title: 'Direct Industry Exposure',
+      metric: '100%',
+      metricLabel: 'Industry-Aligned Curricula',
+      title: 'Applied Faculty Training',
       stakeholder: 'For Academicians',
-      color: 'from-purple-500 to-cyan-500',
-      description: 'Faculty members access industrial internships, collaborative consultancy projects, and FDPs to bring latest tech practices back to the classroom.'
+      color: '#F9A8D4',
+      badgeCls: 'pill-pink',
+      description: 'Faculty members access corporate summer fellowships, industrial problem statements for sponsored research, and guest masterclasses from industry practitioners.',
+      highlights: ['Corporate consulting projects', 'Faculty Development Programs', 'Direct lab sponsorship'],
     },
     {
       icon: ShieldCheck,
-      title: 'Data-Driven Curricula',
+      metric: '94%',
+      metricLabel: 'Accreditation Confidence',
+      title: 'Actionable Institutional Insights',
       stakeholder: 'For Institutions',
-      color: 'from-cyan-500 to-emerald-500',
-      description: 'Real-time regional skill-demand analytics enable university leaders to update syllabi and address common skill gaps proactively.'
-    }
+      color: '#6EE7B7',
+      badgeCls: 'pill-emerald',
+      description: 'University deans and placement directors obtain cohort-wide skill distribution analytics, early student risk indicators, and regional tech demand forecasts.',
+      highlights: ['Automated NAAC/NIRF reporting', 'Cohort placement readiness', 'Curriculum gap alerts'],
+    },
   ];
 
   return (
-    <section className="py-24 relative bg-section-alt transition-colors">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        
-        {/* Header */}
-        <div className="text-center max-w-3xl mx-auto space-y-4">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 text-xs font-semibold uppercase tracking-wider">
-            <Sparkles className="w-3.5 h-3.5" />
-            <span>Ecosystem Impact</span>
+    <section id="benefits" className="relative py-20 sm:py-28 bg-section-alt overflow-hidden">
+      {/* Background orbs */}
+      <div className="orb orb-teal   w-[500px] h-[500px] top-[20%] right-[-10%] opacity-22" />
+      <div className="orb orb-emerald w-[400px] h-[400px] bottom-[5%] left-[-5%]  opacity-22" />
+
+      <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+
+        {/* Section Header */}
+        <motion.div {...FV()} className="text-center max-w-3xl mx-auto space-y-4 mb-14 sm:mb-20">
+          <div className="flex justify-center">
+            <div className="pill-badge pill-emerald flex items-center gap-2">
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>Ecosystem Impact</span>
+            </div>
           </div>
-          <h2 className="text-3xl sm:text-5xl font-extrabold text-heading tracking-tight">
-            Quantifiable <span className="text-transparent bg-clip-text bg-gradient-to-r from-emerald-500 via-teal-400 to-cyan-500">Benefits</span> for All Partners
+          <h2 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold text-heading tracking-tight leading-tight">
+            Quantifiable <span className="text-gradient-vivid">Impact &amp; Benefits</span>
           </h2>
           <p className="text-subtext text-base sm:text-lg">
-            Delivering measurable value across employability, recruitment, academic research, and institutional growth.
+            Empowering every stakeholder in the academia-industry bridge with verified, measurable outcomes.
           </p>
-        </div>
+        </motion.div>
 
-        {/* Metric Cards Grid */}
-        <div className="mt-16 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-          {benefits.map((b) => {
+        {/* 4 Cards Grid */}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+          {benefits.map((b, idx) => {
             const Icon = b.icon;
             return (
-              <div
+              <motion.div
                 key={b.title}
-                className="glass-panel glass-panel-hover rounded-3xl p-6 border border-slate-200 dark:border-white/10 space-y-4 relative overflow-hidden group shadow-sm"
+                {...FV(idx * 0.1)}
+                className="card-neon !p-6 flex flex-col justify-between group transition-all duration-300 relative overflow-hidden"
+                style={{
+                  borderColor: `${b.color}25`,
+                }}
               >
-                <div className={`w-12 h-12 rounded-2xl bg-gradient-to-br ${b.color} p-0.5 shadow-md`}>
-                  <div className="w-full h-full bg-[#0B0F19] dark:bg-[#0B0F19] light:bg-white rounded-[14px] flex items-center justify-center">
-                    <Icon className="w-6 h-6 text-blue-400 dark:text-white group-hover:scale-110 transition-transform" />
+                {/* Glowing subtle hover backdrop */}
+                <div
+                  className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none"
+                  style={{
+                    background: `radial-gradient(circle at top left, ${b.color}15, transparent 70%)`,
+                  }}
+                />
+
+                <div className="space-y-5 relative z-10">
+                  {/* Top row with icon and stakeholder pill */}
+                  <div className="flex items-center justify-between">
+                    <div
+                      className="w-11 h-11 rounded-2xl flex items-center justify-center transition-transform duration-300 group-hover:scale-110"
+                      style={{
+                        background: `${b.color}18`,
+                        border: `1px solid ${b.color}35`,
+                        boxShadow: `0 0 15px ${b.color}20`,
+                      }}
+                    >
+                      <Icon className="w-5 h-5" style={{ color: b.color }} />
+                    </div>
+                    <span className={`pill-badge ${b.badgeCls}`}>
+                      {b.stakeholder}
+                    </span>
+                  </div>
+
+                  {/* Metric Display */}
+                  <div>
+                    <div
+                      className="text-4xl font-black tracking-tight"
+                      style={{ color: b.color }}
+                    >
+                      {b.metric}
+                    </div>
+                    <div className="text-xs font-mono uppercase tracking-wider text-slate-400 mt-0.5">
+                      {b.metricLabel}
+                    </div>
+                  </div>
+
+                  <div>
+                    <h3 className="text-lg font-bold text-white group-hover:text-cyan-300 transition-colors">
+                      {b.title}
+                    </h3>
+                    <p className="text-xs sm:text-sm text-slate-300 leading-relaxed mt-2">
+                      {b.description}
+                    </p>
+                  </div>
+
+                  {/* Highlights */}
+                  <div className="space-y-1.5 pt-2 border-t border-white/5">
+                    {b.highlights.map((point) => (
+                      <div key={point} className="flex items-center gap-2 text-xs text-slate-400">
+                        <CheckCircle2 className="w-3.5 h-3.5 flex-shrink-0" style={{ color: b.color }} />
+                        <span>{point}</span>
+                      </div>
+                    ))}
                   </div>
                 </div>
 
-                <div>
-                  <span className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider">{b.stakeholder}</span>
-                  <h3 className="text-xl font-bold text-heading group-hover:text-emerald-600 transition-colors">{b.title}</h3>
-                </div>
-
-                <p className="text-xs text-subtext leading-relaxed">
-                  {b.description}
-                </p>
-              </div>
+                {/* Bottom colored laser strip */}
+                <div
+                  className="h-1 w-full rounded-full mt-6 opacity-40 group-hover:opacity-100 transition-opacity duration-300"
+                  style={{ background: `linear-gradient(90deg, ${b.color}, transparent)` }}
+                />
+              </motion.div>
             );
           })}
         </div>

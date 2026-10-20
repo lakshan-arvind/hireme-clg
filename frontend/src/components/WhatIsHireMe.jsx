@@ -1,118 +1,133 @@
 import React from 'react';
-import { Target, Cpu, Building2, BarChart3, CheckCircle, Sparkles, Layers } from 'lucide-react';
+import { motion } from 'framer-motion';
+import { Cpu, Target, Building2, BarChart3, CheckCircle, Sparkles } from 'lucide-react';
+
+const FV = (delay = 0) => ({
+  initial: { opacity: 0, y: 24 },
+  whileInView: { opacity: 1, y: 0 },
+  viewport: { once: true, margin: '-60px' },
+  transition: { duration: 0.6, delay, ease: [0.22, 1, 0.36, 1] },
+});
+
+const pillars = [
+  {
+    icon: Cpu,
+    accentColor: '#34D399',
+    badgeCls: 'pill-emerald',
+    label: 'AI Intelligence',
+    title: 'AI Skill-to-Opportunity Engine',
+    description: "Our neural engine automatically parses resumes, analyses skill matrices, and maps each student's strengths against live employer requirements — generating precise gap reports in seconds.",
+    points: ['AI Resume Parsing', 'Skill Taxonomy Matching', 'Priority Gap Scoring'],
+  },
+  {
+    icon: Target,
+    accentColor: '#67E8F9',
+    badgeCls: 'pill-cyan',
+    label: 'Assessment',
+    title: 'Holistic Skill Assessment',
+    description: 'Standardised assessments covering technical coding, aptitude, domain knowledge, and soft skills — resulting in a verified digital skill profile recruiters actually trust.',
+    points: ['Technical & Aptitude Quizzes', 'Soft Skill Evaluation', 'Verified Skill Badges'],
+  },
+  {
+    icon: Building2,
+    accentColor: '#F9A8D4',
+    badgeCls: 'pill-pink',
+    label: 'Ecosystem',
+    title: 'Academia–Industry Bridge',
+    description: 'HireMe directly connects students with top companies for jobs, internships, apprenticeships, live projects, industry workshops, and expert mentorship sessions.',
+    points: ['Live Real-World Projects', 'Industry Mentorship', 'Apprenticeships & Jobs'],
+  },
+  {
+    icon: BarChart3,
+    accentColor: '#6EE7B7',
+    badgeCls: 'pill-emerald',
+    label: 'Analytics',
+    title: 'Institutional Skill Analytics',
+    description: 'Colleges and universities get real-time dashboards tracking cohort skill levels, common gaps, internship engagement, and placement readiness — enabling data-driven curriculum decisions.',
+    points: ['Placement Readiness Scores', 'Curriculum Feedback Loop', 'Industry Demand Trends'],
+  },
+];
 
 export default function WhatIsHireMe() {
-  const pillars = [
-    {
-      icon: Cpu,
-      color: 'from-blue-500 to-indigo-600',
-      title: 'AI Skill-to-Opportunity Engine',
-      description: 'Automatically analyzes student resumes, assessment scores, and career goals to compute precise skill gaps and match candidates with high-fit industry roles.',
-      highlights: ['AI Resume Parsing', 'Taxonomy Matching', 'Skill-Gap Identification']
-    },
-    {
-      icon: Target,
-      color: 'from-indigo-500 to-purple-600',
-      title: 'Holistic Skill Assessment',
-      description: 'Provides standardized technical, aptitude, domain-specific, and soft-skill assessments to create verified skill profiles trusted by recruiters.',
-      highlights: ['Aptitude & Technical Tests', 'Soft Skill Evaluation', 'Verified Skill Badges']
-    },
-    {
-      icon: Building2,
-      color: 'from-purple-500 to-cyan-500',
-      title: 'Academia–Industry Ecosystem',
-      description: 'Connects students directly with top companies for jobs, internships, apprenticeships, live projects, industry workshops, and expert mentorship.',
-      highlights: ['Live Real-World Projects', 'Industry Mentorship', 'Apprenticeships & Jobs']
-    },
-    {
-      icon: BarChart3,
-      color: 'from-cyan-500 to-emerald-500',
-      title: 'Institutional Analytics',
-      description: 'Equips colleges and universities with real-time dashboards to track student skill levels, common skill gaps, placement readiness, and industry demand.',
-      highlights: ['Placement Readiness Score', 'Curriculum Feedback Loop', 'Regional Demand Trends']
-    }
-  ];
-
   return (
-    <section id="what-is-hireme" className="py-24 relative bg-[#0B0F19] dark:bg-[#0B0F19] light:bg-[#F8FAFC]">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        
-        {/* Header */}
-        <div className="text-center max-w-3xl mx-auto space-y-4">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-500/10 border border-blue-500/20 text-blue-500 dark:text-blue-400 text-xs font-semibold uppercase tracking-wider">
-            <Layers className="w-3.5 h-3.5" />
-            <span>Platform Overview</span>
+    <section id="what-is-hireme" className="relative py-20 sm:py-28 bg-section-alt overflow-hidden">
+      <div className="orb orb-teal    w-[500px] h-[500px] top-[-10%] right-[-8%] opacity-35" />
+      <div className="orb orb-emerald w-[350px] h-[350px] bottom-[0%] left-[-5%]  opacity-22" />
+
+      <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+
+        {/* Section header */}
+        <motion.div {...FV()} className="text-center max-w-3xl mx-auto space-y-4 mb-12 sm:mb-16">
+          <div className="inline-flex items-center gap-2 pill-emerald pill-badge">
+            <Sparkles className="w-3.5 h-3.5" />
+            Platform Overview
           </div>
-          <h2 className="text-3xl sm:text-5xl font-extrabold text-slate-900 dark:text-white tracking-tight">
-            What is <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-500 via-indigo-500 to-cyan-500">HireMe</span>?
+          <h2 className="text-3xl sm:text-4xl lg:text-5xl font-black text-white tracking-tight">
+            What is <span className="text-gradient-vivid">HireMe</span>?
           </h2>
-          <p className="text-slate-600 dark:text-slate-300 text-base sm:text-lg leading-relaxed">
-            HireMe is a centralized, end-to-end digital ecosystem that unites Students, Industry Employers, Academicians, and Educational Institutions to solve employability challenges through intelligent AI technology.
+          <p className="text-slate-400 text-base sm:text-lg leading-relaxed">
+            A centralised end-to-end ecosystem uniting students, employers, academicians, and institutions — powered by AI to solve the skills-to-employment challenge.
           </p>
-        </div>
+        </motion.div>
 
-        {/* 4 Pillars Grid */}
-        <div className="mt-16 grid grid-cols-1 md:grid-cols-2 gap-8 card-3d-perspective">
-          {pillars.map((pillar, idx) => (
-            <div
-              key={pillar.title}
-              className="glass-panel glass-panel-hover rounded-3xl p-8 border border-slate-200 dark:border-white/10 space-y-6 relative overflow-hidden group shadow-lg"
-            >
-              {/* Top Accent Gradient */}
-              <div className={`absolute top-0 left-0 right-0 h-1 bg-gradient-to-r ${pillar.color}`} />
+        {/* Pillar cards */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
+          {pillars.map((p, i) => {
+            const Icon = p.icon;
+            return (
+              <motion.div key={p.title} {...FV(i * 0.08)} className="neon-card group relative overflow-hidden">
+                {/* Top accent line */}
+                <div className="absolute top-0 left-0 right-0 h-[2px] rounded-t-2xl transition-opacity duration-500"
+                  style={{ background: `linear-gradient(90deg, transparent, ${p.accentColor}, transparent)`, opacity: 0.6 }} />
 
-              <div className="flex items-start justify-between">
-                <div className={`w-14 h-14 rounded-2xl bg-gradient-to-br ${pillar.color} p-0.5 shadow-lg`}>
-                  <div className="w-full h-full bg-[#0B0F19] dark:bg-[#0B0F19] light:bg-white rounded-[14px] flex items-center justify-center">
-                    <pillar.icon className="w-7 h-7 text-blue-400 dark:text-white group-hover:scale-110 transition-transform" />
+                <div className="flex items-start gap-4 mb-4">
+                  <div
+                    className="w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0 transition-all duration-300 group-hover:scale-110"
+                    style={{ background: `${p.accentColor}12`, border: `1px solid ${p.accentColor}30` }}
+                  >
+                    <Icon className="w-5 h-5" style={{ color: p.accentColor }} />
+                  </div>
+                  <div className="min-w-0">
+                    <div className={`${p.badgeCls} pill-badge mb-1`}>{p.label}</div>
+                    <h3 className="text-base sm:text-lg font-bold text-white leading-snug">{p.title}</h3>
                   </div>
                 </div>
-                <span className="text-3xl font-black text-slate-300 dark:text-slate-800 font-heading">0{idx + 1}</span>
-              </div>
 
-              <div className="space-y-2">
-                <h3 className="text-xl font-bold text-slate-900 dark:text-white group-hover:text-blue-500 transition-colors">
-                  {pillar.title}
-                </h3>
-                <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-                  {pillar.description}
-                </p>
-              </div>
+                <p className="text-sm text-slate-500 leading-relaxed mb-4">{p.description}</p>
 
-              <div className="pt-4 border-t border-slate-200 dark:border-white/10 flex flex-wrap gap-2">
-                {pillar.highlights.map((item) => (
-                  <span
-                    key={item}
-                    className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 text-xs font-medium text-slate-700 dark:text-slate-300"
-                  >
-                    <CheckCircle className="w-3.5 h-3.5 text-blue-500" />
-                    {item}
-                  </span>
-                ))}
+                <div className="border-t border-white/5 pt-4 flex flex-wrap gap-2">
+                  {p.points.map((pt) => (
+                    <span key={pt} className="inline-flex items-center gap-1.5 text-[11px] text-slate-500 font-medium">
+                      <CheckCircle className="w-3 h-3 flex-shrink-0" style={{ color: p.accentColor }} />
+                      {pt}
+                    </span>
+                  ))}
+                </div>
+              </motion.div>
+            );
+          })}
+        </div>
+
+        {/* Vision banner */}
+        <motion.div {...FV(0.3)} className="mt-8 sm:mt-10 relative rounded-2xl p-6 sm:p-8 overflow-hidden"
+          style={{ background: 'rgba(16,185,129,0.06)', border: '1px solid rgba(16,185,129,0.16)' }}>
+          <div className="absolute inset-0 bg-grid-faint opacity-40" />
+          <div className="relative z-10 flex flex-col sm:flex-row items-center justify-between gap-5 text-center sm:text-left">
+            <div className="space-y-1.5 max-w-2xl">
+              <div className="flex items-center justify-center sm:justify-start gap-2 text-emerald-400 text-sm font-bold">
+                <Sparkles className="w-4 h-4" /> Beyond Traditional Job Portals
               </div>
+              <p className="text-sm text-slate-400 leading-relaxed">
+                Unlike static job boards, HireMe drives a continuous AI-guided pathway:{' '}
+                <span className="text-emerald-300 font-semibold">Assess → Identify → Learn → Build → Experience → Prepare → Match → Recruit → Get Placed</span>
+              </p>
             </div>
-          ))}
-        </div>
-
-        {/* Vision Statement Banner */}
-        <div className="mt-16 glass-panel rounded-3xl p-8 border border-blue-500/20 bg-gradient-to-r from-blue-500/5 via-indigo-500/5 to-purple-500/5 text-center sm:text-left flex flex-col sm:flex-row items-center justify-between gap-6 shadow-xl">
-          <div className="space-y-2 max-w-2xl">
-            <h4 className="text-xl font-bold text-slate-900 dark:text-white flex items-center justify-center sm:justify-start gap-2">
-              <Sparkles className="w-5 h-5 text-cyan-500" />
-              <span>Beyond Traditional Job Portals</span>
-            </h4>
-            <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-              Unlike conventional job portals that only list static vacancies, HireMe drives a continuous 10-step developmental pathway: <span className="text-blue-500 dark:text-blue-300 font-bold">Assess → Identify → Learn → Build → Experience → Prepare → Match → Recruit → Get Placed</span>.
-            </p>
+            <a href="#how-it-works"
+              className="btn-neon !px-6 !py-3 !text-sm !rounded-xl whitespace-nowrap flex-shrink-0">
+              Explore Workflow →
+            </a>
           </div>
-          <a
-            href="#how-it-works"
-            className="px-6 py-3 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs sm:text-sm font-bold tracking-wide shadow-lg shadow-blue-600/30 transition-all whitespace-nowrap"
-          >
-            Explore AI Workflow →
-          </a>
-        </div>
-
+        </motion.div>
       </div>
     </section>
   );

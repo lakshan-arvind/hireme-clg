@@ -10,7 +10,17 @@ from app.database import db
 
 def _resume_bytes():
     doc = Document()
-    doc.add_paragraph("Python React Machine Learning FastAPI Docker experience")
+    for line in [
+        "Priya Nair",
+        "priya.nair@example.com | +91 98765 43210",
+        "Education",
+        "B.Tech Computer Science, ABC Institute of Technology, 2022 - 2026, CGPA 8.4",
+        "Skills",
+        "Python, React, Machine Learning, FastAPI, Docker",
+        "Projects",
+        "Built a placement portal with React and FastAPI",
+    ]:
+        doc.add_paragraph(line)
     buf = BytesIO()
     doc.save(buf)
     return buf.getvalue()
@@ -39,6 +49,30 @@ def _student_token(client):
     )
     assert res.status_code == 200
     return res.json()["access_token"]
+
+
+def test_skill_analysis_rejects_non_resume(client):
+    token = _student_token(client)
+    headers = {"Authorization": f"Bearer {token}"}
+    session_id = client.post("/api/v1/skill-analysis/sessions", headers=headers).json()["session_id"]
+    client.patch(
+        f"/api/v1/skill-analysis/sessions/{session_id}/interests",
+        headers=headers,
+        json={"interests": ["Cloud & DevOps"], "target_roles": []},
+    )
+
+    doc = Document()
+    doc.add_paragraph("Chapter 1: Introduction to Thermodynamics. Heat flows from hot bodies to cold bodies.")
+    buf = BytesIO()
+    doc.save(buf)
+    files = {"file": ("resume.docx", buf.getvalue(), "application/vnd.openxmlformats-officedocument.wordprocessingml.document")}
+    up = client.post(f"/api/v1/skill-analysis/sessions/{session_id}/resume", headers=headers, files=files)
+    assert up.status_code == 422
+    assert "resume" in up.json()["detail"].lower()
+
+    session = client.get(f"/api/v1/skill-analysis/sessions/{session_id}", headers=headers).json()
+    assert session["step"] == "resume"
+    assert session["has_resume"] is False
 
 
 def test_skill_analysis_flow(client):

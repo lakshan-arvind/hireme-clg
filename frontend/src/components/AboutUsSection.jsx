@@ -1,71 +1,165 @@
 import React from 'react';
-import { Target, Rocket, Globe } from 'lucide-react';
+import { motion } from 'framer-motion';
+import { Target, Rocket, Globe, Shield, Sparkles, Award, Users } from 'lucide-react';
+
+const FV = (delay = 0) => ({
+  initial: { opacity: 0, y: 24 },
+  whileInView: { opacity: 1, y: 0 },
+  viewport: { once: true, margin: '-60px' },
+  transition: { duration: 0.6, delay, ease: [0.22, 1, 0.36, 1] },
+});
 
 export default function AboutUsSection() {
+  const partners = [
+    { name: 'TECHCORP AI', role: 'Enterprise Hiring Partner' },
+    { name: 'CLOUDSCALE SYSTEMS', role: 'Infrastructure Partner' },
+    { name: 'DATAGENIX LABS', role: 'AI Assessment Sponsor' },
+    { name: 'NEXUS COGNITIVE', role: 'Curriculum Advisory' },
+    { name: 'INSTITUTE ALLIANCE', role: '350+ Member Universities' },
+  ];
+
+  const values = [
+    {
+      icon: Shield,
+      title: 'Cryptographic Integrity',
+      desc: 'All assessment scores and portfolio artifacts are tamper-proof and verifiable by third parties.',
+    },
+    {
+      icon: Users,
+      title: 'Merit-First Access',
+      desc: 'Democratizing career opportunities for students across tier-1, tier-2, and tier-3 institutions equally.',
+    },
+    {
+      icon: Award,
+      title: 'Actionable Transparency',
+      desc: 'No vague rejections. Students get precise skill-gap diagnostics and clear improvement pathways.',
+    },
+  ];
+
   return (
-    <section id="about-us" className="py-24 relative bg-section-main transition-colors">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        
-        {/* Header */}
-        <div className="text-center max-w-3xl mx-auto space-y-4">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-500/10 border border-blue-500/20 text-blue-600 dark:text-blue-400 text-xs font-semibold uppercase tracking-wider">
-            <Globe className="w-3.5 h-3.5" />
-            <span>About Us</span>
+    <section id="about-us" className="relative py-20 sm:py-28 bg-section-main overflow-hidden">
+      {/* Background orbs */}
+      <div className="orb orb-emerald w-[500px] h-[500px] top-[10%] left-[-10%] opacity-22" />
+      <div className="orb orb-teal    w-[400px] h-[400px] bottom-[10%] right-[-5%]  opacity-20" />
+
+      <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+
+        {/* Section Header */}
+        <motion.div {...FV()} className="text-center max-w-3xl mx-auto space-y-4 mb-14 sm:mb-20">
+          <div className="flex justify-center">
+            <div className="pill-badge pill-emerald flex items-center gap-2">
+              <Globe className="w-3.5 h-3.5" />
+              <span>About HireMe</span>
+            </div>
           </div>
-          <h2 className="text-3xl sm:text-5xl font-extrabold text-heading tracking-tight">
-            Building the Next-Gen <br className="hidden sm:inline" />
-            <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-600 via-indigo-600 to-cyan-500 dark:from-blue-400 dark:via-indigo-300 dark:to-cyan-400">
-              Academia–Industry Ecosystem
-            </span>
+          <h2 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold text-heading tracking-tight leading-tight">
+            Building the Next-Generation <br className="hidden sm:inline" />
+            <span className="text-gradient-vivid">Academia–Industry Ecosystem</span>
           </h2>
           <p className="text-subtext text-base sm:text-lg">
-            Our mission is to empower every student with transparent skill metrics, verified industry opportunities, and continuous career growth pathways.
+            Our purpose is to bridge the historical gap between academic learning and industry requisites through objective AI measurement and verified career pathways.
           </p>
-        </div>
+        </motion.div>
 
         {/* Vision & Mission Grid */}
-        <div className="mt-16 grid grid-cols-1 md:grid-cols-2 gap-8">
-          
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-8 mb-16">
+
           {/* Vision */}
-          <div className="glass-panel rounded-3xl p-8 border border-slate-300 dark:border-blue-500/30 space-y-4 shadow-xl">
-            <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-blue-500 to-indigo-600 p-0.5">
-              <div className="w-full h-full bg-[#0B0F19] dark:bg-[#0B0F19] light:bg-white rounded-[14px] flex items-center justify-center">
-                <Target className="w-6 h-6 text-blue-500 dark:text-blue-400" />
-              </div>
+          <motion.div
+            {...FV(0.1)}
+            className="card-neon !p-8 sm:!p-10 space-y-5 border border-cyan-500/25 relative overflow-hidden"
+          >
+            <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-cyan-400 to-blue-500" />
+            <div
+              className="w-12 h-12 rounded-2xl flex items-center justify-center"
+              style={{
+                background: 'rgba(6,182,212,0.15)',
+                border: '1px solid rgba(6,182,212,0.3)',
+                boxShadow: '0 0 20px rgba(6,182,212,0.25)',
+              }}
+            >
+              <Target className="w-6 h-6 text-cyan-400" />
             </div>
-            <h3 className="text-2xl font-bold text-heading">Our Vision</h3>
-            <p className="text-sm text-subtext leading-relaxed">
-              To create a friction-free national and global network where academic learning seamlessly translates into verified employability, enabling students to realize their full career potential regardless of geographical background.
+
+            <div>
+              <span className="pill-badge pill-cyan mb-2 inline-flex">Long-Term Vision</span>
+              <h3 className="text-2xl font-bold text-white">Frictionless Global Employability</h3>
+            </div>
+
+            <p className="text-slate-300 text-sm sm:text-base leading-relaxed">
+              To establish a friction-free national and global network where academic education translates directly into verified corporate employability — enabling every student to realize their peak career potential regardless of geographic location or institutional tier.
             </p>
-          </div>
+          </motion.div>
 
           {/* Mission */}
-          <div className="glass-panel rounded-3xl p-8 border border-slate-300 dark:border-purple-500/30 space-y-4 shadow-xl">
-            <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-purple-500 to-cyan-500 p-0.5">
-              <div className="w-full h-full bg-[#0B0F19] dark:bg-[#0B0F19] light:bg-white rounded-[14px] flex items-center justify-center">
-                <Rocket className="w-6 h-6 text-purple-500 dark:text-purple-400" />
-              </div>
+          <motion.div
+            {...FV(0.2)}
+            className="card-neon !p-8 sm:!p-10 space-y-5 border border-emerald-500/20 relative overflow-hidden"
+          >
+            <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-emerald-500 to-teal-400" />
+            <div
+              className="w-12 h-12 rounded-2xl flex items-center justify-center"
+              style={{
+                background: 'rgba(16,185,129,0.15)',
+                border: '1px solid rgba(16,185,129,0.3)',
+                boxShadow: '0 0 20px rgba(16,185,129,0.2)',
+              }}
+            >
+              <Rocket className="w-6 h-6 text-emerald-400" />
             </div>
-            <h3 className="text-2xl font-bold text-heading">Our Core Mission</h3>
-            <p className="text-sm text-subtext leading-relaxed">
-              To leverage AI technology to measure student technical skills objectively, eliminate wasteful recruitment delays for employers, provide faculty with corporate research exposure, and give universities actionable placement analytics.
+
+            <div>
+              <span className="pill-badge pill-emerald mb-2 inline-flex">Operational Mission</span>
+              <h3 className="text-2xl font-bold text-white">Objective AI Verification Engine</h3>
+            </div>
+
+            <p className="text-slate-300 text-sm sm:text-base leading-relaxed">
+              To deploy state-of-the-art NLP and multimodal intelligence that accurately benchmarks student technical competencies, eliminates wasteful recruiting cycles for employers, empowers faculty with live industrial projects, and equips university leadership with real-time placement analytics.
             </p>
-          </div>
+          </motion.div>
 
         </div>
 
-        {/* Marquee Banner */}
-        <div className="mt-16 pt-10 border-t border-slate-200 dark:border-white/10 text-center space-y-6">
-          <div className="text-xs font-semibold text-subtext uppercase tracking-widest">
-            Collaborating with Leading Universities & Enterprise Tech Partners
+        {/* 3 Core Pillars */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-16">
+          {values.map((v, i) => {
+            const Icon = v.icon;
+            return (
+              <motion.div
+                key={v.title}
+                {...FV(0.1 + i * 0.1)}
+                className="p-6 rounded-2xl bg-[#080B18] border border-white/5 space-y-3"
+              >
+                <div className="w-9 h-9 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center text-cyan-400">
+                  <Icon className="w-4 h-4" />
+                </div>
+                <h4 className="text-base font-bold text-white">{v.title}</h4>
+                <p className="text-xs text-slate-400 leading-relaxed">{v.desc}</p>
+              </motion.div>
+            );
+          })}
+        </div>
+
+        {/* Partner Ticker / Logos */}
+        <div className="pt-10 border-t border-white/5 text-center space-y-6">
+          <div className="text-xs font-mono uppercase tracking-widest text-slate-400">
+            Trusted by Forward-Thinking Enterprise Tech Partners &amp; Universities
           </div>
-          
-          <div className="flex flex-wrap items-center justify-center gap-8 sm:gap-12 opacity-70 text-slate-500 font-heading font-extrabold text-lg sm:text-xl tracking-wider">
-            <span>TECHCORP</span>
-            <span>CLOUDSCALE</span>
-            <span>DATAGENIX</span>
-            <span>NEXUS AI</span>
-            <span>INSTITUTE LABS</span>
+
+          <div className="flex flex-wrap items-center justify-center gap-6 sm:gap-10">
+            {partners.map((p) => (
+              <div
+                key={p.name}
+                className="px-5 py-3 rounded-2xl bg-white/[0.02] border border-white/5 hover:border-emerald-500/25 transition-colors text-center"
+              >
+                <span className="font-heading font-extrabold text-sm sm:text-base text-slate-200 tracking-wider block">
+                  {p.name}
+                </span>
+                <span className="text-[10px] text-slate-400 font-mono block mt-0.5">
+                  {p.role}
+                </span>
+              </div>
+            ))}
           </div>
         </div>
 

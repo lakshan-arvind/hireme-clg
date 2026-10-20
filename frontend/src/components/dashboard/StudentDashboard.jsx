@@ -237,11 +237,11 @@ export default function StudentDashboard({ theme, onToggleTheme }) {
         {/* Logo */}
         <div className="flex items-center justify-between px-5 py-4 border-b border-slate-200 dark:border-white/8 flex-shrink-0">
           <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-lg bg-gradient-to-tr from-blue-600 to-cyan-400 flex items-center justify-center">
+            <div className="w-8 h-8 rounded-lg bg-gradient-to-tr from-emerald-600 to-teal-400 flex items-center justify-center">
               <Sparkles className="w-4 h-4 text-white" />
             </div>
             <span className="font-extrabold text-lg tracking-tight text-heading">
-              Hire<span className="text-blue-500">Me</span>
+              Hire<span className="text-emerald-500">Me</span>
             </span>
           </div>
           <button onClick={() => setSidebarOpen(false)} className="lg:hidden text-subtext hover:text-heading p-1">
@@ -251,8 +251,8 @@ export default function StudentDashboard({ theme, onToggleTheme }) {
 
         {/* User Card */}
         <div className="px-4 py-3 border-b border-slate-200 dark:border-white/8 flex-shrink-0">
-          <div className="flex items-center gap-3 p-2.5 rounded-xl bg-gradient-to-r from-blue-500/10 to-cyan-500/10 border border-blue-500/15">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-500 to-cyan-500 flex items-center justify-center text-white font-bold text-xs flex-shrink-0">
+          <div className="flex items-center gap-3 p-2.5 rounded-xl bg-gradient-to-r from-emerald-500/8 to-teal-500/8 border border-emerald-500/12">
+            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-600 to-teal-500 flex items-center justify-center text-white font-bold text-xs flex-shrink-0">
               {initials}
             </div>
             <div className="min-w-0">
@@ -280,10 +280,10 @@ export default function StudentDashboard({ theme, onToggleTheme }) {
                       className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm font-semibold transition-all group
                         ${isActive
                           ? item.highlight
-                            ? 'bg-gradient-to-r from-blue-600 to-cyan-500 text-white shadow-lg shadow-blue-500/20'
-                            : 'bg-blue-600 text-white shadow-lg shadow-blue-600/20'
+                            ? 'bg-gradient-to-r from-emerald-600 to-teal-500 text-white shadow-lg shadow-emerald-500/20'
+                            : 'bg-emerald-600 text-white shadow-lg shadow-emerald-600/18'
                           : item.highlight
-                            ? 'text-blue-500 dark:text-blue-400 hover:bg-blue-500/10'
+                            ? 'text-emerald-500 dark:text-emerald-400 hover:bg-emerald-500/8'
                             : 'text-subtext hover:text-heading hover:bg-slate-100 dark:hover:bg-white/5'
                         }`}
                     >
@@ -339,7 +339,7 @@ export default function StudentDashboard({ theme, onToggleTheme }) {
               <div className="hidden sm:flex items-center gap-1.5 text-xs text-subtext">
                 <span>HireMe</span>
                 <ChevronRight className="w-3 h-3" />
-                <span className="text-blue-500 font-medium">{PAGE_TITLES[currentPage]}</span>
+                <span className="text-emerald-500 font-medium">{PAGE_TITLES[currentPage]}</span>
               </div>
             </div>
           </div>
@@ -357,7 +357,7 @@ export default function StudentDashboard({ theme, onToggleTheme }) {
             {/* Theme */}
             {onToggleTheme && (
               <button onClick={onToggleTheme} className="p-2 rounded-xl glass-panel border border-slate-200 dark:border-white/10 transition-all">
-                {theme === 'dark' ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-indigo-600" />}
+                {theme === 'dark' ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-slate-600" />}
               </button>
             )}
 
@@ -380,7 +380,7 @@ export default function StudentDashboard({ theme, onToggleTheme }) {
                 onClick={() => setUserMenuOpen(v => !v)}
                 className="flex items-center gap-2 px-3 py-2 rounded-xl glass-panel border border-slate-200 dark:border-white/10 hover:bg-slate-100 dark:hover:bg-white/5 transition-all"
               >
-                <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-blue-500 to-cyan-500 flex items-center justify-center text-white font-bold text-xs">
+                <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-emerald-600 to-teal-500 flex items-center justify-center text-white font-bold text-xs">
                   {initials}
                 </div>
                 <span className="hidden sm:block text-sm font-semibold text-heading truncate max-w-[100px]">

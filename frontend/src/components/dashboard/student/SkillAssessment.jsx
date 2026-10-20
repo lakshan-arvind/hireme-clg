@@ -50,6 +50,7 @@ export default function SkillAssessment({ setCurrentPage }) {
   const [report, setReport] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [resumeError, setResumeError] = useState('');
   const [listening, setListening] = useState(false);
   const recognitionRef = useRef(null);
 
@@ -131,21 +132,24 @@ export default function SkillAssessment({ setCurrentPage }) {
     }
   };
 
-  const onResumeUpload = async (e) => {
-    const file = e.target.files?.[0];
+  const onResumeUpload = async (file) => {
     const err = validateFile(file, { allowedTypes: ['pdf', 'doc', 'docx'] });
     if (err) {
-      setError(err);
+      setResumeError(err);
       return;
     }
     setLoading(true);
     setError('');
+    setResumeError('');
+    let uploaded = false;
     try {
       const res = await uploadSessionResume(sessionId, file);
+      uploaded = true;
       setResumeSkills(res.parsed_skills || []);
       await buildAssessment();
     } catch (ex) {
-      setError(ex.message);
+      if (uploaded) setError(ex.message);
+      else setResumeError(ex.message || 'Could not process this file. Please upload your correct resume.');
     } finally {
       setLoading(false);
     }
@@ -154,12 +158,16 @@ export default function SkillAssessment({ setCurrentPage }) {
   const skipWithExistingResume = async () => {
     setLoading(true);
     setError('');
+    setResumeError('');
+    let loaded = false;
     try {
       const res = await useExistingResume(sessionId);
+      loaded = true;
       setResumeSkills(res.parsed_skills || []);
       await buildAssessment();
     } catch (ex) {
-      setError(ex.message);
+      if (loaded) setError(ex.message);
+      else setResumeError(ex.message);
     } finally {
       setLoading(false);
     }
@@ -293,6 +301,7 @@ export default function SkillAssessment({ setCurrentPage }) {
             onExisting={skipWithExistingResume}
             loading={loading}
             skills={resumeSkills}
+            error={resumeError}
           />
         </div>
       )}

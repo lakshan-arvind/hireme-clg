@@ -35,8 +35,8 @@ export default function RoleSelectionPage({ theme, onToggleTheme }) {
     <div className="min-h-screen bg-section-main flex flex-col relative overflow-hidden">
 
       {/* Background glows */}
-      <div className="absolute top-0 left-1/4 w-96 h-96 bg-blue-600/10 rounded-full blur-[120px] pointer-events-none" />
-      <div className="absolute bottom-0 right-1/4 w-80 h-80 bg-purple-600/10 rounded-full blur-[100px] pointer-events-none" />
+      <div className="absolute top-0 left-1/4 w-96 h-96 bg-emerald-600/10 rounded-full blur-[120px] pointer-events-none" />
+      <div className="absolute bottom-0 right-1/4 w-80 h-80 bg-teal-600/10 rounded-full blur-[100px] pointer-events-none" />
 
       {/* Header */}
       <header className="relative z-10 flex items-center justify-between px-6 py-5 max-w-7xl mx-auto w-full">
@@ -57,15 +57,15 @@ export default function RoleSelectionPage({ theme, onToggleTheme }) {
             >
               {theme === 'dark'
                 ? <Sun className="w-4 h-4 text-amber-400" />
-                : <Moon className="w-4 h-4 text-indigo-600" />}
+                : <Moon className="w-4 h-4 text-slate-600" />}
             </button>
           )}
           <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-lg bg-gradient-to-tr from-blue-600 to-cyan-400 flex items-center justify-center">
+            <div className="w-8 h-8 rounded-lg bg-gradient-to-tr from-emerald-500 to-teal-400 flex items-center justify-center">
               <Sparkles className="w-4 h-4 text-white" />
             </div>
             <span className="font-extrabold text-xl tracking-tight text-heading">
-              Hire<span className="text-blue-500">Me</span>
+              Hire<span className="text-emerald-500">Me</span>
             </span>
           </div>
         </div>
@@ -76,11 +76,11 @@ export default function RoleSelectionPage({ theme, onToggleTheme }) {
 
         {/* Title */}
         <motion.div className="text-center mb-10 max-w-2xl" {...titleMotion}>
-          <span className="inline-block px-4 py-1.5 rounded-full bg-blue-500/10 border border-blue-500/20 text-blue-500 text-xs font-semibold uppercase tracking-widest mb-4">
+          <span className="inline-block px-4 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-500 text-xs font-semibold uppercase tracking-widest mb-4">
             Step 1 of 2 — Choose Your Role
           </span>
           <h1 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold text-heading leading-tight mb-4">
-            Who are you on <span className="bg-gradient-to-r from-blue-500 to-cyan-400 bg-clip-text text-transparent">HireMe?</span>
+            Who are you on <span className="bg-gradient-to-r from-emerald-500 to-teal-400 bg-clip-text text-transparent">HireMe?</span>
           </h1>
           <p className="text-subtext text-base sm:text-lg">
             Select your role to access a personalized dashboard built for your goals.
@@ -134,7 +134,7 @@ export default function RoleSelectionPage({ theme, onToggleTheme }) {
                   {role.id !== 'institution-faculty' && (
                     <span
                       onClick={(e) => { e.stopPropagation(); navigate(`/auth/register/${role.id}`); }}
-                      className="text-[11px] font-semibold text-subtext hover:text-blue-500 transition-colors"
+                      className="text-[11px] font-semibold text-subtext hover:text-emerald-500 transition-colors"
                     >
                       Register →
                     </span>
@@ -156,14 +156,14 @@ export default function RoleSelectionPage({ theme, onToggleTheme }) {
           New to HireMe?{' '}
           <button
             onClick={() => navigate('/auth/register/student')}
-            className="text-blue-500 hover:text-blue-400 font-semibold transition-colors"
+            className="text-emerald-500 hover:text-emerald-400 font-semibold transition-colors"
           >
             Create a free account
           </button>
           {' '}or{' '}
           <button
             onClick={() => navigate('/auth/login/student')}
-            className="text-blue-500 hover:text-blue-400 font-semibold transition-colors"
+            className="text-emerald-500 hover:text-emerald-400 font-semibold transition-colors"
           >
             try the demo
           </button>

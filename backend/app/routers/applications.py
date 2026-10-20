@@ -178,8 +178,15 @@ async def upload_application_resume(
     if len(content) > max_bytes:
         raise HTTPException(status_code=400, detail="File too large")
 
+    if not file.filename or not content:
+        raise HTTPException(status_code=400, detail="Please upload your resume file")
+    try:
+        analysis = parse_resume(content, file.filename, target_role=app.get("job_title", "Software Engineer"))
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
     stored = resume_storage.save_resume_file(user["id"], file.filename, content)
-    analysis = parse_resume(content, file.filename, target_role=app.get("job_title", "Software Engineer"))
 
     await db.applications.update_one(
         _app_id_filter(application_id),

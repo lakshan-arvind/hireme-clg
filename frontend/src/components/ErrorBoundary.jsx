@@ -38,7 +38,7 @@ export default class ErrorBoundary extends React.Component {
             )}
             <button
               onClick={this.handleRetry}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-blue-600 text-white font-bold text-sm hover:bg-blue-700"
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-600 text-white font-bold text-sm hover:bg-emerald-700"
             >
               <RefreshCw className="w-4 h-4" /> Try Again
             </button>

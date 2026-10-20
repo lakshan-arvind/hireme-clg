@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+﻿import React, { useEffect, useState } from 'react';
 import { useAuth } from '../../../context/AuthContext';
 import {
   User, GraduationCap, Building2, Award, BookOpen, Briefcase,
@@ -73,7 +73,7 @@ export default function FacultyProfileManager() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
         <div>
           <h1 className="text-2xl font-black text-slate-900 dark:text-white flex items-center gap-2">
-            <GraduationCap className="w-7 h-7 text-indigo-500" /> Faculty Profile Manager
+            <GraduationCap className="w-7 h-7 text-amber-500" /> Faculty Profile Manager
           </h1>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
             Manage your academic credentials, research interests, publications & institutional details
@@ -90,7 +90,7 @@ export default function FacultyProfileManager() {
           )}
           <button
             onClick={handleSave}
-            className="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-sm shadow-lg shadow-indigo-600/30 transition-all flex items-center gap-2"
+            className="px-5 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-bold text-sm shadow-lg shadow-amber-600/30 transition-all flex items-center gap-2"
           >
             <Save className="w-4 h-4" /> Save Changes
           </button>
@@ -113,7 +113,7 @@ export default function FacultyProfileManager() {
               onClick={() => setActiveTab(tab.id)}
               className={`px-4 py-2.5 rounded-xl font-semibold text-xs transition-all flex items-center gap-2 whitespace-nowrap ${
                 isActive
-                  ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/20'
+                  ? 'bg-amber-600 text-white shadow-md shadow-amber-600/30'
                   : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700'
               }`}
             >
@@ -129,7 +129,7 @@ export default function FacultyProfileManager() {
         {activeTab === 'personal' && (
           <div className="p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-6">
             <h2 className="text-base font-bold text-slate-900 dark:text-white border-b border-slate-100 dark:border-slate-800 pb-3 flex items-center gap-2">
-              <Building2 className="w-5 h-5 text-indigo-500" /> Institutional & Personal Details
+              <Building2 className="w-5 h-5 text-amber-500" /> Institutional & Personal Details
             </h2>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -141,7 +141,7 @@ export default function FacultyProfileManager() {
                   type="text"
                   value={faculty.name}
                   onChange={(e) => setFaculty({ ...faculty, name: e.target.value })}
-                  className="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-medium text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500"
+                  className="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-medium text-slate-900 dark:text-white focus:outline-none focus:border-amber-500"
                 />
               </div>
 
@@ -153,7 +153,7 @@ export default function FacultyProfileManager() {
                   type="text"
                   value={faculty.title}
                   onChange={(e) => setFaculty({ ...faculty, title: e.target.value })}
-                  className="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-medium text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500"
+                  className="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-medium text-slate-900 dark:text-white focus:outline-none focus:border-amber-500"
                 />
               </div>
 
@@ -165,7 +165,7 @@ export default function FacultyProfileManager() {
                   type="text"
                   value={faculty.institution}
                   onChange={(e) => setFaculty({ ...faculty, institution: e.target.value })}
-                  className="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-medium text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500"
+                  className="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-medium text-slate-900 dark:text-white focus:outline-none focus:border-amber-500"
                 />
               </div>
 
@@ -177,7 +177,7 @@ export default function FacultyProfileManager() {
                   type="text"
                   value={faculty.department}
                   onChange={(e) => setFaculty({ ...faculty, department: e.target.value })}
-                  className="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-medium text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500"
+                  className="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-medium text-slate-900 dark:text-white focus:outline-none focus:border-amber-500"
                 />
               </div>
 
@@ -201,7 +201,7 @@ export default function FacultyProfileManager() {
                   type="text"
                   value={faculty.phone}
                   onChange={(e) => setFaculty({ ...faculty, phone: e.target.value })}
-                  className="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-medium text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500"
+                  className="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-medium text-slate-900 dark:text-white focus:outline-none focus:border-amber-500"
                 />
               </div>
 
@@ -213,7 +213,7 @@ export default function FacultyProfileManager() {
                   type="text"
                   value={faculty.qualifications}
                   onChange={(e) => setFaculty({ ...faculty, qualifications: e.target.value })}
-                  className="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-medium text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500"
+                  className="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-medium text-slate-900 dark:text-white focus:outline-none focus:border-amber-500"
                 />
               </div>
 
@@ -225,7 +225,7 @@ export default function FacultyProfileManager() {
                   type="text"
                   value={faculty.experience}
                   onChange={(e) => setFaculty({ ...faculty, experience: e.target.value })}
-                  className="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-medium text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500"
+                  className="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-medium text-slate-900 dark:text-white focus:outline-none focus:border-amber-500"
                 />
               </div>
             </div>
@@ -236,7 +236,7 @@ export default function FacultyProfileManager() {
         {activeTab === 'expertise' && (
           <div className="p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-6">
             <h2 className="text-base font-bold text-slate-900 dark:text-white border-b border-slate-100 dark:border-slate-800 pb-3 flex items-center gap-2">
-              <Code2 className="w-5 h-5 text-indigo-500" /> Core Expertise & Domain Skills
+              <Code2 className="w-5 h-5 text-amber-500" /> Core Expertise & Domain Skills
             </h2>
 
             <div className="space-y-4">
@@ -248,7 +248,7 @@ export default function FacultyProfileManager() {
                 {faculty.expertise.map((skill, index) => (
                   <span
                     key={index}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800"
                   >
                     {skill}
                     <button
@@ -274,12 +274,12 @@ export default function FacultyProfileManager() {
                       addArrayItem('expertise', newSkill, setNewSkill);
                     }
                   }}
-                  className="flex-1 px-4 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500"
+                  className="flex-1 px-4 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-900 dark:text-white focus:outline-none focus:border-amber-500"
                 />
                 <button
                   type="button"
                   onClick={() => addArrayItem('expertise', newSkill, setNewSkill)}
-                  className="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-500 transition-colors flex items-center gap-1"
+                  className="px-4 py-2 rounded-xl bg-amber-600 text-white text-xs font-bold hover:bg-amber-500 transition-colors flex items-center gap-1"
                 >
                   <Plus className="w-4 h-4" /> Add Tag
                 </button>
@@ -292,7 +292,7 @@ export default function FacultyProfileManager() {
         {activeTab === 'research' && (
           <div className="p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-6">
             <h2 className="text-base font-bold text-slate-900 dark:text-white border-b border-slate-100 dark:border-slate-800 pb-3 flex items-center gap-2">
-              <BookOpen className="w-5 h-5 text-purple-500" /> Research Interests & Publications
+              <BookOpen className="w-5 h-5 text-amber-500" /> Research Interests & Publications
             </h2>
 
             {/* Metrics */}
@@ -305,7 +305,7 @@ export default function FacultyProfileManager() {
                   type="number"
                   value={faculty.publicationsCount}
                   onChange={(e) => setFaculty({ ...faculty, publicationsCount: parseInt(e.target.value) || 0 })}
-                  className="w-full px-4 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-bold text-indigo-600 dark:text-indigo-400"
+                  className="w-full px-4 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-bold text-amber-600 dark:text-amber-400"
                 />
               </div>
 
@@ -317,7 +317,7 @@ export default function FacultyProfileManager() {
                   type="number"
                   value={faculty.citationsCount}
                   onChange={(e) => setFaculty({ ...faculty, citationsCount: parseInt(e.target.value) || 0 })}
-                  className="w-full px-4 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-bold text-indigo-600 dark:text-indigo-400"
+                  className="w-full px-4 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-bold text-amber-600 dark:text-amber-400"
                 />
               </div>
 
@@ -329,7 +329,7 @@ export default function FacultyProfileManager() {
                   type="number"
                   value={faculty.hIndex}
                   onChange={(e) => setFaculty({ ...faculty, hIndex: parseInt(e.target.value) || 0 })}
-                  className="w-full px-4 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-bold text-indigo-600 dark:text-indigo-400"
+                  className="w-full px-4 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-bold text-amber-600 dark:text-amber-400"
                 />
               </div>
             </div>
@@ -361,12 +361,12 @@ export default function FacultyProfileManager() {
                   placeholder="Add research focus statement..."
                   value={newResearchInterest}
                   onChange={(e) => setNewResearchInterest(e.target.value)}
-                  className="flex-1 px-4 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500"
+                  className="flex-1 px-4 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-900 dark:text-white focus:outline-none focus:border-amber-500"
                 />
                 <button
                   type="button"
                   onClick={() => addArrayItem('researchInterests', newResearchInterest, setNewResearchInterest)}
-                  className="px-4 py-2 rounded-xl bg-purple-600 text-white text-xs font-bold hover:bg-purple-500 transition-colors flex items-center gap-1"
+                  className="px-4 py-2 rounded-xl bg-amber-600 text-white text-xs font-bold hover:bg-amber-500 transition-colors flex items-center gap-1"
                 >
                   <Plus className="w-4 h-4" /> Add Focus
                 </button>
@@ -383,7 +383,7 @@ export default function FacultyProfileManager() {
                 {faculty.publications.map((pub, index) => (
                   <div key={index} className="flex items-start justify-between p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-800 dark:text-slate-200 gap-4">
                     <div className="flex items-start gap-2">
-                      <FileText className="w-4 h-4 text-indigo-500 shrink-0 mt-0.5" />
+                      <FileText className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
                       <span>{pub}</span>
                     </div>
                     <button
@@ -403,12 +403,12 @@ export default function FacultyProfileManager() {
                   placeholder="Paper Title — Journal / Conference (Year)..."
                   value={newPublication}
                   onChange={(e) => setNewPublication(e.target.value)}
-                  className="flex-1 px-4 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500"
+                  className="flex-1 px-4 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-900 dark:text-white focus:outline-none focus:border-amber-500"
                 />
                 <button
                   type="button"
                   onClick={() => addArrayItem('publications', newPublication, setNewPublication)}
-                  className="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-500 transition-colors flex items-center gap-1"
+                  className="px-4 py-2 rounded-xl bg-amber-600 text-white text-xs font-bold hover:bg-amber-500 transition-colors flex items-center gap-1"
                 >
                   <Plus className="w-4 h-4" /> Add Paper
                 </button>
@@ -453,7 +453,7 @@ export default function FacultyProfileManager() {
                   placeholder="Add certification (e.g. AWS Certified Machine Learning)..."
                   value={newCertification}
                   onChange={(e) => setNewCertification(e.target.value)}
-                  className="flex-1 px-4 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500"
+                  className="flex-1 px-4 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-900 dark:text-white focus:outline-none focus:border-amber-500"
                 />
                 <button
                   type="button"
@@ -494,7 +494,7 @@ export default function FacultyProfileManager() {
                   placeholder="Add award / achievement..."
                   value={newAchievement}
                   onChange={(e) => setNewAchievement(e.target.value)}
-                  className="flex-1 px-4 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500"
+                  className="flex-1 px-4 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-900 dark:text-white focus:outline-none focus:border-amber-500"
                 />
                 <button
                   type="button"

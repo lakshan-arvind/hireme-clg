@@ -171,15 +171,15 @@ export default function RegisterPage({ theme, onToggleTheme }) {
         <div className="flex items-center gap-3">
           {onToggleTheme && (
             <button onClick={onToggleTheme} className="p-2.5 rounded-xl glass-panel border border-slate-300 dark:border-white/10 transition-all" aria-label="Toggle theme">
-              {theme === 'dark' ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-indigo-600" />}
+              {theme === 'dark' ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-slate-600" />}
             </button>
           )}
           <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-lg bg-gradient-to-tr from-blue-600 to-cyan-400 flex items-center justify-center">
+            <div className="w-8 h-8 rounded-lg bg-gradient-to-tr from-emerald-500 to-teal-400 flex items-center justify-center">
               <Sparkles className="w-4 h-4 text-white" />
             </div>
             <span className="font-extrabold text-xl tracking-tight text-heading">
-              Hire<span className="text-blue-500">Me</span>
+              Hire<span className="text-emerald-500">Me</span>
             </span>
           </div>
         </div>
@@ -339,7 +339,7 @@ export default function RegisterPage({ theme, onToggleTheme }) {
 
                 <p className="text-center text-sm text-subtext pt-2">
                   Already have an account?{' '}
-                  <Link to={`/auth?role=${role}`} className="text-blue-500 hover:text-blue-400 font-semibold">
+                  <Link to={`/auth?role=${role}`} className="text-emerald-500 hover:text-emerald-400 font-semibold">
                     Sign in
                   </Link>
                 </p>

@@ -2,7 +2,7 @@ import React from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Sparkles, FileText, Upload, Code2, MessageSquare, Brain, ChevronLeft, ChevronRight,
-  Volume2, Mic, MicOff, Loader2, Check
+  Volume2, Mic, MicOff, Loader2, Check, AlertTriangle
 } from 'lucide-react';
 
 const JOB_STEP_META = [
@@ -186,18 +186,59 @@ export function InterestsPicker({ presets, selected, onToggle, custom, onCustom,
   );
 }
 
-export function ResumeDropzone({ onUpload, onExisting, loading, skills }) {
+export function ResumeDropzone({ onUpload, onExisting, loading, skills, error }) {
+  const [dragging, setDragging] = React.useState(false);
+
+  const handleChange = (e) => {
+    const file = e.target.files?.[0];
+    // Reset so picking the same (or a corrected) file again still fires onChange.
+    e.target.value = '';
+    if (file) onUpload(file);
+  };
+
+  const handleDrop = (e) => {
+    e.preventDefault();
+    setDragging(false);
+    if (loading) return;
+    const file = e.dataTransfer.files?.[0];
+    if (file) onUpload(file);
+  };
+
   return (
     <motion.div initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} className="space-y-5">
       <h3 className="text-lg font-extrabold text-heading">Power up with your resume</h3>
-      <label className="group relative flex flex-col items-center justify-center gap-3 p-12 rounded-3xl border-2 border-dashed border-purple-500/30 bg-purple-500/5 cursor-pointer hover:bg-purple-500/10 transition-colors">
+      <label
+        onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
+        onDragLeave={() => setDragging(false)}
+        onDrop={handleDrop}
+        className={`group relative flex flex-col items-center justify-center gap-3 p-12 rounded-3xl border-2 border-dashed transition-colors ${
+          loading ? 'cursor-wait opacity-70' : 'cursor-pointer'
+        } ${
+          error
+            ? 'border-red-500/40 bg-red-500/5 hover:bg-red-500/10'
+            : dragging
+              ? 'border-purple-500 bg-purple-500/15'
+              : 'border-purple-500/30 bg-purple-500/5 hover:bg-purple-500/10'
+        }`}
+      >
         <div className="w-14 h-14 rounded-2xl bg-purple-600/20 flex items-center justify-center group-hover:scale-105 transition-transform">
-          <Upload className="w-7 h-7 text-purple-400" />
+          {loading ? <Loader2 className="w-7 h-7 text-purple-400 animate-spin" /> : <Upload className="w-7 h-7 text-purple-400" />}
         </div>
-        <span className="text-sm font-bold text-heading">Drop resume or click to upload</span>
+        <span className="text-sm font-bold text-heading">
+          {loading ? 'Verifying your resume…' : error ? 'Upload your correct resume' : 'Drop resume or click to upload'}
+        </span>
         <span className="text-xs text-subtext">PDF · DOC · DOCX</span>
-        <input type="file" className="hidden" accept=".pdf,.doc,.docx" onChange={onUpload} />
+        <input type="file" className="hidden" accept=".pdf,.doc,.docx" onChange={handleChange} disabled={loading} />
       </label>
+      {error && (
+        <div role="alert" className="flex items-start gap-2 p-4 rounded-2xl border border-red-500/30 bg-red-500/10">
+          <AlertTriangle className="w-4 h-4 text-red-400 flex-shrink-0 mt-0.5" />
+          <div className="space-y-1">
+            <p className="text-sm font-bold text-red-400">Resume not accepted</p>
+            <p className="text-xs text-subtext">{error}</p>
+          </div>
+        </div>
+      )}
       <button type="button" onClick={onExisting} disabled={loading} className="text-sm text-cyan-400 font-semibold hover:underline">
         Use resume from my profile instead
       </button>

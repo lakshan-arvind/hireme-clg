@@ -163,7 +163,10 @@ async def reanalyze_resume(student_id: str, target_role: str = Query(default="So
         raise HTTPException(status_code=404, detail="Resume file missing on server")
 
     content = file_path.read_bytes()
-    analysis = parse_resume(content, record["original_filename"], target_role=target_role)
+    try:
+        analysis = parse_resume(content, record["original_filename"], target_role=target_role)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
     resume_storage.save_analysis(student_id, analysis)
 
     return {

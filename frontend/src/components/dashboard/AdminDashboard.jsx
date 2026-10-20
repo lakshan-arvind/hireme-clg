@@ -181,7 +181,7 @@ export default function AdminDashboard({ theme, onToggleTheme }) {
           <div className="flex items-center gap-2">
             {onToggleTheme && (
               <button onClick={onToggleTheme} className="p-2 rounded-xl border border-slate-200 dark:border-slate-700">
-                {theme === 'dark' ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-indigo-600" />}
+                {theme === 'dark' ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-slate-600" />}
               </button>
             )}
             <Link to="/admin/notifications" className="relative p-2 rounded-xl border border-slate-200 dark:border-slate-700">

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+﻿import React, { useState } from 'react';
 import {
   BookOpen, Search, Plus, Filter, CheckCircle2, Clock, FileText, Send,
   Bookmark, ChevronRight, X, Sparkles, Building2, Layers, Upload, Award
@@ -55,7 +55,7 @@ export default function ResearchConsultancy() {
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
         <div>
           <h1 className="text-2xl font-black text-slate-900 dark:text-white flex items-center gap-2">
-            <BookOpen className="w-7 h-7 text-purple-500" /> Research & Consultancy Hub
+            <BookOpen className="w-7 h-7 text-amber-500" /> Research & Consultancy Hub
           </h1>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
             Industry-sponsored research grants, consultancy briefs, collaborative research & outcome tracking
@@ -67,7 +67,7 @@ export default function ResearchConsultancy() {
             onClick={() => setActiveTab('catalog')}
             className={`px-4 py-2 rounded-xl text-xs font-bold transition-all ${
               activeTab === 'catalog'
-                ? 'bg-purple-600 text-white shadow-md'
+                ? 'bg-amber-600 text-white shadow-md'
                 : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
             }`}
           >
@@ -77,12 +77,12 @@ export default function ResearchConsultancy() {
             onClick={() => setActiveTab('my-projects')}
             className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 ${
               activeTab === 'my-projects'
-                ? 'bg-purple-600 text-white shadow-md'
+                ? 'bg-amber-600 text-white shadow-md'
                 : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
             }`}
           >
             My Grants & Tracker
-            <span className="px-2 py-0.5 rounded-full text-[10px] bg-purple-500/20 text-purple-200">
+            <span className="px-2 py-0.5 rounded-full text-[10px] bg-amber-500/20 text-amber-200">
               {researchList.length}
             </span>
           </button>
@@ -131,7 +131,7 @@ export default function ResearchConsultancy() {
                     <span className="text-3xl p-3 rounded-2xl bg-slate-100 dark:bg-slate-800 shadow-sm">{item.logo}</span>
                     <div>
                       <div className="flex items-center gap-2">
-                        <span className="text-xs font-extrabold text-purple-600 dark:text-purple-400 uppercase tracking-wider">
+                        <span className="text-xs font-extrabold text-amber-600 dark:text-amber-400 uppercase tracking-wider">
                           {item.organization}
                         </span>
                         <span className="text-xs text-slate-400">• {item.researchArea}</span>
@@ -146,7 +146,7 @@ export default function ResearchConsultancy() {
                     </span>
                     <button
                       onClick={() => setSelectedModalItem(item)}
-                      className="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold transition-all shadow-md shadow-purple-600/20"
+                      className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold transition-all shadow-md shadow-amber-600/30"
                     >
                       View Details & Apply
                     </button>
@@ -164,7 +164,7 @@ export default function ResearchConsultancy() {
                   <div className="flex flex-wrap gap-2">
                     <span className="font-bold text-slate-900 dark:text-white">Required Expertise:</span>
                     {item.requiredExpertise.map((exp, idx) => (
-                      <span key={idx} className="px-2 py-0.5 rounded text-[10px] font-semibold bg-purple-50 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300">
+                      <span key={idx} className="px-2 py-0.5 rounded text-[10px] font-semibold bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300">
                         {exp}
                       </span>
                     ))}
@@ -203,7 +203,7 @@ export default function ResearchConsultancy() {
                   <div className="flex items-center gap-4">
                     <span className="text-3xl p-3 rounded-2xl bg-slate-100 dark:bg-slate-800">{item.logo}</span>
                     <div>
-                      <span className="text-xs font-bold text-purple-600 dark:text-purple-400 uppercase tracking-wider">{item.organization}</span>
+                      <span className="text-xs font-bold text-amber-600 dark:text-amber-400 uppercase tracking-wider">{item.organization}</span>
                       <h3 className="text-base font-bold text-slate-900 dark:text-white">{item.title}</h3>
                       <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Funding: {item.fundingStatus} | Area: {item.researchArea}</p>
                     </div>
@@ -212,7 +212,7 @@ export default function ResearchConsultancy() {
                   <div className="flex items-center gap-3">
                     <button
                       onClick={() => setOutcomeSubmissionModal(item)}
-                      className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition-all shadow-md shadow-indigo-600/20 flex items-center gap-1.5"
+                      className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold transition-all shadow-md shadow-amber-600/30 flex items-center gap-1.5"
                     >
                       <Upload className="w-3.5 h-3.5" /> Submit Outcomes
                     </button>
@@ -231,7 +231,7 @@ export default function ResearchConsultancy() {
                           onClick={() => updateStage(item.id, stg)}
                           className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
                             isCurrent
-                              ? 'bg-purple-600 text-white shadow-md'
+                              ? 'bg-amber-600 text-white shadow-md'
                               : isPast
                               ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
                               : 'text-slate-400 hover:text-slate-600 dark:hover:text-slate-200'
@@ -263,7 +263,7 @@ export default function ResearchConsultancy() {
             <div className="flex items-center gap-4">
               <span className="text-4xl p-3 rounded-2xl bg-slate-100 dark:bg-slate-800">{selectedModalItem.logo}</span>
               <div>
-                <span className="text-xs font-bold text-purple-600 dark:text-purple-400 uppercase tracking-wider">{selectedModalItem.organization}</span>
+                <span className="text-xs font-bold text-amber-600 dark:text-amber-400 uppercase tracking-wider">{selectedModalItem.organization}</span>
                 <h2 className="text-xl font-extrabold text-slate-900 dark:text-white">{selectedModalItem.title}</h2>
                 <span className="inline-block mt-1 px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
                   {selectedModalItem.fundingStatus}
@@ -306,7 +306,7 @@ export default function ResearchConsultancy() {
                   updateStage(selectedModalItem.id, 'Applied');
                   setSelectedModalItem(null);
                 }}
-                className="px-5 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs shadow-lg shadow-purple-600/30 flex items-center gap-2"
+                className="px-5 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-bold text-xs shadow-lg shadow-amber-600/30 flex items-center gap-2"
               >
                 <Send className="w-4 h-4" /> Submit Research Proposal
               </button>
@@ -328,7 +328,7 @@ export default function ResearchConsultancy() {
 
             <div>
               <h2 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                <Upload className="w-5 h-5 text-indigo-500" /> Submit Research Outcome & Report
+                <Upload className="w-5 h-5 text-amber-500" /> Submit Research Outcome & Report
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
                 {outcomeSubmissionModal.title} ({outcomeSubmissionModal.organization})
@@ -367,7 +367,7 @@ export default function ResearchConsultancy() {
                   </button>
                   <button
                     type="submit"
-                    className="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs shadow-lg shadow-indigo-600/30"
+                    className="px-5 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-bold text-xs shadow-lg shadow-amber-600/30"
                   >
                     Submit Deliverables
                   </button>
