@@ -78,6 +78,25 @@ All institution sidebar routes including notifications
 ### Admin Portal (`e2e/admin-portal.spec.js`) — 17 tests
 All admin routes + external integration status panel
 
+### Proctored Skill Analysis Studio (`e2e/skill-assessment-proctoring.spec.js`)
+Backend mocked; camera, mic and screen replaced with synthetic streams; phone model replaced via `window.__hiremeProctorDetector`.
+
+| # | Test Case | Expected Result |
+|---|-----------|-----------------|
+| P01 | Enter the studio | Full screen is requested |
+| P02 | Resume verified | AI notice "test is about to begin", permission buttons shown, Begin disabled, no questions visible |
+| P03 | Grant camera+mic, then screen | Begin enabled only after both; quiz starts with proctoring HUD |
+| P04 | Camera/mic denied | Error shown, test stays locked |
+| P05 | Screen share declined / window-or-tab shared | Rejected with "share your entire screen" |
+| P06 | Tab switch during test | Test terminated, "You have violated the test rules.", all devices released |
+| P07 | Leave browser window during test | Test terminated |
+| P08 | Phone on camera | "Mobile phone detected" alert; 3rd detection terminates |
+| P09 | Phone alert dismissed | Test continues, HUD shows warning count |
+| P10 | Screen sharing stopped mid-test | Test terminated |
+| P11 | Tab switch before test begins | Not a violation |
+| P12 | Finish the test | Report shown, camera/mic/screen released |
+| P13 | Terminated screen | "Back to dashboard" returns to `/student/dashboard` |
+
 ---
 
 ## HTTP Smoke Routes (`scripts/smoke-test.mjs`)

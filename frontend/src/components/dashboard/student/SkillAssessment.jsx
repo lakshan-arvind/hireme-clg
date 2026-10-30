@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Brain, AlertCircle, Loader2 } from 'lucide-react';
 import { useAuth } from '../../../context/AuthContext';
 import { validateFile } from '../../../utils/validation';
@@ -25,6 +26,13 @@ import {
   CodingStudio,
   InterviewStudio,
 } from './skillAssessment/AssessmentFlowUI';
+import useProctoring, { enterFullscreen } from './skillAssessment/proctoring/useProctoring';
+import {
+  ProctorGate,
+  ProctorHud,
+  ProctorAlerts,
+  ProctorTerminated,
+} from './skillAssessment/proctoring/ProctorUI';
 
 const DEFAULT_PRESETS = [
   'Artificial Intelligence / ML',
@@ -53,6 +61,7 @@ export default function SkillAssessment({ setCurrentPage }) {
   const [resumeError, setResumeError] = useState('');
   const [listening, setListening] = useState(false);
   const recognitionRef = useRef(null);
+  const proctor = useProctoring();
 
   useEffect(() => {
     getInterestPresets().then((r) => {
@@ -94,6 +103,8 @@ export default function SkillAssessment({ setCurrentPage }) {
   };
 
   const startJourney = async () => {
+    // Must run inside the click handler so the browser allows full screen.
+    enterFullscreen();
     setLoading(true);
     setError('');
     try {
@@ -181,7 +192,12 @@ export default function SkillAssessment({ setCurrentPage }) {
       starters[c.id] = c.starter_code || '';
     });
     setCodingAnswers(starters);
-    setStep('mcq');
+    // Resume verified — the AI asks for camera, mic and screen before the test starts.
+    setStep('proctor');
+  };
+
+  const beginProctoredTest = async () => {
+    if (await proctor.begin()) setStep('mcq');
   };
 
   const submitMcqStep = async () => {
@@ -232,6 +248,7 @@ export default function SkillAssessment({ setCurrentPage }) {
         }
         setReport(rep);
         saveReportToLocalProfile(user?.id, rep);
+        proctor.finish();
         setStep('report');
       } else {
         setInterviewQuestion(iv.question);
@@ -248,8 +265,19 @@ export default function SkillAssessment({ setCurrentPage }) {
 
   const showStepper = step !== 'intro';
 
-  return (
-    <div className="space-y-6">
+  if (proctor.terminated) {
+    return (
+      <div className="space-y-6">
+        <ProctorTerminated
+          reason={proctor.terminated.reason}
+          onExit={setCurrentPage ? () => setCurrentPage('dashboard') : undefined}
+        />
+      </div>
+    );
+  }
+
+  const content = (
+    <div className={`space-y-6 ${proctor.active ? 'max-w-6xl mx-auto' : ''}`}>
       <div className="glass-card p-5 md:p-6 rounded-2xl border border-slate-200 dark:border-white/10 space-y-4">
         <div className="flex flex-col gap-4">
           <div>
@@ -306,6 +334,12 @@ export default function SkillAssessment({ setCurrentPage }) {
         </div>
       )}
 
+      {step === 'proctor' && (
+        <div className="glass-card p-6 md:p-8 rounded-3xl border border-slate-200 dark:border-white/10">
+          <ProctorGate proctor={proctor} onBegin={beginProctoredTest} onSpeak={speak} />
+        </div>
+      )}
+
       {step === 'mcq' && assessment && (
         <div className="glass-card p-6 md:p-8 rounded-3xl border border-slate-200 dark:border-white/10">
           <McqWizard
@@ -349,5 +383,18 @@ export default function SkillAssessment({ setCurrentPage }) {
         <AssessmentReportView report={report} setCurrentPage={setCurrentPage} />
       )}
     </div>
+  );
+
+  if (!proctor.active) return content;
+
+  // While proctored, the test covers the whole viewport (above the dashboard
+  // sidebar) so navigation cannot be used to leave it; bottom padding clears the HUD.
+  return createPortal(
+    <div className="fixed inset-0 z-[60] overflow-y-auto bg-[rgb(var(--surface-page))] p-4 md:p-8 pb-48 md:pb-48">
+      {content}
+      <ProctorHud proctor={proctor} />
+      <ProctorAlerts proctor={proctor} />
+    </div>,
+    document.body,
   );
 }

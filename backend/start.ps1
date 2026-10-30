@@ -2,20 +2,15 @@
 Set-Location $PSScriptRoot
 $port = 8000
 
-# A previous backend still holding the port causes "[Errno 10048] ... only one usage of each socket address".
-$conn = Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue | Select-Object -First 1
-if ($conn) {
-    $proc = Get-CimInstance Win32_Process -Filter "ProcessId=$($conn.OwningProcess)"
-    if ($proc.CommandLine -match 'uvicorn' -and $proc.CommandLine -match 'main:app') {
-        Write-Host "Stopping previous HireMe backend (PID $($conn.OwningProcess)) on port $port..." -ForegroundColor Yellow
-        Stop-Process -Id $conn.OwningProcess -Force
-        Start-Sleep -Seconds 1
-    } else {
-        Write-Host "Port $port is in use by another program (PID $($conn.OwningProcess)): $($proc.Name)" -ForegroundColor Red
-        Write-Host "Close it, or stop it with:  Stop-Process -Id $($conn.OwningProcess)" -ForegroundColor Gray
-        exit 1
-    }
+# Free port if stuck from a previous run
+$conns = Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue
+foreach ($conn in $conns) {
+    $proc = Get-Process -Id $conn.OwningProcess -ErrorAction SilentlyContinue
+    $pName = if ($proc) { $proc.ProcessName } else { "PID $($conn.OwningProcess)" }
+    Write-Host "Stopping stale process holding port $port: $pName (PID $($conn.OwningProcess))..." -ForegroundColor Yellow
+    Stop-Process -Id $conn.OwningProcess -Force -ErrorAction SilentlyContinue
 }
+Start-Sleep -Seconds 1
 
 Write-Host "Installing Python dependencies..." -ForegroundColor Cyan
 pip install -r requirements.txt -q

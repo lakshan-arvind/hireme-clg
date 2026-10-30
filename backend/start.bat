@@ -1,5 +1,6 @@
 @echo off
 cd /d "%~dp0"
+for /f "tokens=5" %%a in ('netstat -aon ^| findstr :8000 ^| findstr LISTENING') do taskkill /F /PID %%a 2>nul
 echo Installing Python dependencies...
 pip install -r requirements.txt -q
 echo Starting HireMe API on http://127.0.0.1:8000

@@ -2,7 +2,7 @@ import React from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Sparkles, FileText, Upload, Code2, MessageSquare, Brain, ChevronLeft, ChevronRight,
-  Volume2, Mic, MicOff, Loader2, Check, AlertTriangle
+  Volume2, Mic, MicOff, Loader2, Check, AlertTriangle, ShieldCheck
 } from 'lucide-react';
 
 const JOB_STEP_META = [
@@ -58,6 +58,7 @@ const STEP_META = [
   { id: 'intro', icon: Sparkles, label: 'Start' },
   { id: 'interests', icon: Brain, label: 'Interests' },
   { id: 'resume', icon: FileText, label: 'Resume' },
+  { id: 'proctor', icon: ShieldCheck, label: 'Proctor' },
   { id: 'mcq', icon: Brain, label: 'Quiz' },
   { id: 'coding', icon: Code2, label: 'Code' },
   { id: 'interview', icon: MessageSquare, label: 'Interview' },
