@@ -4,14 +4,13 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.config import settings
-from app.routers import auth, student, jobs, ai_engine, institution, applications, notifications, skill_analysis
-from app.database import close_database, get_database
-from app.seed import seed_demo_users, ensure_indexes
+from app.routers import auth, student, jobs, ai_engine, applications, notifications, skill_analysis
+from app.database import close_database, get_database, using_supabase
+from app.seed import seed_demo_users
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     await get_database()
-    await ensure_indexes()
     await seed_demo_users()
     # Warm the embedding model in a worker thread so the first request that needs
     # it does not have to wait for a (possibly first-time) model download.
@@ -28,7 +27,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(
     title=settings.PROJECT_NAME,
-    description="Backend API for HireMe – AI-Powered Academia–Industry Collaboration & Employability Platform",
+    description="Backend API for HireMe – skill-based recruitment connecting job seekers and employers",
     version="1.0.0",
     docs_url="/docs",
     redoc_url="/redoc",
@@ -50,7 +49,6 @@ app.include_router(student.router, prefix=f"{settings.API_V1_STR}/students", tag
 app.include_router(jobs.router, prefix=f"{settings.API_V1_STR}/opportunities", tags=["Jobs, Internships & Projects"])
 app.include_router(applications.router, prefix=f"{settings.API_V1_STR}/applications", tags=["Applications & Recruitment"])
 app.include_router(ai_engine.router, prefix=f"{settings.API_V1_STR}/ai", tags=["AI Engine & Mock Interviews"])
-app.include_router(institution.router, prefix=f"{settings.API_V1_STR}/institutions", tags=["Institutional Analytics"])
 app.include_router(notifications.router, prefix=f"{settings.API_V1_STR}/notifications", tags=["Notifications"])
 app.include_router(
     skill_analysis.router,
@@ -63,7 +61,7 @@ app.include_router(
 async def root():
     return {
         "status": "online",
-        "platform": "HireMe AI Employability Ecosystem API",
+        "platform": "HireMe Skill-Based Recruitment API",
         "version": "1.0.0",
         "docs": "/docs",
     }
@@ -71,7 +69,7 @@ async def root():
 
 @app.get("/health", tags=["Health Check"])
 async def health():
-    return {"status": "healthy", "database": settings.DATABASE_NAME}
+    return {"status": "healthy", "database": "supabase" if using_supabase() else "local-json"}
 
 
 @app.get("/json/version", include_in_schema=False)

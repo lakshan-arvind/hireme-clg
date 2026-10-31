@@ -1,5 +1,5 @@
 """Rubric-based evaluation with evidence extraction and LLM narrative."""
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List
 
 from app.services.llm_service import call_llm_json, call_llm
 

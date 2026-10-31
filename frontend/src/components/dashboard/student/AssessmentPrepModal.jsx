@@ -235,7 +235,7 @@ export default function AssessmentPrepModal({ opportunity, onClose, onApplicatio
               </div>
 
               <div>
-                <label className="text-xs text-subtext font-medium block mb-1">Institution Name *</label>
+                <label className="text-xs text-subtext font-medium block mb-1">College / University *</label>
                 <input
                   type="text"
                   value={profile.institutionName}

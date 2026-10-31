@@ -28,7 +28,7 @@ def _build_recommendations(missing_skills: list, improvements: list, overall_sco
         recs.append(item)
     if overall_score < 65:
         recs.append("Retake mock assessments weekly until you consistently score above 65%.")
-    recs.append("Schedule a mentorship session with your institution placement cell for interview prep.")
+    recs.append("Schedule a mock interview on HireMe (AI Interview) to rehearse before the next application.")
     return recs[:8]
 
 
@@ -98,7 +98,7 @@ def build_congratulations_report(app: dict, performance_report: dict) -> dict:
         recommendations=[
             "Prepare for the next interview round with company-specific research.",
             "Review your project portfolio and be ready to discuss technical depth.",
-            "Coordinate with your institution placement office for interview scheduling support.",
+            "Keep your HireMe profile and resume up to date so the employer can reach you for interview scheduling.",
         ],
         narrative=performance_report.get("ai_narrative", ""),
         shortlisted=True,
@@ -134,7 +134,7 @@ def _format_report_text(
         f"Generated: {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC')}",
         "",
         f"Student: {student_name}",
-        f"Institution: {institution_name}",
+        f"College: {institution_name}",
         f"Company Approached: {company}",
         f"Role: {job_title}",
         f"AI Assessment Score: {overall_score}%",
@@ -172,7 +172,7 @@ def _format_report_text(
             "AI Performance Narrative:",
             narrative or "Focus on strengthening core skills before reapplying.",
             "",
-            "Institution Recommendations:",
+            "Next Steps:",
         ])
         for i, rec in enumerate(recommendations, 1):
             lines.append(f"  {i}. {rec}")
@@ -186,7 +186,7 @@ def generate_report_docx(report: dict) -> bytes:
     doc.add_heading("HireMe AI Placement Report", 0)
     doc.add_paragraph(f"Report Type: {report.get('report_type', 'suggestion').title()}")
     doc.add_paragraph(f"Student: {report.get('student_name', '')}")
-    doc.add_paragraph(f"Institution: {report.get('institution_name', '')}")
+    doc.add_paragraph(f"College: {report.get('institution_name', '')}")
     doc.add_paragraph(f"Company: {report.get('company', '')}")
     doc.add_paragraph(f"Role: {report.get('job_title', '')}")
     doc.add_paragraph(f"Score: {report.get('overall_score', 0)}%")

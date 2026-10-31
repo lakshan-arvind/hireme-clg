@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useRouter } from 'next/navigation';
 import { motion, useInView, useReducedMotion } from 'framer-motion';
 import {
   ArrowRight, Brain, Briefcase, ShieldCheck, Star, Users, Target, CheckCircle2, Sparkles, PlayCircle,
@@ -58,7 +58,7 @@ function FloatingCard({ children, className = '', delay = 0, drift = 10 }) {
 }
 
 export default function HeroSection() {
-  const navigate = useNavigate();
+  const router = useRouter();
   const [recruitment, fistBump, highFive, graduation] = MEDIA.hero;
 
   return (
@@ -95,7 +95,7 @@ export default function HeroSection() {
             </motion.h1>
 
             <motion.p {...FADE_UP(0.16)} className="text-base sm:text-lg text-body leading-relaxed max-w-xl mx-auto lg:mx-0">
-              HireMe connects students, employers, academicians, and institutions in one ecosystem —
+              HireMe connects job seekers and employers on verified skills —
               skill assessment, gap analysis, mock interviews, job matching, and verified digital portfolios.
             </motion.p>
 
@@ -103,7 +103,7 @@ export default function HeroSection() {
               <motion.button
                 whileHover={{ scale: 1.02 }}
                 whileTap={{ scale: 0.98 }}
-                onClick={() => navigate('/auth')}
+                onClick={() => router.push('/auth')}
                 className="btn-neon w-full sm:w-auto text-base px-8 py-4"
               >
                 <span>Start for free</span>

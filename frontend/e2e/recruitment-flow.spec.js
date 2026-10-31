@@ -79,16 +79,4 @@ test.describe('Recruitment Flow (API + UI)', () => {
     await expect(page.getByText(/Jobs|Opportunity|Internship/i).first()).toBeVisible({ timeout: 15_000 });
     assertNoErrors(errors);
   });
-
-  test('UI: institution recruitment analytics loads', async ({ page }) => {
-    const errors = attachErrorListeners(page);
-    await page.goto('/');
-    await clearSession(page);
-    await loginAs(page, 'institution');
-
-    await page.goto('/institution/recruitment');
-    await expect(page.getByRole('heading', { name: /Recruitment Analytics/i })).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByText(/Job Openings|Active Job/i).first()).toBeVisible();
-    assertNoErrors(errors);
-  });
 });

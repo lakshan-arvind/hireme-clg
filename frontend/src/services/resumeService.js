@@ -1,12 +1,12 @@
 /**
- * resumeService.js — Resume upload & AI analysis via FastAPI backend.
+ * resumeService.js — resume upload & AI analysis via the FastAPI backend.
+ *
+ * Files are stored privately (Supabase Storage); the API hands back short-lived
+ * signed links for preview/download. Failures are surfaced to the user instead
+ * of being replaced with mock results (FRD NFR-09, FR-RES-05).
  */
 
-import config from '../config/env';
 import { uploadFile, apiRequest, getFileUrl, ApiError } from './apiClient';
-import { parseResumeDocument } from '../utils/aiResumeParser';
-
-const DEFAULT_STUDENT_ID = 'usr_stu_001';
 
 function mapAnalysisToSections(analysis) {
   if (!analysis) return null;
@@ -18,136 +18,50 @@ function mapAnalysisToSections(analysis) {
   };
 }
 
-function resumeFileUrls(fileUrl) {
-  if (!fileUrl) return { previewUrl: null, downloadUrl: null };
-  const base = fileUrl.split('?')[0];
+function mapAnalysisToUi(analysis, file = {}) {
   return {
-    previewUrl: `${base}?download=false`,
-    downloadUrl: `${base}?download=true`,
-  };
-}
-
-function mapAnalysisToUi(analysis, fileMeta = {}) {
-  const rawUrl = fileMeta.file_url ? getFileUrl(fileMeta.file_url) : fileMeta.url;
-  const urls = resumeFileUrls(rawUrl);
-  return {
-    atsScore: analysis?.ats_score ?? 84,
+    atsScore: analysis?.ats_score ?? 0,
     highlights: analysis?.ats_highlights || [],
     improvements: analysis?.ats_improvements || [],
     suggestedKeywords: analysis?.suggested_keywords || [],
     skills: analysis?.technical_skills || [],
     sections: mapAnalysisToSections(analysis),
     fileMeta: {
-      name: fileMeta.original_filename || fileMeta.name || 'Resume',
-      url: urls.previewUrl || rawUrl,
-      downloadUrl: urls.downloadUrl || rawUrl,
-      size: fileMeta.size_bytes,
+      id: file.id,
+      name: file.original_filename || 'Resume',
+      url: getFileUrl(file.preview_url),
+      downloadUrl: getFileUrl(file.download_url),
+      size: file.size_bytes,
+      uploadedAt: file.uploaded_at,
     },
     analysis,
   };
 }
 
-/** Check if backend is reachable */
-export async function checkBackendHealth() {
+/** The signed-in student's latest resume (or { has_resume: false }). */
+export async function getResume() {
   try {
-    const base = config.apiBaseUrl.replace(/\/api\/v1\/?$/, '');
-    const res = await fetch(`${base}/health`, { method: 'GET' });
-    return res.ok;
-  } catch {
-    return false;
-  }
-}
-
-/** Fetch existing resume for student */
-export async function getResume(studentId = DEFAULT_STUDENT_ID) {
-  if (config.enableMockData) {
-    const backendUp = await checkBackendHealth();
-    if (!backendUp) return { has_resume: false };
-  }
-
-  try {
-    const data = await apiRequest(`/students/resume/${studentId}`);
+    const data = await apiRequest('/students/resume');
     if (!data.has_resume) return { has_resume: false };
-
-    const fileUrl = getFileUrl(data.file?.file_url);
-    return mapAnalysisToUi(data.analysis, {
-      ...data.file,
-      file_url: fileUrl,
-    });
+    return { has_resume: true, ...mapAnalysisToUi(data.analysis, data.file) };
   } catch (err) {
-    if (err instanceof ApiError && err.status === 404) {
-      return { has_resume: false };
-    }
+    if (err instanceof ApiError && err.status === 404) return { has_resume: false };
     throw err;
   }
 }
 
-/** Upload resume file and run AI parsing on backend */
-export async function uploadResume(file, studentId = DEFAULT_STUDENT_ID, targetRole = 'Software Engineer') {
-  const backendUp = await checkBackendHealth();
-
-  if (backendUp) {
-    const data = await uploadFile('/students/resume/upload', file, {
-      student_id: studentId,
-      target_role: targetRole,
-    });
-    return {
-      success: true,
-      ...mapAnalysisToUi(data.analysis, {
-        original_filename: data.filename,
-        file_url: getFileUrl(data.file_url),
-        size_bytes: data.size_bytes,
-      }),
-    };
-  }
-
-  // Fallback when backend offline
-  const mock = parseResumeDocument(file.name, `${(file.size / 1024 / 1024).toFixed(1)} MB`, { title: targetRole });
-  const blobUrl = URL.createObjectURL(file);
-  return {
-    success: true,
-    atsScore: mock.skillMapping?.matchPercentage || 84,
-    highlights: ['Mock parser: backend offline'],
-    improvements: mock.skillMapping?.missingSkills?.map((s) => `Missing keyword: ${s}`) || [],
-    suggestedKeywords: mock.skillMapping?.missingSkills || [],
-    skills: mock.extractedTechnicalSkills,
-    sections: {
-      summary: mock.summary,
-      education: mock.extractedEducation.map((e) => ({
-        degree: e.degree,
-        institute: e.institution,
-        duration: e.duration,
-        cgpa: e.cgpa,
-      })),
-      experience: mock.extractedExperience.map((e) => ({
-        role: e.role,
-        company: e.company,
-        duration: e.duration,
-        desc: e.description,
-      })),
-      projects: mock.extractedProjects.map((p) => ({
-        title: p.title,
-        tech: p.tech,
-        desc: p.description,
-      })),
-    },
-    fileMeta: { name: file.name, url: blobUrl, size: file.size },
-    analysis: mock,
-    offline: true,
-  };
+/** Upload a resume file, store it privately and run AI parsing. */
+export async function uploadResume(file, _studentId, targetRole = 'Software Engineer') {
+  const data = await uploadFile('/students/resume/upload', file, { target_role: targetRole });
+  return { success: true, ...mapAnalysisToUi(data.analysis, data.file) };
 }
 
-/** Re-run ATS analysis on stored resume */
-export async function reanalyzeResume(studentId = DEFAULT_STUDENT_ID, targetRole = 'Software Engineer') {
-  const backendUp = await checkBackendHealth();
-  if (!backendUp) {
-    return { atsScore: 88, highlights: ['Mock re-analysis (backend offline)'], improvements: [] };
-  }
-
-  const data = await apiRequest(`/students/resume/${studentId}/reanalyze?target_role=${encodeURIComponent(targetRole)}`, {
+/** Re-run ATS analysis on the stored resume (retry after a failure). */
+export async function reanalyzeResume(_studentId, targetRole = 'Software Engineer') {
+  const data = await apiRequest(`/students/resume/reanalyze?target_role=${encodeURIComponent(targetRole)}`, {
     method: 'POST',
   });
   return mapAnalysisToUi(data.analysis);
 }
 
-export default { getResume, uploadResume, reanalyzeResume, checkBackendHealth };
+export default { getResume, uploadResume, reanalyzeResume };

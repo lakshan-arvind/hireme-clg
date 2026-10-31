@@ -1,9 +1,5 @@
-import hashlib
-import json
 import random
-import re
 from typing import List, Optional
-from app.config import settings
 from app.services.llm_service import call_llm
 
 CODING_TEMPLATES = {

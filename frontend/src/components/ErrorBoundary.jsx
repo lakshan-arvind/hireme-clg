@@ -1,3 +1,5 @@
+'use client';
+
 import React from 'react';
 import { AlertTriangle, RefreshCw } from 'lucide-react';
 
@@ -12,7 +14,7 @@ export default class ErrorBoundary extends React.Component {
   }
 
   componentDidCatch(error, info) {
-    if (import.meta.env.DEV) {
+    if (process.env.NODE_ENV !== 'production') {
       console.error('[HireMe ErrorBoundary]', error, info);
     }
   }
@@ -31,7 +33,7 @@ export default class ErrorBoundary extends React.Component {
             <p className="text-sm text-slate-500">
               An unexpected error occurred. Please try again. If the problem persists, refresh the page.
             </p>
-            {import.meta.env.DEV && this.state.error && (
+            {process.env.NODE_ENV !== 'production' && this.state.error && (
               <pre className="text-left text-xs text-red-500 bg-red-500/5 p-3 rounded-xl overflow-auto max-h-32">
                 {this.state.error.message}
               </pre>

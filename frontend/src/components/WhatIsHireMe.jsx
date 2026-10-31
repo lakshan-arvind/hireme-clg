@@ -1,6 +1,6 @@
 import React from 'react';
 import { motion } from 'framer-motion';
-import { Cpu, Target, Building2, BarChart3, CheckCircle, Sparkles } from 'lucide-react';
+import { Cpu, Target, Building2, CheckCircle, Sparkles } from 'lucide-react';
 
 const FV = (delay = 0) => ({
   initial: { opacity: 0, y: 24 },
@@ -37,15 +37,6 @@ const pillars = [
     description: 'HireMe directly connects students with top companies for jobs, internships, apprenticeships, live projects, industry workshops, and expert mentorship sessions.',
     points: ['Live Real-World Projects', 'Industry Mentorship', 'Apprenticeships & Jobs'],
   },
-  {
-    icon: BarChart3,
-    accentColor: '#F59E0B',
-    badgeCls: 'pill-amber',
-    label: 'Analytics',
-    title: 'Institutional Skill Analytics',
-    description: 'Colleges and universities get real-time dashboards tracking cohort skill levels, common gaps, internship engagement, and placement readiness — enabling data-driven curriculum decisions.',
-    points: ['Placement Readiness Scores', 'Curriculum Feedback Loop', 'Industry Demand Trends'],
-  },
 ];
 
 export default function WhatIsHireMe() {
@@ -66,7 +57,7 @@ export default function WhatIsHireMe() {
             What is <span className="text-gradient-vivid">HireMe</span>?
           </h2>
           <p className="text-subtext text-base sm:text-lg leading-relaxed">
-            A centralised end-to-end ecosystem uniting students, employers, academicians, and institutions — powered by AI to solve the skills-to-employment challenge.
+            A skill-based recruitment platform connecting job seekers and employers — powered by AI to match people to roles on what they can actually do.
           </p>
         </motion.div>
 

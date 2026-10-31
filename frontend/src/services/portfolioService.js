@@ -199,7 +199,7 @@ export function canAccessDocument(doc, viewerRole, viewerId) {
   if (viewerRole === 'admin') return true;
   if (doc.visibility === 'private') return false;
   if (doc.visibility === 'shared' && doc.sharedWith?.includes(viewerRole)) return true;
-  if (doc.visibility === 'institution' && ['institution', 'academician', 'company'].includes(viewerRole)) return true;
+  if (doc.visibility === 'institution' && viewerRole === 'company') return true;
   if (doc.sharedWith?.includes(viewerRole)) return true;
   return false;
 }

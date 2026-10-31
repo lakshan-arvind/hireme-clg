@@ -41,7 +41,7 @@ export default function PlacementTracker({ setSelectedCandidate }) {
             <Award className="w-7 h-7 text-emerald-500" /> Placement & Offer Management
           </h1>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-            Track selected candidates, offer letters, joining dates & institutional placement records
+            Track selected candidates, offer letters and joining dates
           </p>
         </div>
 

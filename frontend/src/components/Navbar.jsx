@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ArrowRight, Menu, X, LogIn } from 'lucide-react';
 import BrandLogo from './ui/BrandLogo';
@@ -8,7 +8,7 @@ import ThemeToggle from './ui/ThemeToggle';
 export default function Navbar({ theme, onToggleTheme }) {
   const [scrolled, setScrolled]         = useState(false);
   const [mobileMenuOpen, setMobileMenu] = useState(false);
-  const navigate = useNavigate();
+  const router = useRouter();
 
   useEffect(() => {
     const fn = () => setScrolled(window.scrollY > 24);
@@ -24,7 +24,7 @@ export default function Navbar({ theme, onToggleTheme }) {
     { name: 'Contact',  href: '#contact' },
   ];
 
-  const goAuth = () => { setMobileMenu(false); navigate('/auth'); };
+  const goAuth = () => { setMobileMenu(false); router.push('/auth'); };
 
   return (
     <motion.header

@@ -1,4 +1,4 @@
-import ariaPhoto from '../../assets/interview/aria-mitchell.jpg';
+const ariaPhoto = '/images/interview/aria-mitchell.jpg';
 
 /** Aria — the one AI interviewer used by every interview on HireMe (mirrors backend/app/services/interviewer.py). */
 export const INTERVIEWER = {

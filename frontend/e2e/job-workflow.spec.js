@@ -44,7 +44,7 @@ async function signIn(page, user) {
   await page.goto('/');
   await clearSession(page);
   await page.goto(`/auth?role=${user.role}`);
-  await page.locator('#sign-in-role').selectOption(user.role);
+  await page.getByTestId(`sign-in-role-${user.role}`).click();
   await page.locator('#email').fill(user.email);
   await page.locator('#password').fill(user.password);
   await page.getByRole('button', { name: /^Sign in$/i }).click();
@@ -131,6 +131,7 @@ const ANSWERS = [
 
 async function finishInterview(page) {
   const report = page.getByTestId('job-assessment-report');
+  const thinking = page.getByText(/is listening to your answer/i);
   for (let i = 0; i < 12; i += 1) {
     if (await report.isVisible().catch(() => false)) return;
     const box = page.getByLabel('Your answer');
@@ -138,7 +139,8 @@ async function finishInterview(page) {
     if (await report.isVisible().catch(() => false)) return;
     await box.fill(ANSWERS[Math.min(i, ANSWERS.length - 1)]);
     await page.getByRole('button', { name: /Send answer/i }).click();
-    await expect(page.getByRole('button', { name: /Send answer/i }).or(report)).toBeVisible({ timeout: 60_000 });
+    // Wait for Aria's reply (which resets the answer box) before typing the next answer.
+    await expect(thinking).toHaveCount(0, { timeout: 90_000 });
   }
   await expect(report).toBeVisible({ timeout: 60_000 });
 }

@@ -4,15 +4,33 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(case_sensitive=True, env_file=".env", extra="ignore")
 
-    PROJECT_NAME: str = "HireMe AI Platform API"
+    PROJECT_NAME: str = "HireMe API"
     ENVIRONMENT: str = "development"
-    MONGODB_FALLBACK_LOCAL: bool = True
     API_V1_STR: str = "/api/v1"
-    SECRET_KEY: str = "super-secret-key-hireme-2026"
+
+    # --- Supabase (PostgreSQL + Auth + Storage) -------------------------------
+    # SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY switch the backend onto Supabase.
+    # Leave them empty only for offline development and the test suite, which
+    # then use the local JSON store in backend/data_store.
+    SUPABASE_URL: str = ""
+    SUPABASE_ANON_KEY: str = ""
+    # Server-side only. Never expose this key to the browser.
+    SUPABASE_SERVICE_ROLE_KEY: str = ""
+    # Optional: legacy HS256 JWT secret (Project Settings -> API -> JWT secret).
+    # When set, access tokens are verified locally; otherwise they are verified
+    # against Supabase Auth (/auth/v1/user) and cached briefly.
+    SUPABASE_JWT_SECRET: str = ""
+    SUPABASE_RESUME_BUCKET: str = "resumes"
+    SUPABASE_TIMEOUT_S: float = 15.0
+    # Create the demo student/company accounts on startup (development only).
+    SEED_DEMO_USERS: bool = True
+
+    # --- Local (offline) mode auth -------------------------------------------
+    SECRET_KEY: str = "local-dev-only-secret-change-me"
     ALGORITHM: str = "HS256"
-    ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 24 * 30
-    MONGODB_URL: str = "mongodb://localhost:27017"
-    DATABASE_NAME: str = "hireme_db"
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 24 * 7
+
+    # --- AI providers ---------------------------------------------------------
     OPENAI_API_KEY: str = ""
     OPENAI_BASE_URL: str = "https://api.openai.com/v1"
     GEMINI_API_KEY: str = ""
@@ -22,10 +40,16 @@ class Settings(BaseSettings):
     ANTHROPIC_API_KEY: str = ""
     CLAUDE_MODEL: str = "claude-sonnet-4-20250514"
     BGE_MODEL_NAME: str = "BAAI/bge-small-en-v1.5"
+
+    # --- Uploads / business rules --------------------------------------------
     RESUME_UPLOAD_DIR: str = "./uploads/resumes"
     MAX_UPLOAD_SIZE_MB: int = 10
     ELIGIBILITY_THRESHOLD: int = 65
-    CORS_ORIGINS: str = "http://localhost:3000,http://127.0.0.1:3000,http://localhost:3001,http://127.0.0.1:3001,http://localhost:5173,http://127.0.0.1:5173"
+    CORS_ORIGINS: str = "http://localhost:3000,http://127.0.0.1:3000"
+
+    @property
+    def supabase_enabled(self) -> bool:
+        return bool(self.SUPABASE_URL.strip() and self.SUPABASE_SERVICE_ROLE_KEY.strip())
 
 
 settings = Settings()

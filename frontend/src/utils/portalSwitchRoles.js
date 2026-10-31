@@ -1,7 +1,5 @@
-/** Flat role list for “Switch portal” menus (real auth role ids only). */
+/** "Switch portal" menu: signs out, then opens the other portal's sign-in. */
 export const PORTAL_SWITCH_OPTIONS = [
-  { id: 'student', label: 'Student' },
-  { id: 'company', label: 'Company / Industry' },
-  { id: 'institution', label: 'Institution Admin' },
-  { id: 'academician', label: 'Faculty Member' },
+  { id: 'student', label: 'Student / Job Seeker' },
+  { id: 'company', label: 'Company / Employer' },
 ];

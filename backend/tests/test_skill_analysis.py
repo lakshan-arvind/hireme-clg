@@ -35,8 +35,6 @@ def client(tmp_path, monkeypatch):
     monkeypatch.setattr("app.services.local_store.DATA_DIR", data_dir)
     monkeypatch.setattr("app.services.resume_storage.settings.RESUME_UPLOAD_DIR", str(upload_dir))
     monkeypatch.setattr("app.config.settings.RESUME_UPLOAD_DIR", str(upload_dir))
-    monkeypatch.setattr("app.config.settings.MONGODB_URL", "mongodb://invalid:27017")
-    db.client = None
     db.use_local = True
     with TestClient(app) as c:
         yield c

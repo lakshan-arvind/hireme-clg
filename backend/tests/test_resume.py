@@ -16,9 +16,21 @@ from app.services import resume_storage
 @pytest.fixture
 def client(tmp_path, monkeypatch):
     upload_dir = tmp_path / "uploads"
-    monkeypatch.setattr("app.services.resume_storage.settings.RESUME_UPLOAD_DIR", str(upload_dir))
+    data_dir = tmp_path / "data_store"
+    data_dir.mkdir(parents=True)
+    monkeypatch.setattr("app.services.local_store.DATA_DIR", data_dir)
     monkeypatch.setattr("app.config.settings.RESUME_UPLOAD_DIR", str(upload_dir))
-    return TestClient(app)
+    with TestClient(app) as c:
+        yield c
+
+
+def _student_headers(client, email="student@hireme.ai", password="student123"):
+    res = client.post("/api/v1/auth/login", json={"email": email, "password": password, "role": "student"})
+    assert res.status_code == 200, res.text
+    return {"Authorization": f"Bearer {res.json()['access_token']}"}
+
+
+DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 
 
 def make_docx_bytes(text_lines):
@@ -98,64 +110,85 @@ class TestResumeAPI:
         assert res.status_code == 200
         assert res.json()["status"] == "healthy"
 
+    def test_upload_requires_student_login(self, client):
+        content = make_docx_bytes(SAMPLE_LINES)
+        res = client.post("/api/v1/students/resume/upload", files={"file": ("r.docx", content, DOCX)})
+        assert res.status_code == 401
+
     def test_upload_and_fetch_resume(self, client):
+        headers = _student_headers(client)
         content = make_docx_bytes(SAMPLE_LINES)
         res = client.post(
             "/api/v1/students/resume/upload",
-            params={"student_id": "test_stu_001", "target_role": "Software Engineer"},
-            files={"file": ("rahul_resume.docx", content, "application/vnd.openxmlformats-officedocument.wordprocessingml.document")},
+            params={"target_role": "Software Engineer"},
+            headers=headers,
+            files={"file": ("rahul_resume.docx", content, DOCX)},
         )
-        assert res.status_code == 200
+        assert res.status_code == 200, res.text
         data = res.json()
         assert data["success"] is True
         assert data["ats_score"] >= 55
         assert "Python" in data["parsed_skills"]
-        assert data["file_url"].startswith("/api/v1/students/resume/files/")
+        assert data["file"]["preview_url"].startswith("/api/v1/students/resume/files/")
 
-        get_res = client.get("/api/v1/students/resume/test_stu_001")
+        get_res = client.get("/api/v1/students/resume", headers=headers)
         assert get_res.status_code == 200
         assert get_res.json()["has_resume"] is True
         assert get_res.json()["analysis"]["technical_skills"]
 
-    def test_download_uploaded_file(self, client):
-        content = make_docx_bytes(SAMPLE_LINES)
+    def test_resumes_are_private_per_user(self, client):
+        owner = _student_headers(client)
+        other = _student_headers(client, "laks@gmail.com", "laks@2006")
+        client.post(
+            "/api/v1/students/resume/upload",
+            headers=owner,
+            files={"file": ("resume.docx", make_docx_bytes(SAMPLE_LINES), DOCX)},
+        )
+        assert client.get("/api/v1/students/resume", headers=other).json()["has_resume"] is False
+
+    def test_signed_link_downloads_and_previews(self, client):
+        headers = _student_headers(client)
         upload = client.post(
             "/api/v1/students/resume/upload",
-            params={"student_id": "test_stu_002"},
-            files={"file": ("resume.docx", content, "application/vnd.openxmlformats-officedocument.wordprocessingml.document")},
+            headers=headers,
+            files={"file": ("resume.docx", make_docx_bytes(SAMPLE_LINES), DOCX)},
         )
-        file_url = upload.json()["file_url"]
-        download = client.get(f"{file_url}?download=true")
+        file_info = upload.json()["file"]
+        download = client.get(file_info["download_url"])
         assert download.status_code == 200
         assert len(download.content) > 0
         assert "attachment" in download.headers.get("content-disposition", "").lower()
 
-    def test_resume_preview_inline_by_default(self, client):
-        content = make_docx_bytes(SAMPLE_LINES)
-        upload = client.post(
-            "/api/v1/students/resume/upload",
-            params={"student_id": "test_stu_inline"},
-            files={"file": ("resume.docx", content, "application/vnd.openxmlformats-officedocument.wordprocessingml.document")},
-        )
-        file_url = upload.json()["file_url"]
-        preview = client.get(file_url)
+        preview = client.get(file_info["preview_url"])
         assert preview.status_code == 200
         assert "inline" in preview.headers.get("content-disposition", "").lower()
 
+    def test_unsigned_link_is_rejected(self, client):
+        headers = _student_headers(client)
+        upload = client.post(
+            "/api/v1/students/resume/upload",
+            headers=headers,
+            files={"file": ("resume.docx", make_docx_bytes(SAMPLE_LINES), DOCX)},
+        )
+        resume_id = upload.json()["resume_id"]
+        assert client.get(f"/api/v1/students/resume/files/{resume_id}").status_code == 403
+        assert client.get(f"/api/v1/students/resume/files/{resume_id}?sig=forged").status_code == 403
+
     def test_reanalyze_resume(self, client):
-        content = make_docx_bytes(SAMPLE_LINES)
+        headers = _student_headers(client)
         client.post(
             "/api/v1/students/resume/upload",
-            params={"student_id": "test_stu_003"},
-            files={"file": ("resume.docx", content, "application/vnd.openxmlformats-officedocument.wordprocessingml.document")},
+            headers=headers,
+            files={"file": ("resume.docx", make_docx_bytes(SAMPLE_LINES), DOCX)},
         )
-        res = client.post("/api/v1/students/resume/test_stu_003/reanalyze")
+        res = client.post("/api/v1/students/resume/reanalyze", headers=headers)
         assert res.status_code == 200
         assert res.json()["ats_score"] >= 55
 
     def test_reject_invalid_file_type(self, client):
         res = client.post(
             "/api/v1/students/resume/upload",
+            headers=_student_headers(client),
             files={"file": ("notes.txt", b"hello", "text/plain")},
         )
         assert res.status_code == 400
@@ -163,6 +196,7 @@ class TestResumeAPI:
     def test_reject_empty_file(self, client):
         res = client.post(
             "/api/v1/students/resume/upload",
+            headers=_student_headers(client),
             files={"file": ("empty.pdf", b"", "application/pdf")},
         )
         assert res.status_code == 400
@@ -171,13 +205,8 @@ class TestResumeAPI:
         content = make_docx_bytes(["Shopping list", "Milk, eggs, bread, rice and vegetables for the week."])
         res = client.post(
             "/api/v1/students/resume/upload",
-            params={"student_id": "test_stu_fake"},
-            files={"file": ("resume.docx", content, "application/vnd.openxmlformats-officedocument.wordprocessingml.document")},
+            headers=_student_headers(client),
+            files={"file": ("resume.docx", content, DOCX)},
         )
         assert res.status_code == 422
         assert "doesn't look like a resume" in res.json()["detail"]
-
-    def test_get_profile(self, client):
-        res = client.get("/api/v1/students/profile/usr_stu_001")
-        assert res.status_code == 200
-        assert res.json()["name"] == "Rahul Sharma"

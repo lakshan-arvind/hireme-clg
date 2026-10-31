@@ -1,67 +1,55 @@
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from app.services.auth_service import decode_token, get_user_by_id
+
+from app.db.supabase_client import SupabaseError
+from app.services.auth_service import get_user_by_id, normalize_role, resolve_token_subject
 
 security = HTTPBearer(auto_error=False)
 
-ROLE_ALIASES = {
-    "industry": "company",
-    "company": "company",
-}
 
-
-async def get_current_user(
-    credentials: HTTPAuthorizationCredentials = Depends(security),
-):
+async def _user_from_credentials(credentials: HTTPAuthorizationCredentials | None):
     if not credentials or not credentials.credentials:
+        return None, "Not authenticated"
+    try:
+        user_id = await resolve_token_subject(credentials.credentials)
+    except SupabaseError:
         raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Not authenticated",
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Authentication service is unavailable. Try again shortly.",
         )
-    payload = decode_token(credentials.credentials)
-    if not payload:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid or expired token",
-        )
-    user = await get_user_by_id(payload.get("sub"))
+    if not user_id:
+        return None, "Invalid or expired token"
+    user = await get_user_by_id(user_id)
     if not user:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="User not found",
-        )
-    # Prefer DB role; fall back to JWT claim if legacy records omit role
-    token_role = payload.get("role")
-    db_role = user.get("role") or token_role or ""
-    user["role"] = ROLE_ALIASES.get(str(db_role).lower(), str(db_role).lower())
+        return None, "User not found"
+    user["role"] = normalize_role(user.get("role"))
+    return user, None
+
+
+async def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(security)):
+    user, error = await _user_from_credentials(credentials)
+    if not user:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=error)
     return user
 
 
-async def get_optional_user(
-    credentials: HTTPAuthorizationCredentials = Depends(security),
-):
-    if not credentials or not credentials.credentials:
-        return None
-    payload = decode_token(credentials.credentials)
-    if not payload:
-        return None
-    return await get_user_by_id(payload.get("sub"))
+async def get_optional_user(credentials: HTTPAuthorizationCredentials = Depends(security)):
+    user, _ = await _user_from_credentials(credentials)
+    return user
 
 
 def require_roles(*roles: str):
-    allowed = {ROLE_ALIASES.get(r.lower(), r.lower()) for r in roles}
+    allowed = {normalize_role(r) for r in roles}
 
     async def checker(user=Depends(get_current_user)):
-        raw_role = str(user.get("role", "")).lower()
-        user_role = ROLE_ALIASES.get(raw_role, raw_role)
+        user_role = normalize_role(user.get("role"))
         if user_role not in allowed:
             needed = ", ".join(sorted(allowed))
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail=(
                     f"Insufficient permissions. Required role(s): {needed}. "
-                    f"You are signed in as '{user_role or 'unknown'}'. "
-                    "Sign out and sign in again with the correct role from the login dropdown."
+                    f"You are signed in as '{user_role or 'unknown'}'."
                 ),
             )
         return user

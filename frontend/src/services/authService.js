@@ -1,51 +1,63 @@
+/**
+ * authService.js — sign-in / registration through the FastAPI /auth endpoints.
+ * FastAPI verifies credentials with Supabase Auth and returns the Supabase session.
+ */
 import { apiRequest, ApiError } from './apiClient';
-import config from '../config/env';
+import { createClient as createSupabaseClient } from '../utils/supabase/client';
 
-/** User-facing login errors (aligned with e2e and backend 401 responses). */
+/** User-facing login errors (aligned with backend 401 responses). */
 export function formatLoginError(err) {
   if (err instanceof ApiError) {
     if (err.status === 401) {
       // Keep the backend's specific hint when the account exists under another role.
-      if (/wrong role/i.test(err.message || '')) return err.message;
+      if (/wrong role|confirm your email/i.test(err.message || '')) return err.message;
       return 'Invalid email or password.';
     }
-    if (err.status === 0) {
-      return err.message;
-    }
-    if (err.status >= 500) {
-      return 'Server error. Try again shortly or check that the backend is running.';
-    }
+    if (err.status === 0) return err.message;
+    if (err.status === 503) return err.message || 'Authentication service is unavailable.';
+    if (err.status >= 500) return 'Server error. Try again shortly or check that the backend is running.';
     return err.message || 'Login failed.';
   }
   const msg = err?.message || '';
   if (/failed to fetch|networkerror|load failed/i.test(msg)) {
-    return 'Cannot reach the API. Start the backend (python main.py) and try again.';
+    return 'Cannot reach the API. Start the backend and try again.';
   }
   return msg || 'Login failed.';
+}
+
+function toSession(data) {
+  return {
+    token: data.access_token,
+    refreshToken: data.refresh_token || null,
+    expiresIn: data.expires_in || null,
+    user: data.user,
+  };
 }
 
 export async function loginApi(role, email, password) {
   const data = await apiRequest('/auth/login', {
     method: 'POST',
     body: { email, password, role },
+    skipAuth: true,
   });
-  return {
-    success: true,
-    token: data.access_token,
-    user: data.user,
-  };
+  return toSession(data);
 }
 
 export async function registerApi(payload) {
   const data = await apiRequest('/auth/register', {
     method: 'POST',
     body: payload,
+    skipAuth: true,
   });
-  return {
-    success: true,
-    token: data.access_token,
-    user: data.user,
-  };
+  return toSession(data);
+}
+
+export async function logoutApi() {
+  try {
+    await apiRequest('/auth/logout', { method: 'POST', skipRefresh: true });
+  } catch {
+    /* already signed out server-side */
+  }
 }
 
 export async function getMe() {
@@ -58,19 +70,26 @@ export async function updateMyProfile(payload) {
   return data.user;
 }
 
-/** Mock login only when API is unreachable — not the default when backend is up. */
-export function shouldUseMockAuthFallback() {
-  return config.enableMockData;
+/** Send a Supabase password-recovery email (FR-AUTH-06). */
+export async function requestPasswordReset(email) {
+  const supabase = createSupabaseClient();
+  if (!supabase) {
+    throw new Error('Password reset needs Supabase. Set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY.');
+  }
+  const redirectTo = `${window.location.origin}/auth/reset-password`;
+  const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo });
+  if (error) throw new Error(error.message);
 }
 
-export function isMockAuthToken(token) {
-  if (!token || typeof token !== 'string') return false;
-  try {
-    const parts = token.split('.');
-    if (parts.length !== 3) return true;
-    const sig = atob(parts[2].replace(/-/g, '+').replace(/_/g, '/'));
-    return sig.includes('hireme_mock_sig');
-  } catch {
-    return false;
+/** Finish recovery: the Supabase client picks the recovery session up from the email link. */
+export async function completePasswordReset(newPassword) {
+  const supabase = createSupabaseClient();
+  if (!supabase) throw new Error('Supabase is not configured.');
+  const { data } = await supabase.auth.getSession();
+  if (!data.session) {
+    throw new Error('This reset link is invalid or has expired. Request a new one from the sign-in page.');
   }
+  const { error } = await supabase.auth.updateUser({ password: newPassword });
+  if (error) throw new Error(error.message);
+  await supabase.auth.signOut();
 }

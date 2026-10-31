@@ -284,7 +284,7 @@ export default function DocumentCenter() {
             <p className="text-xs text-subtext">{shareDoc.name}</p>
             <p className="text-xs font-semibold text-heading">Share with:</p>
             <div className="flex flex-wrap gap-2">
-              {['company', 'institution', 'academician'].map((role) => (
+              {['company'].map((role) => (
                 <button
                   key={role}
                   onClick={() => handleShare(shareDoc, [role])}

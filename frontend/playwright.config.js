@@ -38,7 +38,7 @@ export default defineConfig({
           timeout: 120_000,
         },
         {
-          command: 'npm run preview',
+          command: 'npm run start',
           url: baseURL,
           reuseExistingServer: !process.env.CI,
           timeout: 120_000,

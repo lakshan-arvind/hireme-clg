@@ -1,4 +1,4 @@
-"""Candidate assessment report as a PDF (company / student / institution download)."""
+"""Candidate assessment report as a PDF (company / student download)."""
 from __future__ import annotations
 
 from datetime import datetime, timezone
@@ -199,7 +199,7 @@ def build_candidate_report_pdf(app: dict, job: dict | None = None) -> bytes:
         ("Name", profile.get("name")),
         ("Email", profile.get("email")),
         ("Phone", profile.get("phone")),
-        ("Institution", profile.get("institution_name") or profile.get("college")),
+        ("College", profile.get("college") or profile.get("institution_name")),
         ("Degree", profile.get("degree")),
         ("CGPA", profile.get("cgpa")),
         ("Career goal", profile.get("career_goal")),

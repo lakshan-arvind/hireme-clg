@@ -181,7 +181,7 @@ test.describe('Skill Analysis Studio proctoring', () => {
     await openStudioToProctorGate(page);
     await page.evaluate(() => { window.__proctorTest.denyCamera = true; });
     await page.getByRole('button', { name: /Allow camera & mic/i }).click();
-    await expect(page.getByRole('alert')).toContainText(/Camera and microphone access was blocked/i);
+    await expect(page.getByTestId('proctor-gate').getByRole('alert')).toContainText(/Camera and microphone access was blocked/i);
     await page.getByRole('button', { name: /Share screen/i }).click();
     await expect(page.getByRole('button', { name: /Begin test/i })).toBeDisabled();
   });
@@ -190,14 +190,14 @@ test.describe('Skill Analysis Studio proctoring', () => {
     await openStudioToProctorGate(page);
     await page.evaluate(() => { window.__proctorTest.denyScreen = true; });
     await page.getByRole('button', { name: /Share screen/i }).click();
-    await expect(page.getByRole('alert')).toContainText(/Screen sharing was declined/i);
+    await expect(page.getByTestId('proctor-gate').getByRole('alert')).toContainText(/Screen sharing was declined/i);
 
     await page.evaluate(() => {
       window.__proctorTest.denyScreen = false;
       window.__proctorTest.displaySurface = 'browser';
     });
     await page.getByRole('button', { name: /Share screen/i }).click();
-    await expect(page.getByRole('alert')).toContainText(/share your entire screen/i);
+    await expect(page.getByTestId('proctor-gate').getByRole('alert')).toContainText(/share your entire screen/i);
     await expect(page.getByRole('button', { name: /Share screen/i })).toBeVisible();
   });
 

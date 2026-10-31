@@ -3,8 +3,6 @@
  * Does NOT log passwords, tokens, or sensitive secrets.
  */
 
-import { AUDIT_LOG } from '../data/adminMockData';
-
 const AUDIT_KEY = 'hireme_platform_audit';
 const MAX_ENTRIES = 500;
 
@@ -13,11 +11,13 @@ function load() {
     const stored = localStorage.getItem(AUDIT_KEY);
     if (stored) return JSON.parse(stored);
   } catch { /* ignore */ }
-  return [...AUDIT_LOG];
+  return [];
 }
 
 function save(entries) {
-  localStorage.setItem(AUDIT_KEY, JSON.stringify(entries.slice(0, MAX_ENTRIES)));
+  try {
+    localStorage.setItem(AUDIT_KEY, JSON.stringify(entries.slice(0, MAX_ENTRIES)));
+  } catch { /* storage unavailable */ }
 }
 
 /**

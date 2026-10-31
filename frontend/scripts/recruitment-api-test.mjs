@@ -60,12 +60,11 @@ async function main() {
     process.exit(1);
   }
 
-  let companyToken, studentToken, instToken;
+  let companyToken, studentToken;
   try {
     companyToken = await login('company', 'company@hireme.ai', 'company123');
     studentToken = await login('student', 'student@hireme.ai', 'student123');
-    instToken = await login('institution', 'admin@institution.edu', 'institution123');
-    assert(true, 'Login all roles (company, student, institution)');
+    assert(true, 'Login both roles (company, student)');
   } catch (e) {
     assert(false, 'Login all roles', e.message);
     process.exit(1);
@@ -154,18 +153,11 @@ async function main() {
   const companyNotifs = await api('GET', '/notifications', companyToken);
   assert(companyNotifs.ok && companyNotifs.json?.unread_count >= 1, 'TC9: Industry receives eligible candidate notification');
 
-  const instRegistry = await api('GET', '/institutions/registry');
-  assert(instRegistry.ok && instRegistry.json?.institutions?.length >= 1, 'TC9b: Student signup can list registered institutions');
+  const studentNotifs = await api('GET', '/notifications', studentToken);
+  assert(studentNotifs.ok && studentNotifs.json?.unread_count >= 1, 'TC10: Student receives shortlist notification');
 
-  const instOpps = await api('GET', '/institutions/opportunities', instToken);
-  assert(instOpps.ok && instOpps.json?.opportunities?.length >= 1, 'TC10: Institution views job openings');
-
-  const instApps = await api('GET', '/institutions/applications', instToken);
-  const hasStudent = instApps.json?.applications?.some((a) => a.student_name === 'Rahul Sharma');
-  assert(instApps.ok && hasStudent, 'TC11: Institution tracks student applications and status');
-
-  const instNotifs = await api('GET', '/notifications', instToken);
-  assert(instNotifs.ok && instNotifs.json?.unread_count >= 1, 'TC12: Institution receives application notification');
+  const myApps = await api('GET', '/applications/my', studentToken);
+  assert(myApps.ok && myApps.json?.applications?.some((a) => a.id === appId), 'TC11: Student sees application status');
 
   const companyApps = await api('GET', '/applications/company', companyToken);
   assert(companyApps.ok && companyApps.json?.applications?.some((a) => a.id === appId), 'TC13: Company views candidates in recruitment pipeline');

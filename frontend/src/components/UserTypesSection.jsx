@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
-import { GraduationCap, Building2, BookOpen, ShieldCheck, CheckCircle2, ArrowRight, UserCheck } from 'lucide-react';
+import { GraduationCap, Building2, CheckCircle2, ArrowRight, UserCheck } from 'lucide-react';
 import SegmentedTabs from './ui/SegmentedTabs';
 import SmartImage from './ui/SmartImage';
 import { MEDIA } from '../data/media';
@@ -16,7 +16,7 @@ const ACCENTS = {
 
 const ROLES = [
   {
-    id: 'student', title: 'For Students', shortTitle: 'Students',
+    id: 'student', title: 'For Students & Job Seekers', shortTitle: 'Job Seekers',
     icon: GraduationCap, accent: 'blue', media: MEDIA.roles.student,
     tagline: 'Take control of your employability journey',
     description: 'Transform your academic knowledge into market-ready skills with AI guidance, mock interviews, live projects, and direct company placement matching.',
@@ -32,7 +32,7 @@ const ROLES = [
     ctaText: 'Access Student Portal',
   },
   {
-    id: 'industry', title: 'For Industry & Employers', shortTitle: 'Industry',
+    id: 'company', title: 'For Companies & Employers', shortTitle: 'Employers',
     icon: Building2, accent: 'red', media: MEDIA.roles.company,
     tagline: 'Hire pre-screened & verified technical talent',
     description: 'Streamline recruitment by sourcing candidates based on verified skill scores rather than unverified resume claims.',
@@ -44,40 +44,12 @@ const ROLES = [
       'Track recruitment lifecycle (Applied → Screening → Interview → Placed)',
       'Provide industry mentorship, bootcamps & guest workshops',
     ],
-    ctaText: 'Access Industry Portal',
-  },
-  {
-    id: 'academician', title: 'For Academicians & Faculty', shortTitle: 'Academicians',
-    icon: BookOpen, accent: 'amber', media: MEDIA.roles.academician,
-    tagline: 'Bridge academic research with industrial practice',
-    description: 'Discover faculty development programs, industrial training, sponsored research, and corporate consultancy opportunities.',
-    capabilities: [
-      'Apply for faculty internships & industrial training programs',
-      'Participate in Faculty Development Programs (FDPs) with tech leaders',
-      'Access industry problem statements for research & consultancy',
-      'Offer technical mentorship & guest lectures to industry partners',
-      'Collaborate on joint industry-academia research projects',
-    ],
-    ctaText: 'Access Academician Portal',
-  },
-  {
-    id: 'institution', title: 'For Educational Institutions', shortTitle: 'Institutions',
-    icon: ShieldCheck, accent: 'green', media: MEDIA.roles.institution,
-    tagline: 'Monitor skill analytics & boost placement outcomes',
-    description: 'Gain centralized visibility into student technical skills, department skill gaps, internship participation, and placement readiness.',
-    capabilities: [
-      'Monitor aggregate student skill distribution across departments',
-      'Identify common high-priority skill gaps to update curricula',
-      'Track student participation in internships, projects & training',
-      'Calculate Placement Readiness Scores for upcoming campus drives',
-      'Analyze regional industry skill demand trends for strategy',
-    ],
-    ctaText: 'Access Institution Portal',
+    ctaText: 'Access Company Portal',
   },
 ];
 
 export default function UserTypesSection() {
-  const navigate = useNavigate();
+  const router = useRouter();
   const [selectedRole, setSelectedRole] = useState('student');
   const current = ROLES.find((r) => r.id === selectedRole) || ROLES[0];
   const accent = ACCENTS[current.accent];
@@ -147,7 +119,7 @@ export default function UserTypesSection() {
                   </div>
                   <motion.button
                     whileHover={{ x: 2 }}
-                    onClick={() => navigate('/auth')}
+                    onClick={() => router.push(`/auth?role=${current.id}`)}
                     className="btn-neon !px-5 !py-3 !rounded-xl !text-sm whitespace-nowrap flex-shrink-0"
                   >
                     <span>{current.ctaText}</span>

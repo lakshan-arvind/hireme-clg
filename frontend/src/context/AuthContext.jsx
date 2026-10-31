@@ -1,60 +1,55 @@
+'use client';
+
 /**
- * AuthContext.jsx — Global Authentication State
+ * AuthContext.jsx — global authentication state.
  *
- * JWT-READY: `login()` calls mockAuth which returns a token.
- * Token is stored under config keys. When connecting a real backend,
- * swap mockLogin() for apiClient in mockAuth.js.
+ * Sign-in and registration go through FastAPI, which verifies credentials with
+ * Supabase Auth and returns the Supabase session. Sessions are kept per browser
+ * tab (see authStorage.js) and refreshed by apiClient before they expire.
  */
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
-import { mockLogin, mockRegister } from '../services/mockAuth';
 import {
-  loginApi, registerApi, getMe, updateMyProfile, shouldUseMockAuthFallback, isMockAuthToken, formatLoginError,
+  loginApi, registerApi, logoutApi, getMe, updateMyProfile, formatLoginError,
 } from '../services/authService';
-import { ApiError } from '../services/apiClient';
 import { dispatchAuthSessionChanged, AUTH_SESSION_CHANGED_EVENT } from '../services/authSessionEvents';
 import { logAuditEvent, AuditActions } from '../services/auditService';
 import {
-  getAuthToken, getStoredUserRaw, saveSession, saveStoredUser, clearSession,
+  getAuthToken, getRefreshToken, getStoredUserRaw, saveSession, saveStoredUser, clearSession,
 } from '../services/authStorage';
+import { isPortalRole } from '../services/roles';
 
 const AuthContext = createContext(null);
 
-function isTokenValid(token) {
-  if (!token) return false;
+function tokenExpired(token) {
   try {
-    const payload = JSON.parse(atob(token.split('.')[1]));
-    if (payload.exp && payload.exp * 1000 < Date.now()) return false;
-    return true;
+    const payload = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+    return Boolean(payload.exp && payload.exp * 1000 < Date.now());
   } catch {
-    return false;
+    return false; // opaque token: let the API decide
   }
 }
 
 function readStoredSession() {
   const token = getAuthToken();
   const userRaw = getStoredUserRaw();
-  if (!token || !userRaw || !isTokenValid(token) || isMockAuthToken(token)) {
-    return null;
-  }
+  if (!token || !userRaw) return null;
+  if (tokenExpired(token) && !getRefreshToken()) return null;
   try {
-    return { token, user: JSON.parse(userRaw) };
+    const user = JSON.parse(userRaw);
+    return isPortalRole(user?.role) ? { token, user } : null;
   } catch {
     return null;
   }
-}
-
-function clearStoredSession() {
-  clearSession();
 }
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
 
-  const persistSession = useCallback((result, rememberMe = false) => {
-    setUser(result.user);
-    clearStoredSession();
-    saveSession(result.token, result.user, rememberMe);
+  const persistSession = useCallback((session, rememberMe = false) => {
+    clearSession();
+    saveSession(session, rememberMe);
+    setUser(session.user);
     dispatchAuthSessionChanged();
   }, []);
 
@@ -65,25 +60,18 @@ export function AuthProvider({ children }) {
   }, []);
 
   const updateUser = useCallback(async (partial) => {
-    const token = getAuthToken();
-    if (token && !isMockAuthToken(token)) {
-      try {
-        const fresh = await updateMyProfile(partial);
-        updateStoredUser(fresh);
-        return { success: true, user: fresh };
-      } catch (err) {
-        return { success: false, error: err.message || 'Could not save profile' };
-      }
+    if (!getAuthToken()) return { success: false, error: 'Not signed in' };
+    try {
+      const fresh = await updateMyProfile(partial);
+      updateStoredUser(fresh);
+      return { success: true, user: fresh };
+    } catch (err) {
+      return { success: false, error: err.message || 'Could not save profile' };
     }
-    if (!user) return { success: false, error: 'Not signed in' };
-    const merged = { ...user, ...partial };
-    updateStoredUser(merged);
-    return { success: true, user: merged };
-  }, [user, updateStoredUser]);
+  }, [updateStoredUser]);
 
   const refreshUser = useCallback(async () => {
-    const token = getAuthToken();
-    if (!token || isMockAuthToken(token)) return null;
+    if (!getAuthToken()) return null;
     try {
       const freshUser = await getMe();
       if (freshUser) updateStoredUser(freshUser);
@@ -93,22 +81,25 @@ export function AuthProvider({ children }) {
     }
   }, [updateStoredUser]);
 
+  // Rehydrate this tab's session, then confirm it with the API.
   useEffect(() => {
     let cancelled = false;
     (async () => {
+      const session = readStoredSession();
+      if (!session) {
+        clearSession();
+        if (!cancelled) setIsLoading(false);
+        return;
+      }
+      setUser(session.user);
       try {
-        const session = readStoredSession();
-        if (!session) {
-          clearStoredSession();
-          return;
+        const fresh = await getMe();
+        if (!cancelled && fresh) updateStoredUser(fresh);
+      } catch (err) {
+        if (!cancelled && (err?.status === 401 || err?.status === 404)) {
+          clearSession();
+          setUser(null);
         }
-        setUser(session.user);
-        const fresh = await getMe().catch(() => null);
-        if (!cancelled && fresh) {
-          updateStoredUser(fresh);
-        }
-      } catch {
-        clearStoredSession();
       } finally {
         if (!cancelled) setIsLoading(false);
       }
@@ -117,143 +108,75 @@ export function AuthProvider({ children }) {
   }, [updateStoredUser]);
 
   useEffect(() => {
-    const syncFromStorage = () => {
-      const session = readStoredSession();
-      if (!session) {
-        setUser(null);
-        return;
-      }
-      setUser(session.user);
-    };
-
     // Sessions are per tab: signing in or out on another tab must not change
     // who is signed in here, so there is deliberately no 'storage' listener.
-    const onSessionChanged = () => syncFromStorage();
-
-    window.addEventListener(AUTH_SESSION_CHANGED_EVENT, onSessionChanged);
-    return () => {
-      window.removeEventListener(AUTH_SESSION_CHANGED_EVENT, onSessionChanged);
+    const onSessionChanged = () => {
+      const session = readStoredSession();
+      setUser(session ? session.user : null);
     };
+    window.addEventListener(AUTH_SESSION_CHANGED_EVENT, onSessionChanged);
+    return () => window.removeEventListener(AUTH_SESSION_CHANGED_EVENT, onSessionChanged);
   }, []);
 
   const login = useCallback(async (role, email, password, rememberMe = false) => {
-    let result;
     try {
-      const apiResult = await loginApi(role, email, password);
-      result = { success: true, user: apiResult.user, token: apiResult.token };
+      const session = await loginApi(role, email, password);
+      persistSession(session, rememberMe);
+      logAuditEvent({
+        user: session.user.name, role: session.user.role, action: AuditActions.LOGIN, entity: 'Session', status: 'Success',
+      });
+      return { success: true, user: session.user };
     } catch (err) {
-      const apiUnreachable = err instanceof ApiError && err.status === 0;
-      if (shouldUseMockAuthFallback() || apiUnreachable) {
-        const mockResult = await mockLogin(role, email, password);
-        if (mockResult.success) {
-          result = mockResult;
-        } else {
-          result = {
-            success: false,
-            error: formatLoginError(err) || mockResult.error || 'Login failed.',
-          };
-        }
-      } else {
-        result = {
-          success: false,
-          error: formatLoginError(err),
-        };
-      }
+      logAuditEvent({ user: email, role, action: AuditActions.LOGIN, entity: 'Session', status: 'Failed' });
+      return { success: false, error: formatLoginError(err) };
     }
-    if (result.success) {
-      persistSession(result, rememberMe);
-      logAuditEvent({
-        user: result.user.name,
-        role: result.user.role,
-        action: AuditActions.LOGIN,
-        entity: 'Session',
-        status: 'Success',
-      });
-    } else {
-      logAuditEvent({
-        user: email,
-        role: role || 'unknown',
-        action: AuditActions.LOGIN,
-        entity: 'Session',
-        status: 'Failed',
-      });
-    }
-    return { success: result.success, error: result.error };
   }, [persistSession]);
 
   const register = useCallback(async (payload, rememberMe = false) => {
-    let result;
     try {
-      const apiResult = await registerApi(payload);
-      result = { success: true, user: apiResult.user, token: apiResult.token };
+      const session = await registerApi(payload);
+      persistSession(session, rememberMe);
+      logAuditEvent({
+        user: session.user.name, role: session.user.role, action: 'Register', entity: 'Account', status: 'Success',
+      });
+      return { success: true, user: session.user };
     } catch (err) {
-      if (shouldUseMockAuthFallback()) {
-        result = await mockRegister(payload);
-        if (!result.success) {
-          result = { success: false, error: err.message || result.error || 'Registration failed' };
-        }
-      } else {
-        result = { success: false, error: err.message || 'Registration failed' };
-      }
+      logAuditEvent({ user: payload.email, role: payload.role, action: 'Register', entity: 'Account', status: 'Failed' });
+      return { success: false, error: err.message || 'Registration failed' };
     }
-
-    if (result.success) {
-      persistSession(result, rememberMe);
-      logAuditEvent({
-        user: result.user.name,
-        role: result.user.role,
-        action: 'Register',
-        entity: 'Account',
-        status: 'Success',
-      });
-    } else {
-      logAuditEvent({
-        user: payload.email,
-        role: payload.role || 'unknown',
-        action: 'Register',
-        entity: 'Account',
-        status: 'Failed',
-      });
-    }
-    return { success: result.success, error: result.error };
   }, [persistSession]);
 
   const logout = useCallback(() => {
     if (user) {
-      logAuditEvent({
-        user: user.name,
-        role: user.role,
-        action: AuditActions.LOGOUT,
-        entity: 'Session',
-        status: 'Success',
-      });
+      logAuditEvent({ user: user.name, role: user.role, action: AuditActions.LOGOUT, entity: 'Session', status: 'Success' });
     }
+    if (getAuthToken()) logoutApi();
     setUser(null);
-    clearStoredSession();
-  }, [user]);
-
-  /** Prepare role switch — requires re-authentication for security */
-  const prepareRoleSwitch = useCallback(() => {
-    if (user) {
-      logAuditEvent({
-        user: user.name,
-        role: user.role,
-        action: 'Role Switch Initiated',
-        entity: 'Session',
-        status: 'Success',
-      });
-    }
-    setUser(null);
-    clearStoredSession();
+    clearSession();
     dispatchAuthSessionChanged();
   }, [user]);
 
-  const isAuthenticated = !!user;
+  /** Switching portals signs this tab out so the other role can sign in. */
+  const prepareRoleSwitch = useCallback(() => {
+    if (getAuthToken()) logoutApi();
+    setUser(null);
+    clearSession();
+    dispatchAuthSessionChanged();
+  }, []);
 
   return (
     <AuthContext.Provider value={{
-      user, isAuthenticated, isLoading, login, register, logout, prepareRoleSwitch, refreshUser, updateUser,
-    }}>
+      user,
+      isAuthenticated: Boolean(user),
+      isLoading,
+      login,
+      register,
+      logout,
+      prepareRoleSwitch,
+      refreshUser,
+      updateUser,
+    }}
+    >
       {children}
     </AuthContext.Provider>
   );

@@ -293,10 +293,5 @@ async def sync_profile_from_report(student_id: str, report: dict, session_id: st
         "last_assessment_at": datetime.now(timezone.utc).isoformat(),
         "last_assessment_session_id": session_id,
     }
-    try:
-        from bson import ObjectId
-
-        await db.users.update_one({"_id": ObjectId(student_id)}, {"$set": payload})
-    except Exception:
-        await db.users.update_one({"_id": student_id}, {"$set": payload})
+    await db.users.update_one({"_id": student_id}, {"$set": payload})
     return payload

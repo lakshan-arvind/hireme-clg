@@ -1,10 +1,10 @@
 import React from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useRouter } from 'next/navigation';
 import { Github, Twitter, Linkedin, Mail } from 'lucide-react';
 import BrandLogo from './ui/BrandLogo';
 
 export default function Footer() {
-  const navigate = useNavigate();
+  const router = useRouter();
   return (
     <footer className="dark relative overflow-hidden border-t border-white/10 bg-[#06080E] text-slate-200">
 
@@ -22,7 +22,7 @@ export default function Footer() {
             </a>
 
             <p className="text-slate-400 text-sm leading-relaxed max-w-sm">
-              HireMe is an AI-powered Academia–Industry Collaboration &amp; Employability Platform connecting students, companies, academicians, and educational institutions in a unified digital ecosystem.
+              HireMe is a skill-based recruitment platform connecting students and job seekers with companies through AI resume analysis, skill assessments, interview practice and transparent matching.
             </p>
 
             {/* Newsletter */}
@@ -59,7 +59,7 @@ export default function Footer() {
                 { label: 'HOME', href: '#' },
                 { label: 'ABOUT US', href: '#about-us' },
                 { label: 'CONTACT', href: '#contact' },
-                { label: 'SIGN IN TO PLATFORM →', onClick: () => navigate('/auth') },
+                { label: 'SIGN IN TO PLATFORM →', onClick: () => router.push('/auth') },
               ].map((item) => (
                 <li key={item.label}>
                   {item.onClick ? (
@@ -83,13 +83,12 @@ export default function Footer() {
             <div className="text-xs font-bold text-slate-400 uppercase tracking-widest">Stakeholder Access</div>
             <ul className="space-y-2.5">
               {[
-                { label: 'Student Portal', role: 'student' },
-                { label: 'Industry Employer Portal', role: 'company' },
-                { label: 'Institution / Faculty Portal', role: 'institution' },
+                { label: 'Student / Job Seeker Portal', role: 'student' },
+                { label: 'Company / Employer Portal', role: 'company' },
               ].map((item) => (
                 <li key={item.label}>
                   <button
-                    onClick={() => navigate(`/auth?role=${item.role}`)}
+                    onClick={() => router.push(`/auth?role=${item.role}`)}
                     className="text-sm text-slate-400 hover:text-rose-400 transition-colors text-left"
                   >
                     {item.label}

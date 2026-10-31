@@ -7,28 +7,24 @@ test.describe('RBAC Security', () => {
     await clearSession(page);
   });
 
-  test('student cannot access admin portal via direct URL', async ({ page }) => {
+  test('student cannot open the company portal via direct URL', async ({ page }) => {
     await loginAs(page, 'student');
-    await page.goto('/admin/dashboard');
+    await page.goto('/dashboard/company');
     await expect(page).toHaveURL(/\/student\/dashboard/);
   });
 
-  test('company cannot access institution portal via direct URL', async ({ page }) => {
+  test('company cannot open the student portal via direct URL', async ({ page }) => {
     await loginAs(page, 'company');
-    await page.goto('/institution/dashboard');
+    await page.goto('/student/applications');
     await expect(page).toHaveURL(/\/dashboard\/company/);
   });
 
-  test('institution cannot access student portal via direct URL', async ({ page }) => {
-    await loginAs(page, 'institution');
-    await page.goto('/student/applications');
-    await expect(page).toHaveURL(/\/institution\/dashboard/);
-  });
-
-  test('admin cannot access company dashboard via direct URL', async ({ page }) => {
-    await loginAs(page, 'admin');
-    await page.goto('/dashboard/company');
-    await expect(page).toHaveURL(/\/admin\/dashboard/);
+  test('removed portals no longer exist', async ({ page }) => {
+    await loginAs(page, 'student');
+    for (const path of ['/admin/dashboard', '/institution/dashboard', '/dashboard/academician']) {
+      const res = await page.goto(path);
+      expect(res?.status()).toBe(404);
+    }
   });
 
   test('each role lands on correct dashboard after login', async ({ page }) => {

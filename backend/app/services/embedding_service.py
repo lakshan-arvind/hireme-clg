@@ -4,7 +4,7 @@ import logging
 import math
 import re
 import threading
-from typing import List, Optional
+from typing import List
 
 from app.config import settings
 
@@ -34,7 +34,6 @@ def _hash_embed(text: str, dim: int = _DIM) -> List[float]:
 
 
 def _load_bge():
-    global _bge_model
     if _bge_model is not None:
         return _bge_model
     with _bge_lock:

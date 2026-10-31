@@ -11,5 +11,9 @@
     "test:backend": "cd backend && python -m pytest tests/ -v",
     "test:recruitment": "npm --prefix frontend run test:recruitment",
     "test:smoke": "npm --prefix frontend run test:smoke"
+  },
+  "dependencies": {
+    "@supabase/ssr": "^0.12.7",
+    "@supabase/supabase-js": "^2.118.0"
   }
 }

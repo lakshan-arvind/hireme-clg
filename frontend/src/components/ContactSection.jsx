@@ -50,7 +50,7 @@ export default function ContactSection() {
             Connect with the <span className="text-gradient-vivid">HireMe Team</span>
           </h2>
           <p className="text-subtext text-base sm:text-lg">
-            Have questions about institutional rollout, corporate hiring partnerships, or student AI profiling? We respond within 24 hours.
+            Have questions about hiring on HireMe, job seeker profiles, or AI skill assessments? We respond within 24 hours.
           </p>
         </motion.div>
 
@@ -86,9 +86,9 @@ export default function ContactSection() {
                   },
                   {
                     icon: Globe,
-                    dept: 'University & Institutional Deans',
-                    email: 'institutions@hireme.ai',
-                    sub: 'Campus licensing, FDPs & accreditation metrics',
+                    dept: 'Job Seeker Support',
+                    email: 'support@hireme.ai',
+                    sub: 'Profiles, resumes, assessments & applications',
                     color: '#10B981',
                   },
                 ].map((ch) => {
@@ -193,8 +193,6 @@ export default function ContactSection() {
                       >
                         <option value="student">Student / Aspirant</option>
                         <option value="industry">Corporate Employer / Recruiter</option>
-                        <option value="academician">Academician / Faculty Member</option>
-                        <option value="institution">University Leadership / Placement Head</option>
                       </select>
                     </div>
 

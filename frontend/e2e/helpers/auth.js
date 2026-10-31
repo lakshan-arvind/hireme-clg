@@ -1,11 +1,13 @@
-/** Demo credentials aligned with mockAuth.js */
+/** Demo accounts seeded by the backend in development (backend/app/seed.py). */
 export const CREDENTIALS = {
   student: { email: 'student@hireme.ai', password: 'student123', dashboard: '/student/dashboard' },
   company: { email: 'company@hireme.ai', password: 'company123', dashboard: '/dashboard/company' },
-  academician: { email: 'faculty@hireme.ai', password: 'faculty123', dashboard: '/dashboard/academician' },
-  institution: { email: 'admin@institution.edu', password: 'institution123', dashboard: '/institution/dashboard' },
-  admin: { email: 'admin@hireme.ai', password: 'DemoAdmin2026!', dashboard: '/admin/dashboard' },
 };
+
+/** Pick the Student or Company portal on the sign-in page. */
+export async function chooseSignInRole(page, role) {
+  await page.getByTestId(`sign-in-role-${role}`).click();
+}
 
 /**
  * Login via UI for a given role.
@@ -17,8 +19,7 @@ export async function loginAs(page, role) {
 
   await page.goto(`/auth?role=${role}`);
   await page.waitForLoadState('networkidle');
-
-  await page.locator('#sign-in-role').selectOption(role);
+  await chooseSignInRole(page, role);
 
   const autoFill = page.getByRole('button', { name: 'Auto-fill' });
   if (await autoFill.isVisible().catch(() => false)) {

@@ -4,14 +4,14 @@
 
 | Suite | Command | What it verifies |
 |-------|---------|------------------|
-| **HTTP Smoke** | `npm run test:smoke` | Production build serves all key SPA routes + JS bundle |
-| **Playwright E2E** | `npm run test:e2e` | Full browser tests across all roles and features |
+| **HTTP Smoke** | `npm run test:smoke` | Next.js build serves every portal route, removed portals return 404 |
+| **Playwright E2E** | `npm run test:e2e` | Full browser tests for the Student and Company portals |
 
-> **Note:** Playwright MCP was not available in the Cursor session. E2E tests use the local `@playwright/test` runner. Run them on your machine after starting preview or let Playwright auto-start it.
+> `npm run test:e2e` builds the Next.js app, then Playwright starts FastAPI (port 8000) and `next start` (port 3000).
 
 ---
 
-## E2E Test Inventory (88 tests)
+## E2E Test Inventory (79 tests)
 
 ### Landing (`e2e/landing.spec.js`)
 | # | Test Case | Expected Result |
@@ -23,20 +23,20 @@
 ### Authentication (`e2e/auth.spec.js`)
 | # | Test Case | Expected Result |
 |---|-----------|-----------------|
-| 4 | Role selection page | All 5 primary roles visible |
-| 5 | Invalid credentials | Error message shown |
-| 6 | Empty form validation | Email/password required errors |
-| 7–11 | Login per role | student, company, academician, institution, admin redirect to dashboard |
-| 12 | Protected route guard | `/student/dashboard` redirects to `/auth` when logged out |
+| 4 | Sign-in page | Only the Student and Company portals are offered |
+| 5 | Removed portal URLs | `/auth/login/{institution,academician,admin}` fall back to `/auth` |
+| 6 | Invalid credentials | Error message shown |
+| 7 | Empty form validation | Email/password required errors |
+| 8–9 | Login per role | student, company redirect to their dashboard |
+| 10 | Protected route guard | `/student/dashboard` redirects to `/auth` when logged out |
 
 ### RBAC (`e2e/rbac.spec.js`)
 | # | Test Case | Expected Result |
 |---|-----------|-----------------|
-| 13 | Student → admin URL | Redirected to `/student/dashboard` |
-| 14 | Company → institution URL | Redirected to `/dashboard/company` |
-| 15 | Institution → student URL | Redirected to `/institution/dashboard` |
-| 16 | Admin → company URL | Redirected to `/admin/dashboard` |
-| 17 | All roles land on correct dashboard | Each role reaches its own home |
+| 11 | Student → company portal URL | Redirected to `/student/dashboard` |
+| 12 | Company → student portal URL | Redirected to `/dashboard/company` |
+| 13 | Removed portals | `/admin/*`, `/institution/*`, `/dashboard/academician` return 404 |
+| 14 | Both roles land on correct dashboard | Each role reaches its own home |
 
 ### Student Portal (`e2e/student-portal.spec.js`) — 24 tests
 | Route | Feature Verified |
@@ -69,14 +69,8 @@
 ### Company Portal (`e2e/company-portal.spec.js`) — 11 tests
 Dashboard, Notifications, Company Profile, Opportunity Management, Candidate Search, AI Match Engine, Recruitment Pipeline, Interviews, Placements, Industry Analytics
 
-### Academician Portal (`e2e/academician-portal.spec.js`) — 10 tests
-Dashboard, Notifications, Faculty Profile, Faculty Opportunities, Research & Consultancy, Industry Collaboration, Faculty Mentorship, Guest Lectures, Training & FDP
-
-### Institution Portal (`e2e/institution-portal.spec.js`) — 14 tests
-All institution sidebar routes including notifications
-
-### Admin Portal (`e2e/admin-portal.spec.js`) — 17 tests
-All admin routes + external integration status panel
+### Company → Student → AI assessment (`e2e/job-workflow.spec.js`) — 7 tests
+Company posts a job and an internship, student applies with a resume, completes the proctored assessment and AI interview, reports and PDFs for both sides.
 
 ### Proctored Skill Analysis Studio (`e2e/skill-assessment-proctoring.spec.js`)
 Backend mocked; camera, mic and screen replaced with synthetic streams; phone model replaced via `window.__hiremeProctorDetector`.
@@ -101,11 +95,11 @@ Backend mocked; camera, mic and screen replaced with synthetic streams; phone mo
 
 ## HTTP Smoke Routes (`scripts/smoke-test.mjs`)
 
-Verifies HTTP 200 + HireMe shell for:
-- `/`, `/auth`, `/auth/login/student`, `/auth/login/admin`
-- `/student/dashboard`, `/dashboard/company`, `/dashboard/academician`
-- `/institution/dashboard`, `/admin/dashboard`
-- Main JS bundle loads
+Verifies HTTP 200 + HireMe page for:
+- `/`, `/auth`, `/auth/login/company`, `/auth/register/{student,company}`, `/auth/reset-password`
+- `/student/dashboard`, `/student/jobs`, `/dashboard/company`
+- `/institution/dashboard`, `/admin/dashboard`, `/dashboard/academician` return 404
+- A Next.js script chunk loads
 
 ---
 
@@ -115,6 +109,3 @@ Verifies HTTP 200 + HireMe shell for:
 |------|-------|----------|
 | Student | student@hireme.ai | student123 |
 | Company | company@hireme.ai | company123 |
-| Academician | faculty@hireme.ai | faculty123 |
-| Institution | admin@institution.edu | institution123 |
-| Admin | admin@hireme.ai | DemoAdmin2026! |

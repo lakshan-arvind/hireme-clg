@@ -1,64 +1,62 @@
 /**
- * smoke-test.mjs — Lightweight HTTP smoke checks for production build.
- * Run after `npm run preview` (or point SMOKE_BASE_URL at your deployed site).
+ * smoke-test.mjs — Lightweight HTTP smoke checks for the Next.js production build.
+ * Run after `npm run build && npm run start` (or point SMOKE_BASE_URL at your deployed site).
  */
 
 const BASE = process.env.SMOKE_BASE_URL || 'http://127.0.0.1:3000';
-
-const PUBLIC_ROUTES = ['/', '/auth', '/auth?role=student', '/auth/login/academician'];
-const SPA_ROUTES = [
-  '/student/dashboard',
-  '/dashboard/company',
-  '/dashboard/academician',
-  '/institution/dashboard',
-  '/admin/dashboard',
-];
-
-async function checkRoute(path) {
-  const url = `${BASE}${path}`;
-  const res = await fetch(url, { redirect: 'follow' });
-  const html = await res.text();
-  const ok = res.ok && html.includes('HireMe') && html.includes('id="root"');
-  return { path, status: res.status, ok, finalUrl: res.url };
-}
-
 const BACKEND_BASE = process.env.SMOKE_BACKEND_URL || 'http://127.0.0.1:8000';
 
-async function checkBackend() {
-  try {
-    const res = await fetch(`${BACKEND_BASE}/health`);
-    return res.ok;
-  } catch {
-    return false;
-  }
+const PAGES = [
+  '/',
+  '/auth',
+  '/auth?role=student',
+  '/auth/login/company',
+  '/auth/register/student',
+  '/auth/register/company',
+  '/auth/reset-password',
+  '/student/dashboard',
+  '/student/jobs',
+  '/dashboard/company',
+];
+// The institution, faculty and admin portals were removed.
+const REMOVED = ['/institution/dashboard', '/admin/dashboard', '/dashboard/academician'];
+
+async function checkPage(path) {
+  const res = await fetch(`${BASE}${path}`, { redirect: 'follow' });
+  const html = await res.text();
+  return { ok: res.ok && html.includes('HireMe') && html.includes('/_next/static/'), status: res.status, html };
 }
 
 async function main() {
   console.log(`\nHireMe smoke test → ${BASE}\n`);
   let failed = 0;
+  let firstHtml = '';
 
-  for (const path of [...PUBLIC_ROUTES, ...SPA_ROUTES]) {
+  for (const path of PAGES) {
     try {
-      const result = await checkRoute(path);
-      const mark = result.ok ? 'PASS' : 'FAIL';
-      console.log(`[${mark}] ${path} → ${result.status} ${result.finalUrl}`);
-      if (!result.ok) failed++;
+      const { ok, status, html } = await checkPage(path);
+      if (!firstHtml) firstHtml = html;
+      console.log(`[${ok ? 'PASS' : 'FAIL'}] ${path} → ${status}`);
+      if (!ok) failed++;
     } catch (err) {
       failed++;
       console.log(`[FAIL] ${path} → ${err.message}`);
     }
   }
 
-  // Verify main entry script (production bundle or Vite dev module)
+  for (const path of REMOVED) {
+    const res = await fetch(`${BASE}${path}`);
+    const ok = res.status === 404;
+    console.log(`[${ok ? 'PASS' : 'FAIL'}] ${path} → ${res.status} (expected 404)`);
+    if (!ok) failed++;
+  }
+
   try {
-    const index = await (await fetch(BASE)).text();
-    const prodMatch = index.match(/src="(\/assets\/index-[^"?]+\.js)/);
-    const devMatch = index.match(/src="(\/src\/main\.jsx[^"]*)"/);
-    const entry = prodMatch?.[1] || devMatch?.[1];
-    if (!entry) throw new Error('Main entry script not found in index.html');
-    const assetRes = await fetch(`${BASE}${entry}`);
-    if (!assetRes.ok) throw new Error(`Entry ${entry} returned ${assetRes.status}`);
-    console.log(`[PASS] Entry script ${entry}`);
+    const chunk = firstHtml.match(/src="(\/_next\/static\/[^"]+\.js)"/)?.[1];
+    if (!chunk) throw new Error('No Next.js script chunk found on /');
+    const assetRes = await fetch(`${BASE}${chunk}`);
+    if (!assetRes.ok) throw new Error(`Chunk ${chunk} returned ${assetRes.status}`);
+    console.log(`[PASS] Script chunk ${chunk}`);
   } catch (err) {
     failed++;
     console.log(`[FAIL] Asset check → ${err.message}`);
@@ -66,12 +64,12 @@ async function main() {
 
   console.log(`\n${failed === 0 ? 'All smoke checks passed.' : `${failed} check(s) failed.`}`);
 
-  const backendOk = await checkBackend();
-  console.log(backendOk
-    ? '[PASS] Backend API health check'
-    : '[WARN] Backend API not reachable (start backend for resume upload)');
-  if (!backendOk) {
-    console.log('       Run: cd backend && python main.py');
+  try {
+    const health = await fetch(`${BACKEND_BASE}/health`);
+    const body = await health.json();
+    console.log(`[PASS] Backend API health check (database: ${body.database})`);
+  } catch {
+    console.log('[WARN] Backend API not reachable. Run: cd backend && python main.py');
   }
   console.log('');
   process.exit(failed ? 1 : 0);

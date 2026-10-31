@@ -1,31 +1,39 @@
+'use client';
+
 import React, { useState, useEffect } from 'react';
-import { useNavigate, useParams, useSearchParams, Link, useLocation } from 'react-router-dom';
+import Link from 'next/link';
+import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import {
   ArrowLeft, Mail, Lock, Eye, EyeOff,
-  AlertCircle, CheckCircle2, ChevronRight, Info, ChevronDown, UserCircle2,
+  AlertCircle, CheckCircle2, ChevronRight, Info, GraduationCap, Building2,
 } from 'lucide-react';
 import BrandLogo from '../ui/BrandLogo';
 import ThemeToggle from '../ui/ThemeToggle';
 import AuthShowcase from './AuthShowcase';
 import { useAuth } from '../../context/AuthContext';
-import { getDemoCredentials, getDashboardPath, isLoginAllowedRole } from '../../services/mockAuth';
+import { ROLES, getDemoCredentials, getDashboardPath, getRoleMeta, isPortalRole, portalPrefixForRole } from '../../services/roles';
+import { requestPasswordReset } from '../../services/authService';
 import { validateEmail, validatePassword } from '../../utils/validation';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { fadeUp, easeSmooth } from '../ui/motionPresets';
 import { StaggerReveal, StaggerItem } from '../ui/StaggerReveal';
-import {
-  SIGN_IN_ROLE_OPTIONS,
-  normalizeLoginRoleParam,
-  getSignInRoleLabel,
-} from './loginRoleOptions';
+
+const ROLE_ICONS = { student: GraduationCap, company: Building2 };
+
+/** Only return to a path inside the signed-in role's own portal. */
+function safeNextPath(next, role) {
+  if (!next || !next.startsWith('/') || next.startsWith('//')) return null;
+  return next.startsWith(portalPrefixForRole(role)) ? next : null;
+}
 
 export default function LoginPage({ theme, onToggleTheme }) {
-  const { role: roleParam } = useParams();
-  const [searchParams] = useSearchParams();
-  const navigate = useNavigate();
-  const location = useLocation();
+  const { role: roleParam } = useParams() || {};
+  const searchParams = useSearchParams();
+  const router = useRouter();
   const { login, isAuthenticated, user } = useAuth();
-  const authNotice = location.state?.authNotice;
+  const authNotice = searchParams.get('notice');
+  const nextParam = searchParams.get('next');
+  const [resetNotice, setResetNotice] = useState('');
   const reduced = useReducedMotion();
 
   const [selectedRole, setSelectedRole] = useState('student');
@@ -42,30 +50,44 @@ export default function LoginPage({ theme, onToggleTheme }) {
   const demoCreds = getDemoCredentials(selectedRole);
 
   useEffect(() => {
-    if (isAuthenticated && user) {
-      navigate(getDashboardPath(user.role), { replace: true });
+    if (isAuthenticated && user && !success) {
+      router.replace(safeNextPath(nextParam, user.role) || getDashboardPath(user.role));
     }
-  }, [isAuthenticated, user, navigate]);
+  }, [isAuthenticated, user, success, nextParam, router]);
 
   useEffect(() => {
-    const fromParam = normalizeLoginRoleParam(roleParam);
-    const fromQuery = normalizeLoginRoleParam(searchParams.get('role'));
-    const next = fromParam || fromQuery;
-    if (next) setSelectedRole(next);
-    else if (roleParam && !isLoginAllowedRole(roleParam)) {
-      navigate('/auth', { replace: true });
-    }
-  }, [roleParam, searchParams, navigate]);
+    const queryRole = searchParams.get('role');
+    if (isPortalRole(roleParam)) setSelectedRole(roleParam);
+    else if (isPortalRole(queryRole)) setSelectedRole(queryRole);
+    else if (roleParam) router.replace('/auth');
+  }, [roleParam, searchParams, router]);
 
   useEffect(() => {
-    const remembered = localStorage.getItem(`hireme_remember_${selectedRole}`) || '';
+    let remembered = '';
+    try { remembered = localStorage.getItem(`hireme_remember_${selectedRole}`) || ''; } catch { /* storage unavailable */ }
     setEmail(remembered);
     setRememberMe(!!remembered);
     setPassword('');
     setError('');
     setEmailError('');
     setPasswordError('');
+    setResetNotice('');
   }, [selectedRole]);
+
+  const handleForgotPassword = async () => {
+    setError('');
+    setResetNotice('');
+    if (validateEmail(email)) {
+      setEmailError('Enter your email above, then choose "Forgot password?"');
+      return;
+    }
+    try {
+      await requestPasswordReset(email);
+      setResetNotice(`If an account exists for ${email.trim()}, a password reset link is on its way.`);
+    } catch (err) {
+      setError(err.message || 'Could not send the reset email. Try again shortly.');
+    }
+  };
 
   const handleAutoFill = () => {
     if (demoCreds) {
@@ -103,11 +125,10 @@ export default function LoginPage({ theme, onToggleTheme }) {
 
     setIsSubmitting(true);
 
-    if (rememberMe) {
-      localStorage.setItem(`hireme_remember_${selectedRole}`, email);
-    } else {
-      localStorage.removeItem(`hireme_remember_${selectedRole}`);
-    }
+    try {
+      if (rememberMe) localStorage.setItem(`hireme_remember_${selectedRole}`, email);
+      else localStorage.removeItem(`hireme_remember_${selectedRole}`);
+    } catch { /* storage unavailable */ }
 
     const result = await login(selectedRole, email, password, rememberMe);
     setIsSubmitting(false);
@@ -115,7 +136,7 @@ export default function LoginPage({ theme, onToggleTheme }) {
     if (result.success) {
       setSuccess(true);
       setTimeout(() => {
-        navigate(getDashboardPath(selectedRole), { replace: true });
+        router.replace(safeNextPath(nextParam, selectedRole) || getDashboardPath(selectedRole));
       }, 400);
     } else {
       setError(result.error || 'Authentication failed. Please try again.');
@@ -126,10 +147,7 @@ export default function LoginPage({ theme, onToggleTheme }) {
     ? {}
     : { initial: fadeUp.initial, animate: fadeUp.animate, transition: fadeUp.transition };
 
-  const registerPath =
-    selectedRole === 'admin'
-      ? '/auth/register/student'
-      : `/auth/register/${selectedRole}`;
+  const registerPath = `/auth/register/${selectedRole}`;
 
   const fieldIconClass = 'absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500 dark:text-slate-300 pointer-events-none z-10';
 
@@ -158,7 +176,7 @@ export default function LoginPage({ theme, onToggleTheme }) {
       <header className="relative z-10 flex items-center justify-between px-6 py-5 max-w-6xl mx-auto w-full">
         <button
           type="button"
-          onClick={() => navigate('/')}
+          onClick={() => router.push('/')}
           className="flex items-center gap-2 px-4 py-2 rounded-xl glass-panel border border-slate-300 dark:border-white/10 text-sm font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-all"
         >
           <ArrowLeft className="w-4 h-4" />
@@ -181,7 +199,7 @@ export default function LoginPage({ theme, onToggleTheme }) {
           <div className="text-center space-y-2">
             <h1 className="text-2xl sm:text-3xl font-extrabold text-heading">Sign in to HireMe</h1>
             <p className="text-subtext text-sm">
-              One platform for students, industry, institutions, and faculty.
+              Skill-based hiring for job seekers and employers.
             </p>
           </div>
 
@@ -217,6 +235,14 @@ export default function LoginPage({ theme, onToggleTheme }) {
               >
                 <StaggerReveal className="space-y-5">
                   <AnimatePresence>
+                    {resetNotice && !error && (
+                      <StaggerItem>
+                        <div className="flex items-start gap-3 p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30">
+                          <CheckCircle2 className="w-4 h-4 text-emerald-600 flex-shrink-0 mt-0.5" />
+                          <p className="text-emerald-800 dark:text-emerald-200 text-sm">{resetNotice}</p>
+                        </div>
+                      </StaggerItem>
+                    )}
                     {authNotice && !error && (
                       <StaggerItem>
                         <div className="flex items-start gap-3 p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30">
@@ -242,24 +268,32 @@ export default function LoginPage({ theme, onToggleTheme }) {
 
                   <StaggerItem>
                     <div className="space-y-1.5">
-                      <label htmlFor="sign-in-role" className="block text-xs font-semibold text-subtext uppercase tracking-wider">
+                      <span id="sign-in-role-label" className="block text-xs font-semibold text-subtext uppercase tracking-wider">
                         Sign in as
-                      </label>
-                      <div className="relative group">
-                        <UserCircle2 className={fieldIconClass} />
-                        <select
-                          id="sign-in-role"
-                          value={selectedRole}
-                          onChange={(e) => setSelectedRole(e.target.value)}
-                          className="select-hireme w-full pl-10 pr-10 py-3"
-                        >
-                          {SIGN_IN_ROLE_OPTIONS.map((opt) => (
-                            <option key={opt.id} value={opt.id}>
-                              {opt.label}
-                            </option>
-                          ))}
-                        </select>
-                        <ChevronDown className="absolute right-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500 dark:text-slate-200 pointer-events-none" />
+                      </span>
+                      <div role="radiogroup" aria-labelledby="sign-in-role-label" className="grid grid-cols-2 gap-2">
+                        {ROLES.map((opt) => {
+                          const RoleIcon = ROLE_ICONS[opt.id];
+                          const active = selectedRole === opt.id;
+                          return (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              role="radio"
+                              aria-checked={active}
+                              data-testid={`sign-in-role-${opt.id}`}
+                              onClick={() => setSelectedRole(opt.id)}
+                              className={`flex items-center gap-2 px-3 py-3 rounded-xl border text-sm font-semibold transition-all ${
+                                active
+                                  ? 'border-blue-500 bg-blue-500/10 text-heading shadow-sm'
+                                  : 'border-slate-300 dark:border-white/10 text-subtext hover:text-heading hover:border-slate-400'
+                              }`}
+                            >
+                              <RoleIcon className={`w-4 h-4 shrink-0 ${active ? 'text-blue-500' : ''}`} />
+                              <span className="truncate">{opt.label}</span>
+                            </button>
+                          );
+                        })}
                       </div>
                     </div>
                   </StaggerItem>
@@ -277,7 +311,7 @@ export default function LoginPage({ theme, onToggleTheme }) {
                           <Info className="w-4 h-4 text-blue-500 dark:text-blue-400 flex-shrink-0 mt-0.5" />
                           <div className="flex-1 min-w-0">
                             <p className="text-xs text-blue-600 dark:text-blue-300 font-semibold mb-1">
-                              Demo — {getSignInRoleLabel(selectedRole)}
+                              Demo — {getRoleMeta(selectedRole)?.label}
                             </p>
                             <p className="text-xs text-subtext font-mono truncate">
                               {demoCreds.email} / {demoCreds.password}
@@ -330,7 +364,7 @@ export default function LoginPage({ theme, onToggleTheme }) {
                         <button
                           type="button"
                           className="text-xs text-blue-500 hover:text-blue-400 font-semibold transition-colors"
-                          onClick={() => alert(`Password reset email would be sent to: ${email || 'your email'}`)}
+                          onClick={handleForgotPassword}
                         >
                           Forgot password?
                         </button>
@@ -398,23 +432,21 @@ export default function LoginPage({ theme, onToggleTheme }) {
                     </motion.button>
                   </StaggerItem>
 
-                  {selectedRole !== 'admin' && (
-                    <StaggerItem>
-                      <p className="text-center text-sm text-subtext pt-1">
-                        Don&apos;t have an account?{' '}
-                        <Link to={registerPath} className="text-accent-blue hover:underline font-semibold transition-colors">
-                          Create one
-                        </Link>
-                      </p>
-                    </StaggerItem>
-                  )}
+                  <StaggerItem>
+                    <p className="text-center text-sm text-subtext pt-1">
+                      Don&apos;t have an account?{' '}
+                      <Link href={registerPath} className="text-accent-blue hover:underline font-semibold transition-colors">
+                        Create one
+                      </Link>
+                    </p>
+                  </StaggerItem>
                 </StaggerReveal>
               </motion.form>
             )}
           </AnimatePresence>
 
           <p className="text-center text-xs text-subtext">
-            Protected by HireMe Enterprise Encryption
+            Secured by Supabase Auth
           </p>
         </motion.div>
         </div>

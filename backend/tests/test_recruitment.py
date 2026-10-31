@@ -1,4 +1,4 @@
-"""Recruitment flow API tests — industry posting, student apply, institution tracking."""
+"""Recruitment flow API tests — employer posting, job seeker applying, access control."""
 import pytest
 from io import BytesIO
 from docx import Document
@@ -36,9 +36,7 @@ def client(tmp_path, monkeypatch):
     monkeypatch.setattr("app.services.local_store.DATA_DIR", data_dir)
     monkeypatch.setattr("app.services.resume_storage.settings.RESUME_UPLOAD_DIR", str(upload_dir))
     monkeypatch.setattr("app.config.settings.RESUME_UPLOAD_DIR", str(upload_dir))
-    monkeypatch.setattr("app.config.settings.MONGODB_URL", "mongodb://invalid:27017")
 
-    db.client = None
     db.use_local = True
 
     with TestClient(app) as c:
@@ -91,9 +89,21 @@ class TestAuth:
         token = _login(client, "company", "company@hireme.ai", "company123")
         assert token
 
-    def test_login_institution(self, client):
-        token = _login(client, "institution", "admin@institution.edu", "institution123")
-        assert token
+    def test_wrong_role_is_rejected(self, client):
+        res = client.post(
+            "/api/v1/auth/login",
+            json={"email": "student@hireme.ai", "password": "student123", "role": "company"},
+        )
+        assert res.status_code == 401
+        assert "registered as 'student'" in res.json()["detail"]
+
+    def test_removed_portal_roles_cannot_log_in(self, client):
+        for role in ("institution", "academician", "admin"):
+            res = client.post(
+                "/api/v1/auth/login",
+                json={"email": "student@hireme.ai", "password": "student123", "role": role},
+            )
+            assert res.status_code == 401
 
     def test_invalid_login(self, client):
         res = client.post(
@@ -182,7 +192,6 @@ class TestFullRecruitmentFlow:
     def test_application_assessment_and_notifications(self, client):
         company_token = _login(client, "company", "company@hireme.ai", "company123")
         student_token = _login(client, "student", "student@hireme.ai", "student123")
-        inst_token = _login(client, "institution", "admin@institution.edu", "institution123")
 
         job_res = client.post(
             "/api/v1/opportunities/jobs",
@@ -205,7 +214,6 @@ class TestFullRecruitmentFlow:
                 "opportunity_id": job_id,
                 "name": "Rahul Sharma",
                 "email": "student@hireme.ai",
-                "institution_name": "IIT Bombay",
                 "college": "IIT Bombay",
                 "degree": "B.Tech CS",
                 "cgpa": "8.7",
@@ -266,21 +274,9 @@ class TestFullRecruitmentFlow:
         assert company_notifs.status_code == 200
         assert company_notifs.json()["unread_count"] >= 1
 
-        inst_opps = client.get("/api/v1/institutions/opportunities", headers=_auth(inst_token))
-        assert inst_opps.status_code == 200
-        assert len(inst_opps.json()["opportunities"]) >= 1
-
-        inst_apps = client.get("/api/v1/institutions/applications", headers=_auth(inst_token))
-        assert inst_apps.status_code == 200
-        assert any(a["student_name"] == "Rahul Sharma" for a in inst_apps.json()["applications"])
-
-        inst_notifs = client.get("/api/v1/notifications", headers=_auth(inst_token))
-        assert inst_notifs.status_code == 200
-        assert inst_notifs.json()["unread_count"] >= 1
-
-        analytics = client.get("/api/v1/institutions/recruitment-analytics", headers=_auth(inst_token))
-        assert analytics.status_code == 200
-        assert analytics.json()["totalApplications"] >= 1
+        student_notifs = client.get("/api/v1/notifications", headers=_auth(student_token))
+        assert student_notifs.status_code == 200
+        assert student_notifs.json()["unread_count"] >= 1
 
 
 class TestCompanyPipelineUpdate:
@@ -432,51 +428,108 @@ class TestJobAssessmentStudio:
         assert any(a["id"] == app_id for a in company_apps["applications"])
 
 
-class TestInstitutionStudentLinking:
-    def test_list_registered_institutions(self, client):
-        res = client.get("/api/v1/institutions/registry")
-        assert res.status_code == 200
-        data = res.json()
-        assert data["total"] >= 1
-        assert any(i["name"] == "IIT Bombay" for i in data["institutions"])
-
-    def test_student_registration_requires_institution(self, client):
-        res = client.post(
-            "/api/v1/auth/register",
-            json={
-                "name": "Test Student",
-                "email": "newstudent@test.com",
-                "password": "student123",
-                "role": "student",
-            },
-        )
-        assert res.status_code == 400
-
-    def test_student_registration_links_to_institution(self, client):
-        inst_res = client.get("/api/v1/institutions/registry")
-        inst_id = inst_res.json()["institutions"][0]["id"]
-
+class TestRegistration:
+    def test_job_seeker_registers_without_institution(self, client):
         reg = client.post(
             "/api/v1/auth/register",
             json={
-                "name": "Linked Student",
-                "email": "linkedstudent@test.com",
-                "password": "student123",
+                "name": "New Seeker",
+                "email": "newseeker@test.com",
+                "password": "seeker1234",
                 "role": "student",
-                "institution_id": inst_id,
+                "college": "Sri Sairam Engineering College",
             },
         )
-        assert reg.status_code == 201
-        user = reg.json()["user"]
-        assert user["institution_id"] == inst_id
-        assert user["college"] == "IIT Bombay"
+        assert reg.status_code == 201, reg.text
+        body = reg.json()
+        assert body["access_token"]
+        assert body["user"]["role"] == "student"
+        assert body["user"]["college"] == "Sri Sairam Engineering College"
+        assert _login(client, "student", "newseeker@test.com", "seeker1234")
 
-        inst_token = _login(client, "institution", "admin@institution.edu", "institution123")
-        students_res = client.get("/api/v1/institutions/students", headers=_auth(inst_token))
-        assert students_res.status_code == 200
-        names = [s["name"] for s in students_res.json()["students"]]
-        assert "Linked Student" in names
-        assert "Rahul Sharma" in names
+    def test_employer_registers(self, client):
+        reg = client.post(
+            "/api/v1/auth/register",
+            json={
+                "name": "Hiring Team",
+                "email": "hiring@newco.com",
+                "password": "employer123",
+                "role": "company",
+                "organization": "NewCo",
+            },
+        )
+        assert reg.status_code == 201, reg.text
+        assert reg.json()["user"]["organization"] == "NewCo"
+
+    def test_duplicate_email_rejected(self, client):
+        res = client.post(
+            "/api/v1/auth/register",
+            json={"name": "Dup", "email": "student@hireme.ai", "password": "student123", "role": "student"},
+        )
+        assert res.status_code == 400
+
+    def test_removed_roles_cannot_register(self, client):
+        for role in ("institution", "academician", "admin", "mentor"):
+            res = client.post(
+                "/api/v1/auth/register",
+                json={"name": "X", "email": f"{role}@test.com", "password": "password123", "role": role},
+            )
+            assert res.status_code == 400, role
+
+    def test_short_password_rejected(self, client):
+        res = client.post(
+            "/api/v1/auth/register",
+            json={"name": "X", "email": "short@test.com", "password": "abc", "role": "student"},
+        )
+        assert res.status_code == 422
+
+
+class TestAccessControl:
+    def test_other_users_cannot_read_an_application(self, client):
+        company = _login(client, "company", "company@hireme.ai", "company123")
+        student = _login(client, "student", "student@hireme.ai", "student123")
+        other_student = _login(client, "student", "laks@gmail.com", "laks@2006")
+        other_company = _login(client, "company", "jeevan@gmail.com", "jeevan@2006")
+        job_id = _post_job(client, company, "Access Control Engineer")
+        app_id = _start_with_resume(client, student, job_id)
+
+        assert client.get(f"/api/v1/applications/{app_id}/report", headers=_auth(student)).status_code == 200
+        assert client.get(f"/api/v1/applications/{app_id}/report", headers=_auth(company)).status_code == 200
+        for token in (other_student, other_company):
+            assert client.get(f"/api/v1/applications/{app_id}/report", headers=_auth(token)).status_code == 403
+            assert client.get(f"/api/v1/applications/{app_id}/resume", headers=_auth(token)).status_code == 403
+
+    def test_only_owner_can_edit_or_close_a_job(self, client):
+        company = _login(client, "company", "company@hireme.ai", "company123")
+        other_company = _login(client, "company", "jeevan@gmail.com", "jeevan@2006")
+        student = _login(client, "student", "student@hireme.ai", "student123")
+        job_id = _post_job(client, company, "Editable Role")
+
+        denied = client.patch(f"/api/v1/opportunities/jobs/{job_id}", headers=_auth(other_company), json={"status": "Closed"})
+        assert denied.status_code == 404
+        assert client.patch(f"/api/v1/opportunities/jobs/{job_id}", headers=_auth(student), json={"status": "Closed"}).status_code == 403
+
+        edited = client.patch(
+            f"/api/v1/opportunities/jobs/{job_id}",
+            headers=_auth(company),
+            json={"title": "Edited Role", "status": "Closed"},
+        )
+        assert edited.status_code == 200, edited.text
+        assert edited.json()["job"]["title"] == "Edited Role"
+        assert edited.json()["job"]["status"] == "Closed"
+
+        public = client.get("/api/v1/opportunities/jobs", headers=_auth(student)).json()["opportunities"]
+        assert all(j["id"] != job_id for j in public)
+        assert client.get(f"/api/v1/opportunities/jobs/{job_id}", headers=_auth(student)).status_code == 404
+        assert client.get(f"/api/v1/opportunities/jobs/{job_id}", headers=_auth(company)).status_code == 200
+
+    def test_job_with_applications_cannot_be_deleted(self, client):
+        company = _login(client, "company", "company@hireme.ai", "company123")
+        student = _login(client, "student", "student@hireme.ai", "student123")
+        job_id = _post_job(client, company, "Keep History Role")
+        _start_with_resume(client, student, job_id)
+        res = client.delete(f"/api/v1/opportunities/jobs/{job_id}", headers=_auth(company))
+        assert res.status_code == 409
 
 
 # --- Company applicant view, PDF reports, proctoring termination -------------------------

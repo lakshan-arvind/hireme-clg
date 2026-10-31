@@ -1,6 +1,4 @@
-import { apiRequest, uploadFile } from './apiClient';
-import config from '../config/env';
-import { getAuthToken as readTabToken } from './authStorage';
+import { apiRequest, apiFetch, uploadFile, ApiError } from './apiClient';
 
 export async function startApplication(opportunityId, profile) {
   return apiRequest('/applications/start', {
@@ -10,7 +8,6 @@ export async function startApplication(opportunityId, profile) {
       name: profile.name,
       email: profile.email,
       phone: profile.phone || '',
-      institution_name: profile.institutionName || profile.institution_name || profile.college || '',
       college: profile.college || profile.institutionName || profile.institution_name || '',
       degree: profile.degree || '',
       cgpa: profile.cgpa || '',
@@ -22,17 +19,7 @@ export async function startApplication(opportunityId, profile) {
 }
 
 export async function uploadApplicationResume(applicationId, file) {
-  const formData = new FormData();
-  formData.append('file', file);
-  const token = readTabToken();
-  const response = await fetch(`${config.apiBaseUrl}/applications/${applicationId}/upload-resume`, {
-    method: 'POST',
-    headers: token ? { Authorization: `Bearer ${token}` } : {},
-    body: formData,
-  });
-  const data = await response.json();
-  if (!response.ok) throw new Error(data.detail || 'Upload failed');
-  return data;
+  return uploadFile(`/applications/${applicationId}/upload-resume`, file);
 }
 
 export async function analyzeApplication(applicationId) {
@@ -104,28 +91,10 @@ export async function updateApplicationStage(applicationId, stage, note = '') {
 }
 
 export async function downloadPlacementReport(applicationId) {
-  const token = readTabToken();
-  const response = await fetch(`${config.apiBaseUrl}/applications/${applicationId}/suggestion-report`, {
-    headers: token ? { Authorization: `Bearer ${token}` } : {},
-  });
-  if (!response.ok) {
-    const err = await response.json().catch(() => ({}));
-    throw new Error(err.detail || 'Download failed');
-  }
-  const blob = await response.blob();
-  const url = window.URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `hireme_placement_report_${applicationId.slice(0, 8)}.docx`;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  window.URL.revokeObjectURL(url);
-}
-
-function authHeader() {
-  const token = readTabToken();
-  return token ? { Authorization: `Bearer ${token}` } : {};
+  return downloadAuthenticated(
+    `/applications/${applicationId}/suggestion-report`,
+    `hireme_placement_report_${applicationId.slice(0, 8)}.docx`,
+  );
 }
 
 function filenameFromDisposition(header, fallback) {
@@ -137,9 +106,9 @@ function filenameFromDisposition(header, fallback) {
 async function downloadAuthenticated(path, fallbackName) {
   let response;
   try {
-    response = await fetch(`${config.apiBaseUrl}${path}`, { headers: authHeader() });
-  } catch {
-    throw new Error('Cannot reach the API. Start the backend and try again.');
+    response = await apiFetch(path);
+  } catch (err) {
+    throw new Error(err instanceof ApiError ? err.message : 'Cannot reach the API. Start the backend and try again.');
   }
   if (!response.ok) {
     const err = await response.json().catch(() => ({}));

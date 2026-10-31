@@ -1,9 +1,8 @@
-"""JSON file fallback when MongoDB is unavailable."""
+"""Local JSON document store for offline development and tests (Supabase is the real database)."""
 import json
 import asyncio
 from pathlib import Path
-from typing import Any
-from bson import ObjectId
+import uuid
 
 import os
 
@@ -138,8 +137,8 @@ class LocalCollection:
         async with _lock:
             items = await _aload(self.name)
             if "_id" not in doc:
-                doc["_id"] = str(ObjectId())
-            elif isinstance(doc["_id"], ObjectId):
+                doc["_id"] = str(uuid.uuid4())
+            else:
                 doc["_id"] = str(doc["_id"])
             items.append(doc)
             await _asave(self.name, items)
@@ -191,6 +190,18 @@ class LocalCollection:
                 new_items.append(item)
             await _asave(self.name, new_items)
         return type("DeleteResult", (), {"deleted_count": deleted})()
+
+    async def upsert_one(self, doc: dict):
+        async with _lock:
+            items = await _aload(self.name)
+            for i, item in enumerate(items):
+                if _id_str(item.get("_id")) == _id_str(doc.get("_id")):
+                    items[i] = {**item, **doc}
+                    await _asave(self.name, items)
+                    return items[i]
+            items.append(doc)
+            await _asave(self.name, items)
+        return doc
 
     async def count_documents(self, query: dict = None):
         async with _lock:

@@ -9,8 +9,6 @@ import {
   ACTIVITIES as SEED_ACTIVITIES, INTERVIEWS,
 } from '../data/studentMockData';
 import { COMPANY_NOTIFICATIONS } from '../data/companyMockData';
-import { FACULTY_NOTIFICATIONS } from '../data/academicianMockData';
-import { INSTITUTION_NOTIFICATIONS } from '../data/institutionMockData';
 import { logAuditEvent, AuditActions } from './auditService';
 
 const KEYS = {
@@ -160,22 +158,6 @@ function buildSeedNotifications(role = 'student') {
       category: n.title.includes('Interview') ? 'Interviews' : n.title.includes('Applicant') ? 'Applications' : 'Recruitment',
       title: n.title, message: n.message, timestamp: n.time, read: !n.unread,
       type: 'recruitment', entityType: 'application', entityId: null,
-    }));
-  }
-  if (role === 'academician') {
-    return FACULTY_NOTIFICATIONS.map((n, i) => ({
-      id: n.id || `fn_${i}`, userId: 'usr_fac_001', role: 'academician',
-      category: n.title?.includes('Research') ? 'Applications' : 'Training',
-      title: n.title, message: n.message, timestamp: n.time, read: !n.unread,
-      type: 'research', entityType: 'opportunity', entityId: null,
-    }));
-  }
-  if (role === 'institution') {
-    return INSTITUTION_NOTIFICATIONS.map((n) => ({
-      id: n.id, userId: 'usr_ins_001', role: 'institution',
-      category: n.type === 'placed' ? 'Recruitment' : n.type === 'internship' ? 'Internships' : 'Applications',
-      title: n.title, message: n.message, timestamp: n.time, read: !n.unread,
-      type: n.type, entityType: 'student', entityId: null,
     }));
   }
   const categoryMap = {

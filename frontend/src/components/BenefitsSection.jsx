@@ -1,6 +1,6 @@
 import React from 'react';
 import { motion } from 'framer-motion';
-import { TrendingUp, Award, BookOpen, ShieldCheck, Sparkles, CheckCircle2 } from 'lucide-react';
+import { TrendingUp, Award, Sparkles, CheckCircle2 } from 'lucide-react';
 
 const FV = (delay = 0) => ({
   initial: { opacity: 0, y: 24 },
@@ -33,28 +33,6 @@ export default function BenefitsSection() {
       description: 'Precise skill-gap identification, targeted course suggestions, and voice-enabled AI mock interviews dramatically boost technical interview confidence and offer rates.',
       highlights: ['Personalized gap analysis', 'Voice AI interview drills', 'Lifelong verified portfolio'],
     },
-    {
-      icon: BookOpen,
-      metric: '100%',
-      metricLabel: 'Industry-Aligned Curricula',
-      title: 'Applied Faculty Training',
-      stakeholder: 'For Academicians',
-      color: '#F43F5E',
-      badgeCls: 'pill-pink',
-      description: 'Faculty members access corporate summer fellowships, industrial problem statements for sponsored research, and guest masterclasses from industry practitioners.',
-      highlights: ['Corporate consulting projects', 'Faculty Development Programs', 'Direct lab sponsorship'],
-    },
-    {
-      icon: ShieldCheck,
-      metric: '94%',
-      metricLabel: 'Accreditation Confidence',
-      title: 'Actionable Institutional Insights',
-      stakeholder: 'For Institutions',
-      color: '#10B981',
-      badgeCls: 'pill-emerald',
-      description: 'University deans and placement directors obtain cohort-wide skill distribution analytics, early student risk indicators, and regional tech demand forecasts.',
-      highlights: ['Automated NAAC/NIRF reporting', 'Cohort placement readiness', 'Curriculum gap alerts'],
-    },
   ];
 
   return (
@@ -82,7 +60,7 @@ export default function BenefitsSection() {
         </motion.div>
 
         {/* 4 Cards Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-4xl mx-auto">
           {benefits.map((b, idx) => {
             const Icon = b.icon;
             return (

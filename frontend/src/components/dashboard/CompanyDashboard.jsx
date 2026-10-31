@@ -3,7 +3,7 @@ import AnimatedTabPanel from '../ui/AnimatedTabPanel';
 import BrandLogo from '../ui/BrandLogo';
 import ThemeToggle from '../ui/ThemeToggle';
 import SidebarNavItem from '../ui/SidebarNavItem';
-import { useNavigate } from 'react-router-dom';
+import { useRouter } from 'next/navigation';
 import {
   LayoutDashboard, Building2, Briefcase, Users, Sparkles, UserCheck,
   Calendar, Award, TrendingUp, Bell, LogOut, Menu, X,
@@ -81,7 +81,7 @@ const PAGE_TITLES = {
 
 export default function CompanyDashboard({ theme, onToggleTheme }) {
   const { user, logout, prepareRoleSwitch } = useAuth();
-  const navigate = useNavigate();
+  const router = useRouter();
 
   const [activeTab, setActiveTab] = useState('dashboard');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -93,12 +93,12 @@ export default function CompanyDashboard({ theme, onToggleTheme }) {
   const handleRoleSwitch = (newRole) => {
     prepareRoleSwitch();
     setRoleMenuOpen(false);
-    navigate(`/auth/login/${newRole}`);
+    router.push(`/auth/login/${newRole}`);
   };
 
   const handleLogout = () => {
     logout();
-    navigate('/auth');
+    router.push('/auth');
   };
 
   return (

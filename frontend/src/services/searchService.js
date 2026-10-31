@@ -8,7 +8,6 @@ import {
   JOBS, APPRENTICESHIPS, INDUSTRY_PROJECTS, WORKSHOPS, COURSES,
   MENTORS, ENHANCED_MENTORS, ENHANCED_TRAINING, CERTIFICATIONS,
 } from '../data/studentMockData';
-import { RESEARCH_OPPORTUNITIES, FACULTY_OPPORTUNITIES } from '../data/academicianMockData';
 import { POSTED_OPPORTUNITIES } from '../data/companyMockData';
 
 const ENTITY_TYPES = [
@@ -88,8 +87,6 @@ export function buildSearchIndex() {
   CERTIFICATIONS.forEach((c) => index.push(normalizeOpp({ ...c, title: c.name, organization: c.provider, entityType: 'Certification', opportunityType: 'Certification', skills: c.skills })));
   MENTORS.forEach((m) => index.push(normalizeOpp({ ...m, title: `${m.name} — ${m.designation}`, organization: m.company, entityType: 'Mentor', opportunityType: 'Mentorship', skills: m.expertise })));
   ENHANCED_MENTORS.forEach((m) => index.push(normalizeOpp({ ...m, title: `${m.name} — ${m.role}`, organization: m.company, entityType: 'Mentor', opportunityType: 'Mentorship', skills: m.skills || m.expertise })));
-  RESEARCH_OPPORTUNITIES.forEach((r) => index.push(normalizeOpp({ ...r, title: r.title, organization: r.organization, entityType: 'Research', opportunityType: 'Research', skills: r.requiredExpertise })));
-  FACULTY_OPPORTUNITIES.forEach((f) => index.push(normalizeOpp({ ...f, title: f.title, organization: f.organization, entityType: 'Faculty Opportunity', opportunityType: f.category, skills: f.skills })));
   POSTED_OPPORTUNITIES.forEach((p) => index.push(normalizeOpp({ ...p, organization: 'Google India', entityType: mapEntityType(p), skills: p.skillRequirements?.mandatorySkills })));
 
   return index;

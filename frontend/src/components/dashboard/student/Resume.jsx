@@ -121,11 +121,7 @@ export default function Resume() {
         entity: file.name,
         status: 'Success',
       });
-      setUploadSuccess(
-        result.offline
-          ? `${file.name} uploaded locally (backend offline — using mock parser).`
-          : `${file.name} uploaded and analyzed by AI. ATS score: ${result.atsScore}%`
-      );
+      setUploadSuccess(`${file.name} uploaded and analyzed by AI. ATS score: ${result.atsScore}%`);
       setActiveTab('preview');
     } catch (uploadErr) {
       setUploadError(uploadErr.message || 'Upload failed. Start the backend and try again.');

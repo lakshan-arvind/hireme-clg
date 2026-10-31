@@ -46,7 +46,7 @@ export default function CareerJourney() {
       color: '#F59E0B',
       badgeCls: 'pill-amber',
       desc: 'Receive AI-curated recommendations for external courses, industry certifications, and technical masterclasses mapped directly to identified gaps.',
-      details: 'Integrated with leading educational providers and institutional faculty content.',
+      details: 'Integrated with leading online learning and certification providers.',
       outcome: 'Accelerated Curriculum'
     },
     {
@@ -112,7 +112,7 @@ export default function CareerJourney() {
       color: '#F59E0B',
       badgeCls: 'pill-amber',
       desc: 'Candidate secures full-time employment or long-term apprenticeship with confirmed offer letter and onboarding schedule.',
-      details: 'Placement metrics instantly feed back into institutional accreditation dashboards.',
+      details: 'Hiring outcomes feed back into your skill profile and future recommendations.',
       outcome: 'Confirmed Employment Offer'
     },
     {

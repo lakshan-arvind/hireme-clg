@@ -8,15 +8,20 @@ test.describe('Authentication', () => {
     await clearSession(page);
   });
 
-  test('unified sign-in page shows role dropdown', async ({ page }) => {
+  test('sign-in page offers only the Student and Company portals', async ({ page }) => {
     await page.goto('/auth');
     await expect(page.getByRole('heading', { name: /Sign in to HireMe/i })).toBeVisible();
-    const roleSelect = page.locator('#sign-in-role');
-    await expect(roleSelect).toBeVisible();
-    await expect(roleSelect.locator('option')).toHaveCount(5);
-    await expect(roleSelect.locator('option[value="student"]')).toHaveText(/Student/i);
-    await expect(roleSelect.locator('option[value="company"]')).toHaveText(/Company/i);
-    await expect(roleSelect.locator('option[value="admin"]')).toHaveText(/Platform Admin/i);
+    const roles = page.getByRole('radiogroup').getByRole('radio');
+    await expect(roles).toHaveCount(2);
+    await expect(page.getByTestId('sign-in-role-student')).toHaveText(/Student/i);
+    await expect(page.getByTestId('sign-in-role-company')).toHaveText(/Company/i);
+  });
+
+  test('removed portal login URLs fall back to the sign-in page', async ({ page }) => {
+    for (const role of ['institution', 'academician', 'admin']) {
+      await page.goto(`/auth/login/${role}`);
+      await expect(page).toHaveURL(/\/auth$/);
+    }
   });
 
   test('login rejects invalid credentials', async ({ page }) => {

@@ -4,7 +4,7 @@ import AnimatedPage from '../ui/AnimatedPage';
 import BrandLogo from '../ui/BrandLogo';
 import ThemeToggle from '../ui/ThemeToggle';
 import SidebarNavItem from '../ui/SidebarNavItem';
-import { useNavigate, useLocation } from 'react-router-dom';
+import { usePathname, useRouter } from 'next/navigation';
 import {
   LayoutDashboard, User, FileText, Brain, BarChart3, TrendingDown,
   Target, Briefcase, Layers, Code2, BookOpen, Users, MessageSquare,
@@ -192,18 +192,18 @@ const PATH_TO_PAGE = Object.fromEntries(
 
 export default function StudentDashboard({ theme, onToggleTheme }) {
   const { user, logout, refreshUser } = useAuth();
-  const navigate = useNavigate();
-  const location = useLocation();
+  const router = useRouter();
+  const pathname = usePathname() || '/student/dashboard';
   const [currentPage, setCurrentPage] = useState('dashboard');
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
 
   // Sync tab state with /student/* URL
   useEffect(() => {
-    const segment = location.pathname.replace(/^\/student\/?/, '').split('/')[0] || 'dashboard';
+    const segment = pathname.replace(/^\/student\/?/, '').split('/')[0] || 'dashboard';
     const page = PATH_TO_PAGE[segment] || 'dashboard';
     setCurrentPage(page);
-  }, [location.pathname]);
+  }, [pathname]);
 
   useEffect(() => {
     refreshUser?.();
@@ -214,12 +214,12 @@ export default function StudentDashboard({ theme, onToggleTheme }) {
 
   const handleLogout = () => {
     logout();
-    navigate('/auth', { replace: true });
+    router.replace('/auth');
   };
 
   const handleNav = (id) => {
     const path = PAGE_TO_PATH[id] || 'dashboard';
-    navigate(`/student/${path}`);
+    router.push(`/student/${path}`);
     setSidebarOpen(false);
     setUserMenuOpen(false);
   };

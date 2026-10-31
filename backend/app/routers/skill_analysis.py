@@ -1,9 +1,8 @@
 import asyncio
 from datetime import datetime, timezone
-from typing import List, Optional
+from typing import List
 
-from bson import ObjectId
-from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from pydantic import BaseModel, Field
 
 from app.database import get_database
@@ -42,30 +41,15 @@ class InterviewAnswer(BaseModel):
 
 
 async def _find_session(db, session_id: str, student_id: str):
-    doc = await db.skill_analysis_sessions.find_one({"_id": session_id, "student_id": student_id})
-    if doc:
-        return doc
-    try:
-        return await db.skill_analysis_sessions.find_one({"_id": ObjectId(session_id), "student_id": student_id})
-    except Exception:
-        return None
+    return await db.skill_analysis_sessions.find_one({"_id": session_id, "student_id": student_id})
 
 
 async def _save_session(db, session_id: str, student_id: str, updates: dict):
     updates["updated_at"] = datetime.now(timezone.utc).isoformat()
-    res = await db.skill_analysis_sessions.update_one(
+    await db.skill_analysis_sessions.update_one(
         {"_id": session_id, "student_id": student_id},
         {"$set": updates},
     )
-    if res.modified_count:
-        return await _find_session(db, session_id, student_id)
-    try:
-        await db.skill_analysis_sessions.update_one(
-            {"_id": ObjectId(session_id), "student_id": student_id},
-            {"$set": updates},
-        )
-    except Exception:
-        pass
     return await _find_session(db, session_id, student_id)
 
 
@@ -156,8 +140,8 @@ async def upload_session_resume(
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except RuntimeError as exc:
         raise HTTPException(status_code=500, detail=str(exc)) from exc
-    record = resume_storage.save_resume_file(user["id"], file.filename, content)
-    resume_storage.save_analysis(user["id"], analysis)
+    record = await resume_storage.save_resume_file(user["id"], file.filename, content)
+    await resume_storage.save_analysis(user["id"], analysis, record["id"])
 
     skills = analysis.get("technical_skills", [])
     await _save_session(
@@ -186,7 +170,7 @@ async def use_existing_resume(session_id: str, user=Depends(require_roles("stude
     if not doc:
         raise HTTPException(status_code=404, detail="Session not found")
 
-    record = resume_storage.get_resume_record(user["id"])
+    record = await resume_storage.get_resume_record(user["id"])
     if not record or not record.get("analysis"):
         raise HTTPException(status_code=404, detail="Upload a resume first from Resume page or here")
 
@@ -194,15 +178,15 @@ async def use_existing_resume(session_id: str, user=Depends(require_roles("stude
     if not analysis.get("resume_validation", {}).get("is_resume"):
         # Profile resume was stored before validation existed; re-check the actual file.
         stored = record.get("stored_filename")
-        file_path = resume_storage.get_resume_file_path(stored) if stored else None
-        if not file_path or not file_path.is_file():
+        content = await resume_storage.read_resume_bytes(stored) if stored else None
+        if content is None:
             raise HTTPException(status_code=404, detail="Resume file missing. Please upload your resume here.")
         target_role = doc.get("target_roles", [""])[0] if doc.get("target_roles") else "Software Engineer"
         try:
             analysis = await asyncio.to_thread(
                 parse_resume,
-                file_path.read_bytes(),
-                record.get("original_filename", file_path.name),
+                content,
+                record.get("original_filename") or "resume.pdf",
                 target_role=target_role,
             )
         except ValueError as exc:
@@ -210,7 +194,7 @@ async def use_existing_resume(session_id: str, user=Depends(require_roles("stude
                 status_code=422,
                 detail=f"The resume saved in your profile is not valid. {exc}",
             ) from exc
-        resume_storage.save_analysis(user["id"], analysis)
+        await resume_storage.save_analysis(user["id"], analysis, record["id"])
     skills = analysis.get("technical_skills", [])
     await _save_session(
         db,
@@ -264,7 +248,7 @@ async def submit_mcq(session_id: str, body: McqAnswers, user=Depends(require_rol
 
     answers = doc.get("answers") or {"mcq": {}, "coding": {}, "interview": {}}
     answers["mcq"] = body.answers
-    updated = await _save_session(db, session_id, user["id"], {"answers": answers, "step": "coding"})
+    await _save_session(db, session_id, user["id"], {"answers": answers, "step": "coding"})
     return {"session_id": session_id, "step": "coding"}
 
 
@@ -318,7 +302,7 @@ async def interview_respond(session_id: str, body: InterviewAnswer, user=Depends
     doc = await _save_session(db, session_id, user["id"], updates) or doc
 
     if turn.get("completed"):
-        jobs = await db.jobs.find({}).to_list(length=200)
+        jobs = await db.jobs.find({"status": "Active"}).to_list(length=200)
         report = await finalize_session(doc, jobs)
         await _save_session(
             db,
@@ -341,7 +325,7 @@ async def finalize_report(session_id: str, user=Depends(require_roles("student")
     if doc.get("report"):
         return {"session_id": session_id, "report": doc["report"]}
 
-    jobs = await db.jobs.find({}).to_list(length=200)
+    jobs = await db.jobs.find({"status": "Active"}).to_list(length=200)
     report = await finalize_session(doc, jobs)
     await _save_session(
         db,

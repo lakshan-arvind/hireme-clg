@@ -2,8 +2,8 @@
  * Curated photography (Unsplash, free to use) for marketing and empty states.
  * `imageUrl` returns a CDN-resized, auto-formatted URL so pages only download what they show.
  */
-import aiRecruitmentOffice from '../assets/landing/ai-recruitment-office.jpg';
-import humanRobotFistBump from '../assets/landing/human-robot-fist-bump.jpg';
+const aiRecruitmentOffice = '/images/landing/ai-recruitment-office.jpg';
+const humanRobotFistBump = '/images/landing/human-robot-fist-bump.jpg';
 
 const PHOTOS = {
   studentsCollaborating: '1522202176988-66273c2fd55f',
@@ -37,8 +37,6 @@ export const MEDIA = {
   roles: {
     student: { key: 'studentsTeam', alt: 'Students working together' },
     company: { key: 'officeWorkshop', alt: 'Industry team planning in an office' },
-    academician: { key: 'lectureHall', alt: 'Faculty leading a seminar' },
-    institution: { key: 'graduation', alt: 'University graduation ceremony' },
   },
   about: { key: 'guestTalk', alt: 'Industry expert speaking to students' },
   auth: { key: 'studentsCollaborating', alt: 'Students collaborating on laptops' },

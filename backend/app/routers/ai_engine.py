@@ -61,7 +61,7 @@ async def start_interview_session(body: InterviewSessionStart, user=Depends(get_
     turn = await interviewer.next_turn(
         transcript, "", candidate_name=user.get("name", ""), role=body.role, company=body.company, skills=skills,
     )
-    session_id = uuid.uuid4().hex
+    session_id = str(uuid.uuid4())
     now = datetime.now(timezone.utc).isoformat()
     await db.mock_interviews.insert_one({
         "_id": session_id,

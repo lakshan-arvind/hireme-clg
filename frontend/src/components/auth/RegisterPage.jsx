@@ -1,45 +1,41 @@
+'use client';
+
 import React, { useState, useEffect } from 'react';
-import { useNavigate, useParams, Link } from 'react-router-dom';
+import Link from 'next/link';
+import { useParams, useRouter } from 'next/navigation';
 import {
-  ArrowLeft, Mail, Lock, Eye, EyeOff,
-  GraduationCap, Building2, BookOpen, Landmark, UserCheck,
-  AlertCircle, CheckCircle2, ChevronRight, User
+  ArrowLeft, Mail, Lock, Eye, EyeOff, GraduationCap, Building2,
+  AlertCircle, CheckCircle2, ChevronRight, User, School, Briefcase, Globe,
 } from 'lucide-react';
 import BrandLogo from '../ui/BrandLogo';
 import ThemeToggle from '../ui/ThemeToggle';
 import AuthShowcase from './AuthShowcase';
 import { useAuth } from '../../context/AuthContext';
-import { ROLES, getDashboardPath, isLoginPortalRole } from '../../services/mockAuth';
-import { validateEmail, validatePassword, validateRequired } from '../../utils/validation';
-import { listRegisteredInstitutions } from '../../services/institutionService';
+import { getDashboardPath, getRoleMeta, isPortalRole } from '../../services/roles';
+import { validateEmail, validatePassword, validateRequired, validateUrl } from '../../utils/validation';
 import MotionAuthCard from '../ui/MotionAuthCard';
 
-const ROLE_ICONS = {
-  student: GraduationCap,
-  company: Building2,
-  academician: BookOpen,
-  institution: Landmark,
-  mentor: UserCheck,
-};
+const MIN_PASSWORD = 8;
+const ROLE_ICONS = { student: GraduationCap, company: Building2 };
 
 const ROLE_FIELDS = {
-  student: [],
-  company: [{ key: 'organization', label: 'Company / Organization', placeholder: 'e.g. TechCorp AI Labs' }],
-  institution: [{ key: 'institution', label: 'Institution Name', placeholder: 'e.g. National Institute of Technology' }],
-  academician: [
-    { key: 'institution', label: 'Institution', placeholder: 'e.g. IIT Bombay' },
-    { key: 'department', label: 'Department', placeholder: 'e.g. Computer Science' },
-    { key: 'designation', label: 'Designation', placeholder: 'e.g. Associate Professor' },
+  student: [
+    { key: 'college', label: 'College / University', placeholder: 'e.g. Sri Sairam Engineering College', icon: School, required: false },
+    { key: 'degree', label: 'Degree / Programme', placeholder: 'e.g. B.E. Computer Science', icon: GraduationCap, required: false },
   ],
-  mentor: [{ key: 'expertise', label: 'Area of Expertise', placeholder: 'e.g. Full Stack & Cloud' }],
+  company: [
+    { key: 'organization', label: 'Company / Organization', placeholder: 'e.g. TechCorp AI Labs', icon: Building2, required: true },
+    { key: 'industry', label: 'Industry', placeholder: 'e.g. Software, FinTech', icon: Briefcase, required: false },
+    { key: 'website', label: 'Website', placeholder: 'https://example.com', icon: Globe, required: false, url: true },
+  ],
 };
 
 export default function RegisterPage({ theme, onToggleTheme }) {
-  const { role } = useParams();
-  const navigate = useNavigate();
+  const { role } = useParams() || {};
+  const router = useRouter();
   const { register, isAuthenticated, user } = useAuth();
 
-  const roleData = ROLES.find((r) => r.id === role);
+  const roleData = getRoleMeta(role);
   const Icon = ROLE_ICONS[role] || GraduationCap;
   const extraFields = ROLE_FIELDS[role] || [];
 
@@ -54,45 +50,16 @@ export default function RegisterPage({ theme, onToggleTheme }) {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState(false);
   const [fieldErrors, setFieldErrors] = useState({});
-  const [institutions, setInstitutions] = useState([]);
-  const [institutionsLoading, setInstitutionsLoading] = useState(role === 'student');
-  const [selectedInstitutionId, setSelectedInstitutionId] = useState('');
-  const [institutionsError, setInstitutionsError] = useState('');
-
-  const loadInstitutions = React.useCallback(() => {
-    setInstitutionsLoading(true);
-    setInstitutionsError('');
-    return listRegisteredInstitutions()
-      .then((data) => {
-        setInstitutions(data.institutions || []);
-      })
-      .catch((err) => {
-        setInstitutions([]);
-        setInstitutionsError(err.message || 'Could not load institutions. Please try again.');
-      })
-      .finally(() => {
-        setInstitutionsLoading(false);
-      });
-  }, []);
 
   useEffect(() => {
-    if (role !== 'student') return;
-    loadInstitutions();
-  }, [role, loadInstitutions]);
+    if (isAuthenticated && user && !success) router.replace(getDashboardPath(user.role));
+  }, [isAuthenticated, user, success, router]);
 
   useEffect(() => {
-    if (isAuthenticated && user) {
-      navigate(getDashboardPath(user.role), { replace: true });
-    }
-  }, [isAuthenticated, user, navigate]);
+    if (!isPortalRole(role)) router.replace('/auth');
+  }, [role, router]);
 
-  useEffect(() => {
-    if (!roleData || !isLoginPortalRole(role)) {
-      navigate('/auth', { replace: true });
-    }
-  }, [roleData, role, navigate]);
-
-  if (!roleData || !isLoginPortalRole(role)) return null;
+  if (!roleData) return null;
 
   const setExtra = (key, value) => {
     setExtras((prev) => ({ ...prev, [key]: value }));
@@ -105,22 +72,14 @@ export default function RegisterPage({ theme, onToggleTheme }) {
     if (nameErr) errors.name = nameErr;
     const emailErr = validateEmail(email);
     if (emailErr) errors.email = emailErr;
-    const passwordErr = validatePassword(password);
+    const passwordErr = validatePassword(password, MIN_PASSWORD);
     if (passwordErr) errors.password = passwordErr;
     if (password !== confirmPassword) errors.confirmPassword = 'Passwords do not match';
-
     extraFields.forEach((field) => {
-      if (field.key === 'designation' || field.key === 'department') return;
-      const err = validateRequired(extras[field.key], field.label);
+      const err = (field.required && validateRequired(extras[field.key], field.label))
+        || (field.url && validateUrl(extras[field.key]));
       if (err) errors[field.key] = err;
     });
-
-    if (role === 'student') {
-      if (!selectedInstitutionId) {
-        errors.institution_id = 'Please select your institution';
-      }
-    }
-
     setFieldErrors(errors);
     return Object.keys(errors).length === 0;
   };
@@ -131,28 +90,18 @@ export default function RegisterPage({ theme, onToggleTheme }) {
     if (!validate()) return;
 
     setIsSubmitting(true);
-    const selectedInstitution = institutions.find((i) => i.id === selectedInstitutionId);
-    const payload = {
-      name: name.trim(),
-      email: email.trim(),
-      password,
-      role,
-      ...extras,
-      ...(role === 'student' && selectedInstitution && {
-        institution_id: selectedInstitution.id,
-        institution_name: selectedInstitution.name,
-        college: selectedInstitution.name,
-      }),
-    };
+    const payload = { name: name.trim(), email: email.trim(), password, role };
+    extraFields.forEach(({ key }) => {
+      const value = (extras[key] || '').trim();
+      if (value) payload[key] = value;
+    });
 
     const result = await register(payload, rememberMe);
     setIsSubmitting(false);
 
     if (result.success) {
       setSuccess(true);
-      setTimeout(() => {
-        navigate(getDashboardPath(role), { replace: true });
-      }, 1000);
+      setTimeout(() => router.replace(getDashboardPath(role)), 1000);
     } else {
       setError(result.error || 'Registration failed. Please try again.');
     }
@@ -164,11 +113,12 @@ export default function RegisterPage({ theme, onToggleTheme }) {
 
       <header className="relative z-10 flex items-center justify-between px-6 py-5 max-w-7xl mx-auto w-full">
         <button
-          onClick={() => navigate('/auth')}
+          type="button"
+          onClick={() => router.push(`/auth?role=${role}`)}
           className="flex items-center gap-2 px-4 py-2 rounded-xl glass-panel border border-slate-300 dark:border-white/10 text-sm font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-all"
         >
           <ArrowLeft className="w-4 h-4" />
-          Change Role
+          Back to sign in
         </button>
 
         <div className="flex items-center gap-3">
@@ -178,7 +128,7 @@ export default function RegisterPage({ theme, onToggleTheme }) {
       </header>
 
       <main className="flex-1 grid lg:grid-cols-2 gap-12 items-center max-w-6xl mx-auto w-full px-4 sm:px-6 py-10 relative z-10">
-        <AuthShowcase title="Join the ecosystem that turns skills into offers." />
+        <AuthShowcase title="Join the platform that turns skills into offers." />
         <div className="w-full max-w-md mx-auto">
           <MotionAuthCard className="glass-panel rounded-3xl p-8 border border-slate-200 dark:border-white/10 shadow-2xl">
             <div className="flex flex-col items-center text-center mb-8">
@@ -190,7 +140,16 @@ export default function RegisterPage({ theme, onToggleTheme }) {
                 Create Account — {roleData.label}
               </span>
               <h1 className="text-2xl font-extrabold text-heading">Join HireMe</h1>
-              <p className="text-subtext text-sm mt-1">Register with your email to access your dashboard</p>
+              <p className="text-subtext text-sm mt-1">{roleData.description}</p>
+              <p className="text-xs text-subtext mt-3">
+                {role === 'student' ? 'Hiring for your company?' : 'Looking for a job?'}{' '}
+                <Link
+                  href={`/auth/register/${role === 'student' ? 'company' : 'student'}`}
+                  className="text-accent-blue hover:underline font-semibold"
+                >
+                  {role === 'student' ? 'Create a company account' : 'Create a student account'}
+                </Link>
+              </p>
             </div>
 
             {success ? (
@@ -202,24 +161,27 @@ export default function RegisterPage({ theme, onToggleTheme }) {
             ) : (
               <form onSubmit={handleSubmit} noValidate className="space-y-4">
                 {error && (
-                  <div className="flex items-start gap-3 p-3.5 rounded-xl bg-red-500/10 border border-red-500/30">
+                  <div role="alert" className="flex items-start gap-3 p-3.5 rounded-xl bg-red-500/10 border border-red-500/30">
                     <AlertCircle className="w-4 h-4 text-red-500 flex-shrink-0 mt-0.5" />
                     <p className="text-red-500 dark:text-red-400 text-sm">{error}</p>
                   </div>
                 )}
 
-                <Field label="Full Name" icon={User} error={fieldErrors.name}>
+                <Field id="reg-name" label={role === 'company' ? 'Your Name' : 'Full Name'} icon={User} error={fieldErrors.name}>
                   <input
+                    id="reg-name"
                     type="text"
+                    autoComplete="name"
                     value={name}
                     onChange={(e) => { setName(e.target.value); setFieldErrors((p) => ({ ...p, name: '' })); }}
-                    placeholder="Your full name"
+                    placeholder={role === 'company' ? 'Recruiter / hiring manager name' : 'Your full name'}
                     className={inputClass(fieldErrors.name)}
                   />
                 </Field>
 
-                <Field label="Email Address" icon={Mail} error={fieldErrors.email}>
+                <Field id="reg-email" label={role === 'company' ? 'Work Email' : 'Email Address'} icon={Mail} error={fieldErrors.email}>
                   <input
+                    id="reg-email"
                     type="email"
                     autoComplete="email"
                     value={email}
@@ -229,46 +191,17 @@ export default function RegisterPage({ theme, onToggleTheme }) {
                   />
                 </Field>
 
-                {role === 'student' && (
-                  <Field label="Institution" icon={Landmark} error={fieldErrors.institution_id}>
-                    <select
-                      value={selectedInstitutionId}
-                      onChange={(e) => {
-                        setSelectedInstitutionId(e.target.value);
-                        setFieldErrors((p) => ({ ...p, institution_id: '' }));
-                      }}
-                      disabled={institutionsLoading}
-                      className={`${selectClass(fieldErrors.institution_id)} ${institutionsLoading ? 'opacity-60' : ''}`}
-                    >
-                      <option value="">
-                        {institutionsLoading ? 'Loading institutions…' : 'Select your institution'}
-                      </option>
-                      {institutions.map((inst) => (
-                        <option key={inst.id} value={inst.id}>
-                          {inst.name}{inst.location ? ` — ${inst.location}` : ''}
-                        </option>
-                      ))}
-                    </select>
-                    {institutionsError && (
-                      <p className="text-red-500 text-xs mt-1">
-                        {institutionsError}{' '}
-                        <button type="button" onClick={loadInstitutions} className="underline font-semibold">
-                          Retry
-                        </button>
-                      </p>
-                    )}
-                    {!institutionsLoading && !institutionsError && institutions.length === 0 && (
-                      <p className="text-amber-600 dark:text-amber-400 text-xs mt-1">
-                        No institutions registered yet. Ask your college to create an institution account first.
-                      </p>
-                    )}
-                  </Field>
-                )}
-
                 {extraFields.map((field) => (
-                  <Field key={field.key} label={field.label} error={fieldErrors[field.key]}>
+                  <Field
+                    key={field.key}
+                    id={`reg-${field.key}`}
+                    label={field.required ? field.label : `${field.label} (optional)`}
+                    icon={field.icon}
+                    error={fieldErrors[field.key]}
+                  >
                     <input
-                      type="text"
+                      id={`reg-${field.key}`}
+                      type={field.url ? 'url' : 'text'}
                       value={extras[field.key] || ''}
                       onChange={(e) => setExtra(field.key, e.target.value)}
                       placeholder={field.placeholder}
@@ -277,22 +210,24 @@ export default function RegisterPage({ theme, onToggleTheme }) {
                   </Field>
                 ))}
 
-                <Field label="Password" icon={Lock} error={fieldErrors.password}>
+                <Field id="reg-password" label="Password" icon={Lock} error={fieldErrors.password}>
                   <div className="relative">
                     <input
+                      id="reg-password"
                       type={showPassword ? 'text' : 'password'}
                       autoComplete="new-password"
                       value={password}
                       onChange={(e) => { setPassword(e.target.value); setFieldErrors((p) => ({ ...p, password: '' })); }}
-                      placeholder="At least 6 characters"
+                      placeholder={`At least ${MIN_PASSWORD} characters`}
                       className={`${inputClass(fieldErrors.password)} pr-11`}
                     />
                     <PasswordToggle show={showPassword} onToggle={() => setShowPassword((v) => !v)} />
                   </div>
                 </Field>
 
-                <Field label="Confirm Password" icon={Lock} error={fieldErrors.confirmPassword}>
+                <Field id="reg-confirm" label="Confirm Password" icon={Lock} error={fieldErrors.confirmPassword}>
                   <input
+                    id="reg-confirm"
                     type={showPassword ? 'text' : 'password'}
                     autoComplete="new-password"
                     value={confirmPassword}
@@ -312,11 +247,7 @@ export default function RegisterPage({ theme, onToggleTheme }) {
                   <span className="text-sm text-subtext">Keep me signed in</span>
                 </label>
 
-                <button
-                  type="submit"
-                  disabled={isSubmitting}
-                  className="btn-brand w-full !py-3.5 !rounded-xl"
-                >
+                <button type="submit" disabled={isSubmitting} className="btn-brand w-full !py-3.5 !rounded-xl">
                   {isSubmitting ? (
                     <>
                       <span className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" />
@@ -324,7 +255,7 @@ export default function RegisterPage({ theme, onToggleTheme }) {
                     </>
                   ) : (
                     <>
-                      <span>Create {roleData.label} Account</span>
+                      <span>Create {roleData.shortLabel} Account</span>
                       <ChevronRight className="w-4 h-4" />
                     </>
                   )}
@@ -332,7 +263,7 @@ export default function RegisterPage({ theme, onToggleTheme }) {
 
                 <p className="text-center text-sm text-subtext pt-2">
                   Already have an account?{' '}
-                  <Link to={`/auth?role=${role}`} className="text-accent-blue hover:underline font-semibold">
+                  <Link href={`/auth?role=${role}`} className="text-accent-blue hover:underline font-semibold">
                     Sign in
                   </Link>
                 </p>
@@ -345,10 +276,10 @@ export default function RegisterPage({ theme, onToggleTheme }) {
   );
 }
 
-function Field({ label, icon: Icon, error, children }) {
+function Field({ id, label, icon: Icon, error, children }) {
   return (
     <div className="space-y-1.5">
-      <label className="block text-xs font-semibold text-subtext uppercase tracking-wider">{label}</label>
+      <label htmlFor={id} className="block text-xs font-semibold text-subtext uppercase tracking-wider">{label}</label>
       <div className="relative">
         {Icon && <Icon className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none z-10" />}
         {children}
@@ -360,10 +291,6 @@ function Field({ label, icon: Icon, error, children }) {
 
 function inputClass(hasError) {
   return `input-hireme pl-10 pr-4 py-3 ${hasError ? 'input-hireme--error' : ''}`;
-}
-
-function selectClass(hasError) {
-  return `select-hireme pl-10 pr-4 py-3 ${hasError ? 'select-hireme--error' : ''}`;
 }
 
 function PasswordToggle({ show, onToggle }) {

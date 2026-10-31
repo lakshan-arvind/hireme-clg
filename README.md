@@ -1,182 +1,140 @@
-# HireMe — AI Employability & Career Matching Platform
+# HireMe — Skill-Based Recruitment Platform
 
-HireMe is a full-stack prototype for academia–industry collaboration, skill assessment, opportunity matching, recruitment, and institutional analytics.
+HireMe connects **job seekers (students)** and **employers (companies)** through skill-based
+matching: AI resume analysis, proctored skill assessments, AI interview practice, job
+recommendations and recruitment management. Scope follows
+`HireMe_Functional_Requirements_Document(JOB SEEKER).md`.
+
+There are two portals: **Student / Job Seeker** and **Company / Employer**.
 
 ## Tech Stack
 
 | Layer | Technology |
 |-------|------------|
-| **Frontend** | React 19, Vite 6, React Router 7, Tailwind CSS 3, Framer Motion, Lucide Icons |
-| **State / Auth** | React Context (`AuthContext`), localStorage session persistence |
-| **Data (prototype)** | Mock services + localStorage (no live backend connection required) |
-| **Backend (optional)** | Python 3, FastAPI, Uvicorn, SQLAlchemy-ready structure |
-| **Testing** | Playwright E2E (`@playwright/test`) |
-| **Build** | Vite production build → static assets in `frontend/dist/` |
-
-## Project Structure
+| **Frontend** | Next.js 16 (App Router, TypeScript route layer), React 19, Tailwind CSS 3, Framer Motion |
+| **Backend** | Python 3.10+, FastAPI, Pydantic — all business rules, authorization and AI orchestration |
+| **Database** | Supabase PostgreSQL (schema + RLS in `supabase/migrations`) |
+| **Auth** | Supabase Auth (FastAPI creates/verifies users; tokens verified on every protected request) |
+| **File storage** | Supabase Storage, private `resumes` bucket, short-lived signed URLs |
+| **Testing** | pytest (backend), Playwright (end-to-end) |
 
 ```
-hireme-phase1/
-├── frontend/          # React SPA (main application)
-│   ├── src/
-│   ├── e2e/           # Playwright end-to-end tests
-│   └── dist/          # Production build output
-└── backend/           # FastAPI API (optional, not wired to frontend yet)
+hireme-clg/
+├── frontend/            Next.js app (src/app = routes, src/components = UI)
+├── backend/             FastAPI API (app/routers, app/services, app/db)
+└── supabase/migrations  PostgreSQL schema, RLS policies, storage bucket
 ```
 
-## Prerequisites
+### How the pieces talk
 
-- **Node.js** 18+ and **npm**
-- **Python** 3.10+ (only if running the backend)
+1. The browser calls `/api/v1/*` on the Next.js server, which proxies to FastAPI
+   (`next.config.mjs` → `HIREME_API_TARGET`).
+2. `POST /auth/register` creates the Supabase Auth user (service role) and its `profiles` row;
+   `POST /auth/login` signs in with Supabase Auth and returns the Supabase session.
+   Sessions are kept **per browser tab** and refreshed via `POST /auth/refresh`.
+3. FastAPI verifies the access token, checks the role/ownership, then reads and writes Postgres
+   through PostgREST with the service-role key (`backend/app/db`).
+4. Resumes are stored in the private `resumes` bucket under `<user_id>/…`; the API returns
+   5-minute signed URLs for preview/download.
 
-## How to Run the Website
+## Setup
 
-You need **two terminals** — backend first, then frontend.
+### 1. Supabase
 
-### Step 1 — Backend (FastAPI)
+1. Create a project at [supabase.com](https://supabase.com).
+2. Apply the schema — either paste `supabase/migrations/20261031000000_init.sql` into the SQL editor,
+   or with the Supabase CLI: `supabase link --project-ref <ref>` then `supabase db push`.
+   This creates the tables, RLS policies, the `on_auth_user_created` trigger and the private
+   `resumes` bucket.
+3. **Auth → URL Configuration**: add `http://localhost:3000/auth/reset-password`
+   (and your production URL) to the redirect allow-list for password reset emails.
+
+### 2. Backend
 
 ```powershell
 cd backend
+copy .env.example .env      # fill SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY
 pip install -r requirements.txt
 python main.py
 ```
 
-Backend runs at **http://127.0.0.1:8000**  
-API docs: **http://127.0.0.1:8000/docs**
+API: http://127.0.0.1:8000 — docs at http://127.0.0.1:8000/docs. `GET /health` reports
+`"database": "supabase"` when Supabase is configured.
 
-### Step 2 — Frontend
+> Without `SUPABASE_URL`/`SUPABASE_SERVICE_ROLE_KEY` the API falls back to a local JSON store
+> (`backend/data_store`) with local JWTs. This is for offline development and the test suite
+> only and is refused when `ENVIRONMENT=production`.
+
+### 3. Frontend
 
 ```powershell
 cd frontend
+copy .env.example .env.local   # NEXT_PUBLIC_SUPABASE_URL + NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
 npm install
 npm run dev
 ```
 
-Open: **http://127.0.0.1:3000**
+Open http://127.0.0.1:3000. Or run both from the repo root: `npm start` (Windows).
 
-### Step 3 — Test Resume Upload
+Only `NEXT_PUBLIC_*` values reach the browser; the service-role key stays in `backend/.env`.
 
-1. Sign in as **Student** (`student@hireme.ai` / `student123`)
-2. Go to **Resume** → **Upload PDF**
-3. Select a PDF or DOCX resume
-4. The file is sent to the backend, parsed by AI, and shown in the PDF preview iframe
-5. ATS score, skills, and sections update automatically
+## Demo accounts (development)
 
-> The Vite dev server proxies `/api/v1` to the backend automatically.
+Created on backend startup when `SEED_DEMO_USERS=True` and `ENVIRONMENT` is not production.
 
-### Production build
-
-```powershell
-# Terminal 1 — backend
-cd backend
-python main.py
-
-# Terminal 2 — frontend
-cd frontend
-npm run build
-npm run preview
-```
-
-Open: **http://127.0.0.1:3000**
-
-## Running Tests
-
-### Backend tests (10 tests — resume upload, parsing, API)
-
-```powershell
-cd backend
-pip install -r requirements.txt
-python -m pytest tests/ -v
-```
-
-### Frontend smoke tests
-
-```powershell
-# With preview server running on port 3000
-cd frontend
-npm run test:smoke
-```
-
-### Frontend E2E (Playwright)
-
-```powershell
-cd frontend
-npx playwright install chromium
-npm run test:e2e
-```
-
-## Demo Login Credentials
-
-| Role | Email | Password | Dashboard |
-|------|-------|----------|-----------|
+| Portal | Email | Password | Lands on |
+|--------|-------|----------|----------|
 | Student | `student@hireme.ai` | `student123` | `/student/dashboard` |
 | Company | `company@hireme.ai` | `company123` | `/dashboard/company` |
-| Academician | `faculty@hireme.ai` | `faculty123` | `/dashboard/academician` |
-| Institution | `admin@institution.edu` | `institution123` | `/institution/dashboard` |
-| Admin | `admin@hireme.ai` | `DemoAdmin2026!` | `/admin/dashboard` |
 
-## Environment Configuration
+## Routes
 
-Copy the example file and adjust as needed:
+| Path | Who |
+|------|-----|
+| `/` | Public landing page |
+| `/auth`, `/auth/login/{student\|company}` | Sign in (choose Student or Company) |
+| `/auth/register/{student\|company}` | Create an account |
+| `/auth/reset-password` | Finish a Supabase password-reset email link |
+| `/student/*` | Student portal (tab from the URL, e.g. `/student/jobs`) |
+| `/dashboard/company` | Company portal |
 
-```powershell
-cd frontend
-copy .env.example .env
-```
-
-Key variables:
-
-- `VITE_API_BASE_URL` — backend API URL
-- `VITE_ENABLE_MOCK_DATA` — `true` for prototype mode
-- `VITE_MAX_RESUME_SIZE_MB` — upload size limit
-
-## Running Tests
-
-### Quick smoke test (no browser required)
-
-Start preview in one terminal, then run smoke checks in another:
+## Tests
 
 ```powershell
-# Terminal 1
-cd frontend
-npm run build
-npm run preview
+# Backend (local JSON mode + an in-memory fake of Supabase PostgREST/Auth/Storage)
+cd backend
+python -m pytest tests -q
 
-# Terminal 2
-cd frontend
-npm run test:smoke
-```
-
-### Full E2E tests (Playwright)
-
-Playwright MCP was not available in the Cursor agent environment, so E2E tests use the local `@playwright/test` runner. Run on your machine:
-
-```powershell
+# End-to-end (builds Next.js, starts FastAPI + next start automatically)
 cd frontend
 npx playwright install chromium   # first time only
 npm run test:e2e
+
+# With servers already running
+npm run test:smoke
+npm run test:recruitment
 ```
 
-Other commands:
+## Database overview
 
-```powershell
-npm run test:e2e:ui      # Interactive UI mode
-npm run test:e2e:headed  # Visible browser
-npm run test:e2e:report  # View HTML report
-```
+| Table | Purpose |
+|-------|---------|
+| `profiles` | One row per Supabase Auth user: `role` (`student`/`company`), name, email, profile details |
+| `jobs` | Employer postings (`company_id`, `status` Active/Closed/Draft) |
+| `applications` | Candidate ↔ job, stage, assessment report, timeline (one submitted application per job) |
+| `resumes` | Resume metadata + parsed analysis; file bytes live in Storage |
+| `skill_analysis_sessions` | Skill assessment journeys |
+| `mock_interviews` | AI interview practice sessions and reports |
+| `notifications` | In-app notifications |
 
-See `frontend/TEST_CASES.md` for the full test inventory (88 E2E cases).
+Ownership, filter and sort fields are real indexed columns; evolving detail (reports,
+transcripts, parsed resume data) is kept in a `data jsonb` column. RLS lets users read only
+their own rows (employers also see applications to their own jobs); all writes go through the API.
 
-## Production Deployment Notes
+## Production notes
 
-1. Run `npm run build` in `frontend/`
-2. Serve `frontend/dist/` with any static host (Nginx, Vercel, Netlify, S3+CloudFront)
-3. Configure environment variables at build time (`VITE_*`)
-4. Connect backend API and set `VITE_ENABLE_MOCK_DATA=false`
-5. Never commit `.env` files with real secrets
-
-## Known Limitations
-
-- Resume AI parsing uses rule-based text extraction (pypdf/python-docx), not a live LLM — connect `OPENAI_API_KEY` later for GPT-powered parsing
-- Most other features still use frontend mock data + localStorage
-- MongoDB is configured but not required for resume upload
+- Set `ENVIRONMENT=production`, use HTTPS, and keep `SUPABASE_SERVICE_ROLE_KEY` server-side only.
+- Deploy Next.js (e.g. Vercel) with `HIREME_API_TARGET` pointing at the deployed API, or set
+  `NEXT_PUBLIC_API_BASE_URL` to the API URL and add the site to the API's `CORS_ORIGINS`.
+- AI features use an OpenAI-compatible provider when `OPENAI_API_KEY` is set and fall back to
+  rule-based logic otherwise. AI output is advisory; hiring decisions stay with employers.

@@ -1,6 +1,5 @@
 from datetime import datetime, timezone
 from typing import Optional
-from bson import ObjectId
 from app.database import get_database
 
 
@@ -38,7 +37,7 @@ async def get_notifications_for_user(user_id: str, limit: int = 50):
 async def mark_read(notification_id: str, user_id: str):
     db = await get_database()
     await db.notifications.update_one(
-        {"_id": ObjectId(notification_id), "user_id": user_id},
+        {"_id": notification_id, "user_id": user_id},
         {"$set": {"unread": False}},
     )
 

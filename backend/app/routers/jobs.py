@@ -1,11 +1,9 @@
 from datetime import datetime, timezone
 from typing import List, Optional
-from bson import ObjectId
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from app.database import get_database
-from app.dependencies import get_current_user, require_roles, get_optional_user
-from app.services.ai_assessment_service import analyze_resume_vs_job
+from app.dependencies import require_roles, get_optional_user
 
 router = APIRouter()
 
@@ -22,6 +20,26 @@ class SkillRequirements(BaseModel):
     certifications: List[str] = []
     experience: str = ""
     soft_skills: List[str] = []
+
+
+class JobUpdate(BaseModel):
+    title: Optional[str] = None
+    description: Optional[str] = None
+    required_skills: Optional[List[str]] = None
+    location: Optional[str] = None
+    salary: Optional[str] = None
+    opportunity_type: Optional[str] = None
+    classification: Optional[str] = None
+    category: Optional[str] = None
+    work_mode: Optional[str] = None
+    duration: Optional[str] = None
+    deadline: Optional[str] = None
+    responsibilities: Optional[List[str]] = None
+    skill_requirements: Optional["SkillRequirements"] = None
+    status: Optional[str] = None
+
+
+JOB_STATUSES = {"Active", "Closed", "Draft"}
 
 
 class JobPost(BaseModel):
@@ -148,11 +166,8 @@ async def list_jobs(
 @router.get("/jobs/{job_id}")
 async def get_job(job_id: str, user=Depends(get_optional_user)):
     db = await get_database()
-    try:
-        doc = await db.jobs.find_one({"_id": ObjectId(job_id)})
-    except Exception:
-        raise HTTPException(status_code=404, detail="Job not found")
-    if not doc:
+    doc = await db.jobs.find_one({"_id": job_id})
+    if not doc or (doc.get("status") != "Active" and not (user and user.get("id") == doc.get("company_id"))):
         raise HTTPException(status_code=404, detail="Job not found")
     job = _serialize_job(doc)
     if user and user.get("role") == "student":
@@ -163,7 +178,7 @@ async def get_job(job_id: str, user=Depends(get_optional_user)):
 
 
 @router.post("/jobs")
-async def create_job(job: JobPost, user=Depends(require_roles("company", "industry"))):
+async def create_job(job: JobPost, user=Depends(require_roles("company"))):
     db = await get_database()
     skill_req = job.skill_requirements.model_dump() if job.skill_requirements else {}
     all_skills = list(job.required_skills)
@@ -197,7 +212,7 @@ async def create_job(job: JobPost, user=Depends(require_roles("company", "indust
 
 
 @router.get("/my-postings")
-async def my_postings(user=Depends(require_roles("company", "industry"))):
+async def my_postings(user=Depends(require_roles("company"))):
     db = await get_database()
     # Live counts from applications so the numbers always match the applicant lists.
     counts: dict = {}
@@ -221,12 +236,40 @@ async def my_postings(user=Depends(require_roles("company", "industry"))):
 
 
 @router.delete("/jobs/{job_id}")
-async def delete_job(job_id: str, user=Depends(require_roles("company", "industry"))):
+async def delete_job(job_id: str, user=Depends(require_roles("company"))):
     db = await get_database()
-    try:
-        result = await db.jobs.delete_one({"_id": ObjectId(job_id), "company_id": user["id"]})
-    except Exception:
-        raise HTTPException(status_code=404, detail="Job not found")
+    job = await db.jobs.find_one({"_id": job_id, "company_id": user["id"]})
+    if not job:
+        raise HTTPException(status_code=404, detail="Job not found or not authorized")
+    if await db.applications.count_documents({"opportunity_id": job_id}):
+        # Candidates' application history must survive; closing hides the posting instead.
+        raise HTTPException(
+            status_code=409,
+            detail="This posting already has applications. Close it instead of deleting it.",
+        )
+    result = await db.jobs.delete_one({"_id": job_id, "company_id": user["id"]})
     if result.deleted_count == 0:
         raise HTTPException(status_code=404, detail="Job not found or not authorized")
     return {"status": "deleted"}
+
+
+@router.patch("/jobs/{job_id}")
+async def update_job(job_id: str, body: JobUpdate, user=Depends(require_roles("company"))):
+    """Edit, close or re-open one of the employer's own postings (FR-JOB-03)."""
+    db = await get_database()
+    doc = await db.jobs.find_one({"_id": job_id, "company_id": user["id"]})
+    if not doc:
+        raise HTTPException(status_code=404, detail="Job not found or not authorized")
+    updates = body.model_dump(exclude_none=True)
+    if "status" in updates and updates["status"] not in JOB_STATUSES:
+        raise HTTPException(status_code=400, detail=f"Invalid status. Use one of: {sorted(JOB_STATUSES)}")
+    if "skill_requirements" in updates:
+        mandatory = updates["skill_requirements"].get("mandatory_skills") or []
+        base = updates.get("required_skills", doc.get("required_skills", []))
+        updates["required_skills"] = list(dict.fromkeys(s.strip() for s in [*base, *mandatory] if s.strip()))
+    if not updates:
+        return {"status": "unchanged", "job": _serialize_job(doc)}
+    updates["updated_at"] = datetime.now(timezone.utc).isoformat()
+    await db.jobs.update_one({"_id": job_id}, {"$set": updates})
+    fresh = await db.jobs.find_one({"_id": job_id})
+    return {"status": "updated", "job": _serialize_job(fresh)}

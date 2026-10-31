@@ -21,8 +21,6 @@ def client(tmp_path, monkeypatch):
     data_dir = tmp_path / "data_store"
     data_dir.mkdir(parents=True)
     monkeypatch.setattr("app.services.local_store.DATA_DIR", data_dir)
-    monkeypatch.setattr("app.config.settings.MONGODB_URL", "mongodb://invalid:27017")
-    db.client = None
     db.use_local = True
     with TestClient(app) as c:
         yield c

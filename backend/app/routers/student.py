@@ -1,144 +1,132 @@
 import asyncio
-from bson import ObjectId
-from fastapi import APIRouter, UploadFile, File, HTTPException, Query, Depends
-from fastapi.responses import FileResponse
-from pydantic import BaseModel
-from typing import List, Optional
+from pathlib import Path
+
+from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
+from fastapi.responses import Response
 
 from app.config import settings
+from app.database import get_database, using_supabase
 from app.dependencies import require_roles
-from app.database import get_database
-from app.services.resume_parser import parse_resume
 from app.services import resume_storage
+from app.services.resume_parser import parse_resume
 
 router = APIRouter()
 
 
-async def _get_user_doc(user_id: str):
-    db = await get_database()
-    try:
-        doc = await db.users.find_one({"_id": ObjectId(user_id)})
-    except Exception:
-        doc = None
-    if not doc:
-        doc = await db.users.find_one({"_id": user_id})
-    return doc
-
-
-class StudentProfile(BaseModel):
-    name: str
-    department: str
-    academic_year: str
-    technical_skills: List[str]
-    career_goals: List[str]
-    dream_companies: List[str]
-
-
-@router.get("/profile/{student_id}")
-async def get_student_profile(student_id: str):
-    """Fetch comprehensive student profile (FRD FR-03)."""
+async def _file_payload(record: dict) -> dict:
     return {
-        "student_id": student_id,
-        "name": "Rahul Sharma",
-        "department": "Computer Science & Engineering",
-        "academic_year": "4th Year (2026)",
-        "technical_skills": ["Python", "FastAPI", "React.js", "Docker", "PyTorch"],
-        "verified_score": 92,
-        "digital_portfolio_url": f"https://hireme.ai/portfolio/{student_id}",
+        "id": record["id"],
+        "original_filename": record["original_filename"],
+        "size_bytes": record["size_bytes"],
+        "content_type": record["content_type"],
+        "uploaded_at": record["uploaded_at"],
+        "parse_status": record.get("parse_status"),
+        **(await resume_storage.signed_urls(record)),
     }
 
 
-@router.get("/resume/{student_id}")
-async def get_resume(student_id: str):
-    """Get uploaded resume metadata and latest AI analysis."""
-    record = resume_storage.get_resume_record(student_id)
-    if not record:
-        return {"student_id": student_id, "has_resume": False}
+def _parse_or_raise(content: bytes, filename: str, target_role: str) -> dict:
+    try:
+        return parse_resume(content, filename, target_role=target_role)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
 
+
+@router.get("/resume")
+async def get_my_resume(user=Depends(require_roles("student"))):
+    """The signed-in job seeker's latest resume, its analysis and short-lived file links."""
+    record = await resume_storage.get_resume_record(user["id"])
+    if not record:
+        return {"student_id": user["id"], "has_resume": False}
     return {
-        "student_id": student_id,
+        "student_id": user["id"],
         "has_resume": True,
-        "file": {
-            "id": record["id"],
-            "original_filename": record["original_filename"],
-            "size_bytes": record["size_bytes"],
-            "uploaded_at": record["uploaded_at"],
-            "file_url": f"{settings.API_V1_STR}/students/resume/files/{record['stored_filename']}",
-        },
+        "file": await _file_payload(record),
         "analysis": record.get("analysis"),
     }
 
 
-@router.get("/resume/files/{stored_filename}")
-async def download_resume_file(stored_filename: str, download: bool = False):
-    """Serve resume inline for preview; use ?download=true to force attachment."""
-    file_path = resume_storage.get_resume_file_path(stored_filename)
-    if not file_path:
+@router.get("/resume/files/{resume_id}", include_in_schema=False)
+async def download_resume_file(resume_id: str, sig: str = "", download: bool = False):
+    """Local-mode signed file link. With Supabase the browser gets Storage signed URLs instead."""
+    if using_supabase():
         raise HTTPException(status_code=404, detail="Resume file not found")
-
-    record_meta = resume_storage.get_resume_record_by_filename(stored_filename)
-    media_type = record_meta.get("content_type", "application/octet-stream") if record_meta else "application/octet-stream"
-    original = (record_meta.get("original_filename") if record_meta else stored_filename) or stored_filename
+    if not resume_storage.verify_local_signature(resume_id, sig):
+        raise HTTPException(status_code=403, detail="This resume link has expired")
+    record = await resume_storage.get_resume_record_by_id(resume_id)
+    content = await resume_storage.read_resume_bytes(record["stored_filename"]) if record else None
+    if content is None:
+        raise HTTPException(status_code=404, detail="Resume file not found")
     disposition = "attachment" if download else "inline"
-    return FileResponse(
-        path=file_path,
-        media_type=media_type,
-        headers={"Content-Disposition": f'{disposition}; filename="{original}"'},
+    name = record["original_filename"] or "resume"
+    return Response(
+        content=content,
+        media_type=record["content_type"],
+        headers={"Content-Disposition": f'{disposition}; filename="{name}"'},
     )
 
 
 @router.post("/resume/upload")
 async def upload_resume(
     file: UploadFile = File(...),
-    student_id: str = Query(default="usr_stu_001"),
     target_role: str = Query(default="Software Engineer"),
+    user=Depends(require_roles("student")),
 ):
-    """
-    Upload resume, store file, and run AI parsing (FRD FR-04 & FR-05).
-    """
+    """Store the resume privately and run skill extraction (FR-CAN-03/04, FR-RES-01/02)."""
     if not file.filename:
         raise HTTPException(status_code=400, detail="Filename is required")
-
-    ext = file.filename.lower().rsplit(".", 1)[-1] if "." in file.filename else ""
-    if ext not in {"pdf", "doc", "docx"}:
+    if Path(file.filename).suffix.lower() not in resume_storage.ALLOWED_EXTENSIONS:
         raise HTTPException(status_code=400, detail="Supported formats: pdf, doc, docx")
 
     content = await file.read()
-    max_bytes = settings.MAX_UPLOAD_SIZE_MB * 1024 * 1024
-    if len(content) > max_bytes:
+    if len(content) > settings.MAX_UPLOAD_SIZE_MB * 1024 * 1024:
         raise HTTPException(status_code=400, detail=f"File exceeds {settings.MAX_UPLOAD_SIZE_MB}MB limit")
-    if len(content) == 0:
+    if not content:
         raise HTTPException(status_code=400, detail="Uploaded file is empty")
 
-    try:
-        analysis = await asyncio.to_thread(parse_resume, content, file.filename, target_role=target_role)
-    except ValueError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
-    except RuntimeError as exc:
-        raise HTTPException(status_code=500, detail=str(exc)) from exc
-
-    record = resume_storage.save_resume_file(student_id, file.filename, content)
-    resume_storage.save_analysis(student_id, analysis)
+    # Parse first: a document that is not a resume is rejected before anything is stored.
+    analysis = await asyncio.to_thread(_parse_or_raise, content, file.filename, target_role)
+    record = await resume_storage.save_resume_file(user["id"], file.filename, content)
+    await resume_storage.save_analysis(user["id"], analysis, record["id"])
+    record["parse_status"] = "parsed"
 
     return {
         "success": True,
-        "student_id": student_id,
+        "student_id": user["id"],
         "filename": file.filename,
-        "stored_filename": record["stored_filename"],
-        "file_url": f"{settings.API_V1_STR}/students/resume/files/{record['stored_filename']}",
+        "resume_id": record["id"],
         "size_bytes": record["size_bytes"],
+        "file": await _file_payload(record),
         "analysis": analysis,
         "parsed_skills": analysis.get("technical_skills", []),
-        "experience_years": 1.0,
-        "extracted_education": analysis.get("education", [{}])[0].get("degree", ""),
         "ats_score": analysis.get("ats_score"),
     }
 
 
+@router.post("/resume/reanalyze")
+async def reanalyze_resume(
+    target_role: str = Query(default="Software Engineer"),
+    user=Depends(require_roles("student")),
+):
+    """Re-run analysis on the stored resume (FR-RES-05 retry)."""
+    record = await resume_storage.get_resume_record(user["id"])
+    if not record:
+        raise HTTPException(status_code=404, detail="No resume uploaded yet")
+    content = await resume_storage.read_resume_bytes(record["stored_filename"])
+    if content is None:
+        raise HTTPException(status_code=404, detail="Resume file is missing. Please upload it again.")
+    analysis = await asyncio.to_thread(_parse_or_raise, content, record["original_filename"], target_role)
+    await resume_storage.save_analysis(user["id"], analysis, record["id"])
+    return {"success": True, "student_id": user["id"], "analysis": analysis, "ats_score": analysis.get("ats_score")}
+
+
 @router.get("/skill-profile")
 async def get_skill_profile_dashboard(user=Depends(require_roles("student"))):
-    """Skill matrix, gaps, and course recommendations from latest skill assessment."""
-    doc = await _get_user_doc(user["id"])
+    """Skill matrix, gaps, and course recommendations from the latest skill assessment."""
+    db = await get_database()
+    doc = await db.users.find_one({"_id": user["id"]})
     if not doc:
         raise HTTPException(status_code=404, detail="User not found")
     return {
@@ -149,30 +137,4 @@ async def get_skill_profile_dashboard(user=Depends(require_roles("student"))):
         "last_assessment_score": doc.get("last_assessment_score"),
         "last_assessment_at": doc.get("last_assessment_at"),
         "last_assessment_session_id": doc.get("last_assessment_session_id"),
-    }
-
-
-@router.post("/resume/{student_id}/reanalyze")
-async def reanalyze_resume(student_id: str, target_role: str = Query(default="Software Engineer")):
-    """Re-run ATS analysis on the stored resume."""
-    record = resume_storage.get_resume_record(student_id)
-    if not record:
-        raise HTTPException(status_code=404, detail="No resume uploaded for this student")
-
-    file_path = resume_storage.get_resume_file_path(record["stored_filename"])
-    if not file_path:
-        raise HTTPException(status_code=404, detail="Resume file missing on server")
-
-    content = file_path.read_bytes()
-    try:
-        analysis = await asyncio.to_thread(parse_resume, content, record["original_filename"], target_role=target_role)
-    except ValueError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
-    resume_storage.save_analysis(student_id, analysis)
-
-    return {
-        "success": True,
-        "student_id": student_id,
-        "analysis": analysis,
-        "ats_score": analysis.get("ats_score"),
     }

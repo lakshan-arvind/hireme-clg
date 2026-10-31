@@ -1,9 +1,8 @@
 import asyncio
 from datetime import datetime, timezone
 from typing import Dict, List, Optional
-from bson import ObjectId
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File
-from fastapi.responses import FileResponse, Response
+from fastapi.responses import Response
 from pydantic import BaseModel
 from app.database import get_database
 from app.dependencies import get_current_user, require_roles
@@ -24,7 +23,6 @@ from app.services.skill_journey_service import (
     strip_hidden_assessment,
 )
 from app.services.notification_service import create_notification
-from app.services.institution_service import notify_matched_institutions, profile_matches_institution
 from app.services.placement_suggestion_service import (
     build_suggestion_report,
     build_congratulations_report,
@@ -45,7 +43,6 @@ class ApplicationStart(BaseModel):
     name: str
     email: str
     phone: str = ""
-    institution_name: str = ""
     college: str = ""
     degree: str = ""
     cgpa: str = ""
@@ -150,63 +147,34 @@ def _serialize_application(doc: dict, job: dict = None) -> dict:
 
 
 async def _get_job(db, opportunity_id: str):
-    try:
-        job = await db.jobs.find_one({"_id": ObjectId(opportunity_id)})
-        if job:
-            return job
-    except Exception:
-        pass
-    return await db.jobs.find_one({"_id": opportunity_id})
+    if not opportunity_id:
+        return None
+    return await db.jobs.find_one({"_id": str(opportunity_id)})
 
 
 async def _find_student_application(db, application_id: str, student_id: str):
-    queries = []
-    try:
-        queries.append({"_id": ObjectId(application_id), "student_id": student_id})
-    except Exception:
-        pass
-    queries.append({"_id": application_id, "student_id": student_id})
-    queries.append({"_id": str(application_id), "student_id": student_id})
-    for q in queries:
-        app = await db.applications.find_one(q)
-        if app:
-            return app
-    return None
+    return await db.applications.find_one({"_id": str(application_id), "student_id": student_id})
 
 
 def _job_id_filter(opportunity_id: str) -> dict:
-    try:
-        return {"_id": ObjectId(opportunity_id)}
-    except Exception:
-        return {"_id": opportunity_id}
-
-
-async def _load_app_for_viewer(db, application_id: str, user: dict) -> dict:
-    """Fetch an application the current user may see (owner student, company, matched institution, admin)."""
-    app = await db.applications.find_one(_app_id_filter(application_id))
-    if not app:
-        app = await db.applications.find_one({"_id": str(application_id)})
-    if not app:
-        raise HTTPException(status_code=404, detail="Application not found")
-    role = user.get("role")
-    if role == "student" and app.get("student_id") != user["id"]:
-        raise HTTPException(status_code=403, detail="Not authorized")
-    if role in ("company", "industry") and app.get("company_id") != user["id"]:
-        raise HTTPException(status_code=403, detail="Not authorized")
-    if role == "institution" and not profile_matches_institution(
-        app.get("profile") or {}, user.get("institution", ""), user.get("id", "")
-    ):
-        raise HTTPException(status_code=403, detail="Not authorized")
-    if role not in ("student", "company", "industry", "institution", "admin"):
-        raise HTTPException(status_code=403, detail="Not authorized")
-    return app
+    return {"_id": str(opportunity_id)}
 
 
 def _app_id_filter(application_id: str) -> dict:
-    try:
-        return {"_id": ObjectId(application_id)}
-    except Exception:
-        return {"_id": application_id}
+    return {"_id": str(application_id)}
+
+
+async def _load_app_for_viewer(db, application_id: str, user: dict) -> dict:
+    """Fetch an application the current user may see: the applicant or the employer that owns the job."""
+    app = await db.applications.find_one(_app_id_filter(application_id))
+    if not app:
+        raise HTTPException(status_code=404, detail="Application not found")
+    role = user.get("role")
+    if role == "student" and app.get("student_id") == user["id"]:
+        return app
+    if role == "company" and app.get("company_id") == user["id"]:
+        return app
+    raise HTTPException(status_code=403, detail="Not authorized")
 
 
 @router.post("/start")
@@ -225,12 +193,8 @@ async def start_application(data: ApplicationStart, user=Depends(require_roles("
         raise HTTPException(status_code=400, detail="Already applied to this opportunity")
 
     profile_data = data.model_dump()
-    if not profile_data.get("institution_name"):
-        profile_data["institution_name"] = user.get("institution_name") or user.get("college") or profile_data.get("college", "")
     if not profile_data.get("college"):
-        profile_data["college"] = user.get("college") or profile_data.get("institution_name", "")
-    if user.get("institution_id"):
-        profile_data["institution_id"] = user["institution_id"]
+        profile_data["college"] = user.get("college", "")
 
     doc = {
         "student_id": user["id"],
@@ -277,7 +241,8 @@ async def upload_application_resume(
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except RuntimeError as exc:
         raise HTTPException(status_code=500, detail=str(exc)) from exc
-    stored = resume_storage.save_resume_file(user["id"], file.filename, content)
+    stored = await resume_storage.save_resume_file(user["id"], file.filename, content)
+    await resume_storage.save_analysis(user["id"], analysis, stored["id"])
 
     now = datetime.now(timezone.utc).isoformat()
     update: dict = {"$set": {
@@ -605,7 +570,6 @@ async def _complete_assessment(db, app: dict, application_id: str, user: dict, r
         suggestion = await build_suggestion_report(app, report, job)
         update_fields["stage"] = "Not Shortlisted"
         update_fields["suggestion_report"] = suggestion
-        student_name = profile.get("name", "Student")
         job_title = app.get("job_title", "Role")
         company_name = app.get("company_name", "Company")
 
@@ -621,15 +585,6 @@ async def _complete_assessment(db, app: dict, application_id: str, user: dict, r
                 "overall_score": report["overall_score"],
                 "missing_skills": suggestion.get("missing_skills", []),
             },
-        )
-        await notify_matched_institutions(
-            db,
-            profile,
-            "Student Needs Skill Support",
-            f"{student_name} was not shortlisted for {job_title} at {company_name}. "
-            f"AI suggestion report generated (Score: {report['overall_score']}%).",
-            "Placement",
-            {"application_id": application_id, "student_id": user["id"], "report_type": "suggestion"},
         )
     else:
         update_fields["stage"] = "Assessment Passed"
@@ -709,7 +664,7 @@ async def finalize_application(application_id: str, user=Depends(require_roles("
         user["id"],
         "Congratulations — You Are Shortlisted!",
         f"Great news! You have been shortlisted for {job_title} at {app.get('company_name')} "
-        f"with {score}% AI assessment score. Your institution has been notified.",
+        f"with {score}% AI assessment score.",
         "Placement",
         {
             "application_id": application_id,
@@ -719,14 +674,6 @@ async def finalize_application(application_id: str, user=Depends(require_roles("
         },
     )
 
-    await notify_matched_institutions(
-        db,
-        profile,
-        "Student Shortlisted",
-        f"{student_name} was shortlisted at {app.get('company_name')} for {job_title} (Score: {score}%).",
-        "Placement",
-        {"application_id": application_id, "student_id": user["id"], "stage": "Shortlisted"},
-    )
 
     return {"status": "submitted", "application_id": application_id, "stage": "Shortlisted"}
 
@@ -734,23 +681,7 @@ async def finalize_application(application_id: str, user=Depends(require_roles("
 @router.get("/{application_id}/suggestion-report")
 async def download_suggestion_report(application_id: str, user=Depends(get_current_user)):
     db = await get_database()
-    try:
-        app = await db.applications.find_one({"_id": ObjectId(application_id)})
-    except Exception:
-        raise HTTPException(status_code=404, detail="Application not found")
-    if not app:
-        raise HTTPException(status_code=404, detail="Application not found")
-
-    role = user.get("role")
-    profile = app.get("profile", {})
-    if role == "student" and app.get("student_id") != user["id"]:
-        raise HTTPException(status_code=403, detail="Not authorized")
-    if role == "institution" and not profile_matches_institution(
-        profile, user.get("institution", ""), user.get("id", "")
-    ):
-        raise HTTPException(status_code=403, detail="Not authorized")
-    if role == "company" and app.get("company_id") != user["id"]:
-        raise HTTPException(status_code=403, detail="Not authorized")
+    app = await _load_app_for_viewer(db, application_id, user)
 
     report = app.get("suggestion_report") or app.get("congratulations_report")
     if not report:
@@ -779,7 +710,7 @@ async def my_applications(user=Depends(require_roles("student"))):
 @router.get("/company")
 async def company_applications(
     opportunity_id: Optional[str] = None,
-    user=Depends(require_roles("company", "industry")),
+    user=Depends(require_roles("company")),
 ):
     """Everyone who approached the company's postings, plus the AI-shortlisted subset."""
     db = await get_database()
@@ -829,17 +760,22 @@ async def download_application_resume(application_id: str, user=Depends(get_curr
     db = await get_database()
     app = await _load_app_for_viewer(db, application_id, user)
     stored = app.get("resume_stored")
-    path = resume_storage.get_resume_file_path(stored) if stored else None
-    if not path:
+    content = await resume_storage.read_resume_bytes(stored) if stored else None
+    if content is None:
         raise HTTPException(status_code=404, detail="Resume file not available")
-    return FileResponse(path, filename=app.get("resume_filename") or path.name)
+    filename = app.get("resume_filename") or "resume"
+    return Response(
+        content=content,
+        media_type=resume_storage.guess_content_type(filename),
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
 
 
 @router.patch("/{application_id}/stage")
 async def update_stage(
     application_id: str,
     data: StageUpdate,
-    user=Depends(require_roles("company", "industry")),
+    user=Depends(require_roles("company")),
 ):
     if data.stage not in STAGES:
         raise HTTPException(status_code=400, detail=f"Invalid stage. Use: {STAGES}")
