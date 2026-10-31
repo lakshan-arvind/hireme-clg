@@ -4,6 +4,7 @@
  */
 
 import config from '../config/env';
+import { getAuthToken as readTabToken } from './authStorage';
 import { isMockAuthToken } from './authService';
 import { dispatchAuthForbidden } from './authSessionEvents';
 
@@ -17,7 +18,7 @@ export class ApiError extends Error {
 }
 
 function getAuthToken() {
-  const token = localStorage.getItem(config.jwtStorageKey) || sessionStorage.getItem(config.jwtStorageKey);
+  const token = readTabToken();
   if (token && isMockAuthToken(token)) {
     return null;
   }

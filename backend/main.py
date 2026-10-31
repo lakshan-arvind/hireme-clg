@@ -1,3 +1,5 @@
+import asyncio
+import sys
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -11,7 +13,16 @@ async def lifespan(app: FastAPI):
     await get_database()
     await ensure_indexes()
     await seed_demo_users()
+    # Warm the embedding model in a worker thread so the first request that needs
+    # it does not have to wait for a (possibly first-time) model download.
+    warmup = None
+    if "pytest" not in sys.modules:
+        from app.services.embedding_service import _load_bge
+
+        warmup = asyncio.create_task(asyncio.to_thread(_load_bge))
     yield
+    if warmup and not warmup.done():
+        warmup.cancel()
     await close_database()
 
 

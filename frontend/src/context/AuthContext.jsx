@@ -11,9 +11,11 @@ import {
   loginApi, registerApi, getMe, updateMyProfile, shouldUseMockAuthFallback, isMockAuthToken, formatLoginError,
 } from '../services/authService';
 import { ApiError } from '../services/apiClient';
-import config from '../config/env';
 import { dispatchAuthSessionChanged, AUTH_SESSION_CHANGED_EVENT } from '../services/authSessionEvents';
 import { logAuditEvent, AuditActions } from '../services/auditService';
+import {
+  getAuthToken, getStoredUserRaw, saveSession, saveStoredUser, clearSession,
+} from '../services/authStorage';
 
 const AuthContext = createContext(null);
 
@@ -29,8 +31,8 @@ function isTokenValid(token) {
 }
 
 function readStoredSession() {
-  const token = sessionStorage.getItem(config.jwtStorageKey) || localStorage.getItem(config.jwtStorageKey);
-  const userRaw = sessionStorage.getItem(config.userStorageKey) || localStorage.getItem(config.userStorageKey);
+  const token = getAuthToken();
+  const userRaw = getStoredUserRaw();
   if (!token || !userRaw || !isTokenValid(token) || isMockAuthToken(token)) {
     return null;
   }
@@ -42,10 +44,7 @@ function readStoredSession() {
 }
 
 function clearStoredSession() {
-  localStorage.removeItem(config.jwtStorageKey);
-  localStorage.removeItem(config.userStorageKey);
-  sessionStorage.removeItem(config.jwtStorageKey);
-  sessionStorage.removeItem(config.userStorageKey);
+  clearSession();
 }
 
 export function AuthProvider({ children }) {
@@ -55,34 +54,18 @@ export function AuthProvider({ children }) {
   const persistSession = useCallback((result, rememberMe = false) => {
     setUser(result.user);
     clearStoredSession();
-    localStorage.setItem(config.jwtStorageKey, result.token);
-    sessionStorage.setItem(config.jwtStorageKey, result.token);
-    sessionStorage.setItem(config.userStorageKey, JSON.stringify(result.user));
-    if (rememberMe) {
-      localStorage.setItem(config.userStorageKey, JSON.stringify(result.user));
-    }
+    saveSession(result.token, result.user, rememberMe);
     dispatchAuthSessionChanged();
   }, []);
 
   const updateStoredUser = useCallback((updatedUser) => {
     setUser(updatedUser);
-    const serialized = JSON.stringify(updatedUser);
-    const hasSessionUser = sessionStorage.getItem(config.userStorageKey) != null;
-    const hasLocalUser = localStorage.getItem(config.userStorageKey) != null;
-    const hasSessionToken = sessionStorage.getItem(config.jwtStorageKey) != null;
-    const hasLocalToken = localStorage.getItem(config.jwtStorageKey) != null;
-
-    if (hasSessionUser || hasSessionToken) {
-      sessionStorage.setItem(config.userStorageKey, serialized);
-    }
-    if (hasLocalUser || hasLocalToken) {
-      localStorage.setItem(config.userStorageKey, serialized);
-    }
+    saveStoredUser(updatedUser);
     dispatchAuthSessionChanged();
   }, []);
 
   const updateUser = useCallback(async (partial) => {
-    const token = sessionStorage.getItem(config.jwtStorageKey) || localStorage.getItem(config.jwtStorageKey);
+    const token = getAuthToken();
     if (token && !isMockAuthToken(token)) {
       try {
         const fresh = await updateMyProfile(partial);
@@ -99,7 +82,7 @@ export function AuthProvider({ children }) {
   }, [user, updateStoredUser]);
 
   const refreshUser = useCallback(async () => {
-    const token = sessionStorage.getItem(config.jwtStorageKey) || localStorage.getItem(config.jwtStorageKey);
+    const token = getAuthToken();
     if (!token || isMockAuthToken(token)) return null;
     try {
       const freshUser = await getMe();
@@ -143,21 +126,13 @@ export function AuthProvider({ children }) {
       setUser(session.user);
     };
 
-    const onStorage = (e) => {
-      if (e.key === config.jwtStorageKey || e.key === config.userStorageKey) {
-        syncFromStorage();
-      }
-    };
+    // Sessions are per tab: signing in or out on another tab must not change
+    // who is signed in here, so there is deliberately no 'storage' listener.
     const onSessionChanged = () => syncFromStorage();
-    const onFocus = () => syncFromStorage();
 
-    window.addEventListener('storage', onStorage);
     window.addEventListener(AUTH_SESSION_CHANGED_EVENT, onSessionChanged);
-    window.addEventListener('focus', onFocus);
     return () => {
-      window.removeEventListener('storage', onStorage);
       window.removeEventListener(AUTH_SESSION_CHANGED_EVENT, onSessionChanged);
-      window.removeEventListener('focus', onFocus);
     };
   }, []);
 

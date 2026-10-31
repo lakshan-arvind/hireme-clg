@@ -1,5 +1,6 @@
 import { apiRequest } from './apiClient';
 import config from '../config/env';
+import { getAuthToken as readTabToken } from './authStorage';
 
 export async function listRegisteredInstitutions() {
   return apiRequest('/institutions/registry');
@@ -39,7 +40,7 @@ export async function sendPlacementReport(applicationId) {
 }
 
 export async function downloadPlacementReport(applicationId) {
-  const token = localStorage.getItem(config.jwtStorageKey) || sessionStorage.getItem(config.jwtStorageKey);
+  const token = readTabToken();
   const base = config.apiBaseUrl;
   const response = await fetch(`${base}/applications/${applicationId}/suggestion-report`, {
     headers: token ? { Authorization: `Bearer ${token}` } : {},

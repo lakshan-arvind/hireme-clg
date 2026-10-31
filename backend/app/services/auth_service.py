@@ -1,3 +1,4 @@
+import asyncio
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 from bson import ObjectId
@@ -27,6 +28,15 @@ def verify_password(plain: str, hashed: str) -> bool:
         return bcrypt.checkpw(plain.encode("utf-8"), hashed.encode("utf-8"))
     except Exception:
         return False
+
+
+async def hash_password_async(password: str) -> str:
+    """bcrypt is deliberately slow (~0.2s); run it in a worker thread so other requests keep flowing."""
+    return await asyncio.to_thread(hash_password, password)
+
+
+async def verify_password_async(plain: str, hashed: str) -> bool:
+    return await asyncio.to_thread(verify_password, plain, hashed)
 
 
 def create_access_token(data: dict, expires_delta: Optional[timedelta] = None) -> str:
@@ -171,7 +181,7 @@ async def create_user(
     doc = {
         "name": name,
         "email": email.lower(),
-        "password_hash": hash_password(password),
+        "password_hash": await hash_password_async(password),
         "role": role,
         "created_at": datetime.now(timezone.utc).isoformat(),
     }
@@ -188,7 +198,7 @@ async def authenticate_user(email: str, password: str, role: str) -> Optional[di
     db = await get_database()
     role = normalize_role(role.lower() if role else role)
     doc = await db.users.find_one({"email": email.lower()})
-    if not doc or not verify_password(password, doc.get("password_hash", "")):
+    if not doc or not await verify_password_async(password, doc.get("password_hash", "")):
         return None
     doc_role = normalize_role(str(doc.get("role", "")).lower())
     if doc_role != role:

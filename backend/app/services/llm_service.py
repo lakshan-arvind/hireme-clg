@@ -1,3 +1,4 @@
+import asyncio
 import json
 import logging
 import re
@@ -169,7 +170,8 @@ async def call_llm_json(
 async def get_ai_status() -> dict:
     from app.services.embedding_service import embedding_provider_status
 
-    emb = embedding_provider_status()
+    # First use loads (or downloads) the embedding model; keep that off the event loop.
+    emb = await asyncio.to_thread(embedding_provider_status)
     status = {
         "configured": is_llm_configured(),
         "provider": (

@@ -86,7 +86,7 @@ async function applyAndEnterStudio(page, title, prefix) {
   await shot(page, `${prefix}-02-resume-uploaded`);
   await analyze.click();
   await page.getByRole('button', { name: /Confirm Profile & Skill Verification/i }).click({ timeout: 60_000 });
-  await page.getByRole('button', { name: /Start AI Assessment/i }).click();
+  await page.getByRole('button', { name: /Start AI Assessment .MCQ/i }).click();
 
   const studio = page.getByTestId('job-assessment-studio');
   await expect(studio).toBeVisible();
@@ -254,7 +254,7 @@ test.describe('Company → student → AI assessment → reports', () => {
     await expect(applicants.getByText('laks@gmail.com')).toBeVisible();
 
     const res = await page.request.get('/api/v1/applications/company', {
-      headers: { Authorization: `Bearer ${await page.evaluate(() => localStorage.getItem('hireme_auth_token') || sessionStorage.getItem('hireme_auth_token'))}` },
+      headers: { Authorization: `Bearer ${await page.evaluate(() => sessionStorage.getItem('hireme_auth_token') || localStorage.getItem('hireme_auth_token'))}` },
     });
     const data = await res.json();
     const laksApp = data.applications.find((a) => a.student_email === 'laks@gmail.com' && a.job_title === JOB_TITLE);

@@ -1,3 +1,4 @@
+import asyncio
 from datetime import datetime, timezone
 from typing import Dict, List, Optional
 from bson import ObjectId
@@ -269,7 +270,9 @@ async def upload_application_resume(
     if not file.filename or not content:
         raise HTTPException(status_code=400, detail="Please upload your resume file")
     try:
-        analysis = parse_resume(content, file.filename, target_role=app.get("job_title", "Software Engineer"))
+        analysis = await asyncio.to_thread(
+            parse_resume, content, file.filename, target_role=app.get("job_title", "Software Engineer")
+        )
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except RuntimeError as exc:
@@ -753,7 +756,7 @@ async def download_suggestion_report(application_id: str, user=Depends(get_curre
     if not report:
         raise HTTPException(status_code=404, detail="No placement report available for this application")
 
-    docx_bytes = generate_report_docx(report)
+    docx_bytes = await asyncio.to_thread(generate_report_docx, report)
     filename = f"hireme_placement_report_{application_id[:8]}.docx"
     return Response(
         content=docx_bytes,
@@ -809,7 +812,7 @@ async def download_candidate_report_pdf(application_id: str, user=Depends(get_cu
     db = await get_database()
     app = await _load_app_for_viewer(db, application_id, user)
     job = await _get_job(db, app.get("opportunity_id", ""))
-    pdf = build_candidate_report_pdf(app, job)
+    pdf = await asyncio.to_thread(build_candidate_report_pdf, app, job)
     raw_name = (app.get("profile") or {}).get("name", "candidate")
     name = "".join(c if c.isalnum() else "_" for c in raw_name)[:40] or "candidate"
     filename = f"HireMe_Report_{name}_{str(application_id)[-6:]}.pdf"

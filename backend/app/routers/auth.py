@@ -7,7 +7,7 @@ from app.services.auth_service import (
     normalize_role,
     serialize_user,
     get_user_by_id,
-    verify_password,
+    verify_password_async,
     update_user_profile,
 )
 from app.dependencies import get_current_user
@@ -128,7 +128,7 @@ async def login_user(login_data: UserLogin):
 
         db = await get_database()
         doc = await db.users.find_one({"email": login_data.email.lower()})
-        if doc and verify_password(login_data.password, doc.get("password_hash", "")):
+        if doc and await verify_password_async(login_data.password, doc.get("password_hash", "")):
             actual = normalize_role(str(doc.get("role", "")).lower())
             raise HTTPException(
                 status_code=401,

@@ -1,3 +1,4 @@
+import asyncio
 from datetime import datetime, timezone
 from typing import List, Optional
 
@@ -150,7 +151,7 @@ async def upload_session_resume(
 
     target_role = doc.get("target_roles", [""])[0] if doc.get("target_roles") else "Software Engineer"
     try:
-        analysis = parse_resume(content, file.filename, target_role=target_role)
+        analysis = await asyncio.to_thread(parse_resume, content, file.filename, target_role=target_role)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except RuntimeError as exc:
@@ -198,7 +199,12 @@ async def use_existing_resume(session_id: str, user=Depends(require_roles("stude
             raise HTTPException(status_code=404, detail="Resume file missing. Please upload your resume here.")
         target_role = doc.get("target_roles", [""])[0] if doc.get("target_roles") else "Software Engineer"
         try:
-            analysis = parse_resume(file_path.read_bytes(), record.get("original_filename", file_path.name), target_role=target_role)
+            analysis = await asyncio.to_thread(
+                parse_resume,
+                file_path.read_bytes(),
+                record.get("original_filename", file_path.name),
+                target_role=target_role,
+            )
         except ValueError as exc:
             raise HTTPException(
                 status_code=422,

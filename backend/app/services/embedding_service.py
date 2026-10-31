@@ -3,6 +3,7 @@ import hashlib
 import logging
 import math
 import re
+import threading
 from typing import List, Optional
 
 from app.config import settings
@@ -10,6 +11,7 @@ from app.config import settings
 logger = logging.getLogger(__name__)
 
 _bge_model = None
+_bge_lock = threading.Lock()  # embeddings now run in worker threads; load the model once
 _DIM = 384
 
 
@@ -35,6 +37,14 @@ def _load_bge():
     global _bge_model
     if _bge_model is not None:
         return _bge_model
+    with _bge_lock:
+        if _bge_model is not None:
+            return _bge_model
+        return _load_bge_locked()
+
+
+def _load_bge_locked():
+    global _bge_model
     try:
         from fastembed import TextEmbedding
 

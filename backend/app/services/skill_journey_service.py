@@ -1,4 +1,5 @@
 """Orchestrates student skill-analysis sessions (interests → resume → assessment → report)."""
+import asyncio
 import copy
 import random
 from datetime import datetime, timezone
@@ -162,7 +163,9 @@ async def score_coding_section(assessment: dict, coding_answers: dict) -> tuple:
     for q in assessment.get("coding", []):
         qid = q["id"]
         code = coding_answers.get(qid, "")
-        result = evaluate_coding_submission(q.get("runner_id", qid), code, q.get("language", "python"))
+        result = await asyncio.to_thread(
+            evaluate_coding_submission, q.get("runner_id", qid), code, q.get("language", "python")
+        )
         scores.append(result["score"])
         details.append(
             {
@@ -298,7 +301,8 @@ async def finalize_session(session: dict, jobs: List[dict]) -> dict:
         f"Assessment MCQ {section_scores['mcq']}%, coding {section_scores['coding']}%, "
         f"interview {section_scores['interview']}% — skills {', '.join(skills[:5])}"
     )
-    opportunities = classify_opportunities_by_assessment(
+    opportunities = await asyncio.to_thread(
+        classify_opportunities_by_assessment,
         skills,
         session.get("interests", []),
         summary,

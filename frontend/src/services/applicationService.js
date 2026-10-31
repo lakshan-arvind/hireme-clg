@@ -1,5 +1,6 @@
 import { apiRequest, uploadFile } from './apiClient';
 import config from '../config/env';
+import { getAuthToken as readTabToken } from './authStorage';
 
 export async function startApplication(opportunityId, profile) {
   return apiRequest('/applications/start', {
@@ -23,7 +24,7 @@ export async function startApplication(opportunityId, profile) {
 export async function uploadApplicationResume(applicationId, file) {
   const formData = new FormData();
   formData.append('file', file);
-  const token = localStorage.getItem(config.jwtStorageKey) || sessionStorage.getItem(config.jwtStorageKey);
+  const token = readTabToken();
   const response = await fetch(`${config.apiBaseUrl}/applications/${applicationId}/upload-resume`, {
     method: 'POST',
     headers: token ? { Authorization: `Bearer ${token}` } : {},
@@ -103,7 +104,7 @@ export async function updateApplicationStage(applicationId, stage, note = '') {
 }
 
 export async function downloadPlacementReport(applicationId) {
-  const token = localStorage.getItem(config.jwtStorageKey) || sessionStorage.getItem(config.jwtStorageKey);
+  const token = readTabToken();
   const response = await fetch(`${config.apiBaseUrl}/applications/${applicationId}/suggestion-report`, {
     headers: token ? { Authorization: `Bearer ${token}` } : {},
   });
@@ -123,7 +124,7 @@ export async function downloadPlacementReport(applicationId) {
 }
 
 function authHeader() {
-  const token = localStorage.getItem(config.jwtStorageKey) || sessionStorage.getItem(config.jwtStorageKey);
+  const token = readTabToken();
   return token ? { Authorization: `Bearer ${token}` } : {};
 }
 

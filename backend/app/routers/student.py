@@ -1,3 +1,4 @@
+import asyncio
 from bson import ObjectId
 from fastapi import APIRouter, UploadFile, File, HTTPException, Query, Depends
 from fastapi.responses import FileResponse
@@ -110,7 +111,7 @@ async def upload_resume(
         raise HTTPException(status_code=400, detail="Uploaded file is empty")
 
     try:
-        analysis = parse_resume(content, file.filename, target_role=target_role)
+        analysis = await asyncio.to_thread(parse_resume, content, file.filename, target_role=target_role)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except RuntimeError as exc:
@@ -164,7 +165,7 @@ async def reanalyze_resume(student_id: str, target_role: str = Query(default="So
 
     content = file_path.read_bytes()
     try:
-        analysis = parse_resume(content, record["original_filename"], target_role=target_role)
+        analysis = await asyncio.to_thread(parse_resume, content, record["original_filename"], target_role=target_role)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     resume_storage.save_analysis(student_id, analysis)
