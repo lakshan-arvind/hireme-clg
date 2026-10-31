@@ -117,6 +117,13 @@ async def login_user(login_data: UserLogin):
     role = normalize_role(login_data.role.lower() if login_data.role else login_data.role)
     user = await authenticate_user(login_data.email, login_data.password, role)
     if not user:
+        # Running on the offline JSON fallback? The account may only exist in
+        # MongoDB, so try to get back onto it before rejecting the login.
+        from app.database import db as db_state, try_reconnect_primary
+
+        if db_state.use_local and await try_reconnect_primary(force=True):
+            user = await authenticate_user(login_data.email, login_data.password, role)
+    if not user:
         from app.database import get_database
 
         db = await get_database()

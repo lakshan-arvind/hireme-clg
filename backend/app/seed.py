@@ -22,6 +22,27 @@ DEMO_USERS = [
         },
     },
     {
+        "name": "Laks",
+        "email": "laks@gmail.com",
+        "password": "laks@2006",
+        "role": "student",
+        "extra": {
+            "college": "IIT Bombay",
+            "institution_name": "IIT Bombay",
+            "skills": [],
+        },
+    },
+    {
+        "name": "Jeevan",
+        "email": "jeevan@gmail.com",
+        "password": "jeevan@2006",
+        "role": "company",
+        "extra": {
+            "organization": "Jeevan Technologies",
+            "industry": "Technology",
+        },
+    },
+    {
         "name": "TechCorp Talent Team",
         "email": "company@hireme.ai",
         "password": "company123",
@@ -104,9 +125,15 @@ async def seed_demo_users():
         await _insert_seed_user(db, ADMIN_USER)
 
     inst = await get_user_by_email("admin@institution.edu")
-    student = await get_user_by_email("student@hireme.ai")
-    if inst and student:
-        inst_id = str(inst["_id"])
+    if not inst:
+        return
+    inst_id = str(inst["_id"])
+    for u in DEMO_USERS:
+        if u["role"] != "student":
+            continue
+        student = await get_user_by_email(u["email"])
+        if not student:
+            continue
         await db.users.update_one(
             {"_id": student["_id"]},
             {"$set": {

@@ -1,6 +1,9 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 
+// HIREME_API_TARGET lets test runs point the proxy at an isolated backend.
+const apiTarget = process.env.HIREME_API_TARGET || 'http://127.0.0.1:8000'
+
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react()],
@@ -26,17 +29,17 @@ export default defineConfig({
     open: false,
     proxy: {
       '/api/v1': {
-        target: 'http://127.0.0.1:8000',
+        target: apiTarget,
         changeOrigin: true,
       },
     },
   },
   preview: {
-    port: 3000,
+    port: Number(process.env.HIREME_PREVIEW_PORT) || 3000,
     host: '127.0.0.1',
     proxy: {
       '/api/v1': {
-        target: 'http://127.0.0.1:8000',
+        target: apiTarget,
         changeOrigin: true,
       },
     },

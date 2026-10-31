@@ -276,8 +276,8 @@ test.describe('Skill Analysis Studio proctoring', () => {
     await page.getByRole('button', { name: /def/ }).click();
     await page.getByRole('button', { name: /Finish quiz/i }).click();
     await page.getByRole('button', { name: /Run & continue to interview/i }).click();
-    await page.getByPlaceholder('Your response…').fill('I built a resume parser in Python.');
-    await page.getByRole('button', { name: /Send response/i }).click();
+    await page.getByLabel('Your answer').fill('I built a resume parser in Python.');
+    await page.getByRole('button', { name: /Send answer/i }).click();
     await expect(page.getByTestId('proctor-hud')).toHaveCount(0);
     await expect(page.getByTestId('proctor-terminated')).toHaveCount(0);
     const live = await page.evaluate(() => window.__proctorTest.streams

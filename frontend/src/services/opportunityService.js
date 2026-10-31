@@ -1,5 +1,22 @@
 import { apiRequest } from './apiClient';
 
+/** Same-browser sync channel: company pages announce changes, student pages refetch at once. */
+export const OPPORTUNITIES_CHANNEL = 'hireme:opportunities-updated';
+
+export function announceOpportunitiesChanged() {
+  try {
+    if (typeof BroadcastChannel !== 'undefined') {
+      const channel = new BroadcastChannel(OPPORTUNITIES_CHANNEL);
+      channel.postMessage({ at: Date.now() });
+      channel.close();
+    } else {
+      localStorage.setItem(OPPORTUNITIES_CHANNEL, String(Date.now()));
+    }
+  } catch {
+    // Other tabs still pick the change up on their next poll.
+  }
+}
+
 export async function listJobs(params = {}) {
   const qs = new URLSearchParams();
   if (params.search) qs.set('search', params.search);
@@ -44,7 +61,9 @@ export async function createJob(jobData) {
       soft_skills: (jobData.softSkills || '').split(',').map((s) => s.trim()).filter(Boolean),
     },
   };
-  return apiRequest('/opportunities/jobs', { method: 'POST', body: payload });
+  const result = await apiRequest('/opportunities/jobs', { method: 'POST', body: payload });
+  announceOpportunitiesChanged();
+  return result;
 }
 
 export async function getMyPostings() {
@@ -52,7 +71,9 @@ export async function getMyPostings() {
 }
 
 export async function deleteJob(jobId) {
-  return apiRequest(`/opportunities/jobs/${jobId}`, { method: 'DELETE' });
+  const result = await apiRequest(`/opportunities/jobs/${jobId}`, { method: 'DELETE' });
+  announceOpportunitiesChanged();
+  return result;
 }
 
 function mapClassificationToType(classification) {
@@ -124,7 +145,7 @@ export function mapJobToOpportunity(job) {
     },
     requiredQualifications: sr.qualification ? [sr.qualification] : ['Relevant degree'],
     preferredQualifications: sr.preferredSkills || [],
-    postedDaysAgo: 0,
+    postedDaysAgo: job.posted_days_ago ?? 0,
     _raw: job,
   };
 }

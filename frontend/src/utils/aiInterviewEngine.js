@@ -3,6 +3,8 @@
  * Conversational AI Mock Interview Engine & Question Generator for HireMe.
  * Designed to be replaced by live LLM / WebRTC AI voice service.
  */
+import { INTERVIEWER, INTERVIEW_STAGES, stageLabel } from '../components/interview/interviewer';
+
 
 export function generateQuizQuestions(company = 'Google', role = 'AI/ML Engineer') {
   return [
@@ -87,86 +89,184 @@ export function generateQuizQuestions(company = 'Google', role = 'AI/ML Engineer
   ];
 }
 
-export const INTERVIEW_STAGES = [
-  { id: 'intro', name: 'Background & Resume Briefing' },
-  { id: 'tech', name: 'Technical Depth & Architecture' },
-  { id: 'problem', name: 'Problem Solving & System Design' },
-  { id: 'behavioral', name: 'Behavioral & Leadership (STAR)' },
-  { id: 'culture', name: 'Company Fit & Wrap-up' }
+
+/* ─────────────────────────────────────────────────────────────────
+   Offline interviewer — a browser copy of backend/app/services/interviewer.py,
+   used in demo mode or when the API is unreachable so Aria behaves the same.
+───────────────────────────────────────────────────────────────── */
+
+export { INTERVIEW_STAGES };
+
+const INTRO_QUESTION = 'Could you please introduce yourself — your background, what you are studying or working on, and what you enjoy building?';
+const TECH_TERMS = [
+  'python', 'java', 'javascript', 'typescript', 'react', 'node', 'fastapi', 'django', 'flask', 'sql',
+  'postgres', 'mongodb', 'docker', 'kubernetes', 'aws', 'azure', 'gcp', 'machine learning', 'deep learning',
+  'pytorch', 'tensorflow', 'nlp', 'data science', 'pandas', 'rest', 'api', 'microservices', 'c++', 'go',
+  'html', 'css', 'git', 'linux', 'devops', 'ci/cd', 'spring', 'android', 'flutter', 'excel', 'power bi',
 ];
+const STAR_WORDS = ['situation', 'task', 'action', 'result', 'challenge', 'team', 'led', 'resolved', 'learned', 'outcome'];
+const READY_THRESHOLD = 70;
 
-export function generateInitialInterviewQuestion(company = 'Google', role = 'AI/ML Engineer', candidateName = 'Rahul') {
-  return {
-    stageIndex: 0,
-    stageName: INTERVIEW_STAGES[0].name,
-    aiText: `Hello ${candidateName}! Welcome to your technical interview for the ${role} position at ${company}. I'm your AI Lead Interviewer today. To start off, please introduce yourself and walk me through a major project on your resume—specifically how you designed the core system architecture.`,
-    suggestedTopics: ['Core Tech Stack', 'System Architecture', 'Impact Metrics']
-  };
+const firstName = (name) => (name || '').trim().split(' ')[0] || 'there';
+const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+export function openingLine(candidateName, role, company = '') {
+  return `Hello ${firstName(candidateName)}, welcome, and thank you for joining me today. `
+    + `I'm ${INTERVIEWER.name}, a senior talent partner here at HireMe, and I'll be interviewing you `
+    + `for the ${role || 'software engineering'} role${company ? ` at ${company}` : ''}. `
+    + "Think of this as a real interview: I'll ask you a few questions and follow up on what you tell me. "
+    + "You can answer by speaking or by typing. Let's begin.";
 }
 
-export function generateAIFollowUpResponse(previousQuestion, studentAnswer, currentTurnIndex, company = 'Google', role = 'AI/ML Engineer') {
-  const nextStageIndex = Math.min(Math.floor(currentTurnIndex / 1.5), INTERVIEW_STAGES.length - 1);
-  const currentStage = INTERVIEW_STAGES[nextStageIndex];
+function mentionedTerms(answer, skills = []) {
+  const found = [];
+  [...skills, ...TECH_TERMS].forEach((term) => {
+    const t = String(term).trim();
+    if (!t || found.some((f) => f.term.toLowerCase() === t.toLowerCase())) return;
+    const m = answer.match(new RegExp(`(?<![a-z])${escapeRe(t)}(?![a-z])`, 'i'));
+    if (m) found.push({ at: m.index, term: m[0] });
+  });
+  // Quote terms in the order the candidate said them.
+  return found.sort((a, b) => a.at - b.at).map((f) => f.term);
+}
 
-  const lowerAns = (studentAnswer || '').toLowerCase();
+function acknowledge(answer, candidateName) {
+  const words = answer.split(/\s+/).filter(Boolean).length;
+  if (words < 12) return `Thanks, ${firstName(candidateName)}.`;
+  if (/\d/.test(answer)) return 'Thank you — I like that you backed that up with concrete numbers.';
+  if (words > 60) return "Thank you, that's a detailed answer.";
+  return `Thank you for sharing that, ${firstName(candidateName)}.`;
+}
 
-  let aiFeedbackCommentary = '';
-  let nextQuestionText = '';
-
-  if (currentTurnIndex === 1) {
-    aiFeedbackCommentary = `Thank you for sharing that overview! I noticed your focus on modular microservices and backend API design.`;
-    nextQuestionText = `Let's dive deeper into Technical Architecture for ${role} at ${company}. Suppose your service experiences a sudden 10x spike in API traffic. How would you design your caching and database query strategies to maintain sub-100ms latency?`;
-  } else if (currentTurnIndex === 2) {
-    aiFeedbackCommentary = `Great explanation on caching layers and connection pooling!`;
-    nextQuestionText = `Now let's test Problem Solving & Algorithmic trade-offs. In your experience with Python & PyTorch, how do you handle memory bottlenecks when training or serving large Transformer models? Mention techniques like quantization or gradient accumulation.`;
-  } else if (currentTurnIndex === 3) {
-    aiFeedbackCommentary = `Solid technical depth on model optimization and memory efficiency.`;
-    nextQuestionText = `Moving to Behavioral & STAR method: Tell me about a time you encountered a severe bug or system outage right before a project delivery. What steps did you take to diagnose the root cause, and how did you collaborate with your team?`;
-  } else if (currentTurnIndex === 4) {
-    aiFeedbackCommentary = `Excellent STAR response showing ownership, methodical troubleshooting, and clear communication.`;
-    nextQuestionText = `Finally, regarding ${company}'s engineering culture: Why do you specifically want to build your career at ${company} as a ${role}, and what domain of AI/ML are you most eager to pioneer here?`;
-  } else {
-    aiFeedbackCommentary = `Thank you ${studentAnswer.split(' ')[0] || 'candidate'}! That concludes all our interview technical & behavioral modules.`;
-    nextQuestionText = `I have logged all your responses and performance metrics across technical accuracy, problem solving, and communication. Click 'Complete & Analyze Interview' to view your AI evaluation report.`;
+function nextQuestion(stage, answer, skills, role, company) {
+  const terms = mentionedTerms(answer, skills);
+  const short = answer.split(/\s+/).filter(Boolean).length < 12;
+  const focus = terms[0] || skills[0] || 'your main technical skill';
+  if (stage === 'background') {
+    if (short) return "Could you tell me a bit more about yourself — for example, a project or experience you're proud of and what your role in it was?";
+    if (terms.length) return `You mentioned ${terms.slice(0, 2).join(', ')}. Can you walk me through a project where you used ${terms[0]} — what problem were you solving and what did you build?`;
+    return "That's a good overview. Which project or experience best represents your skills, and what exactly was your contribution?";
   }
+  if (stage === 'technical') {
+    return `Let's go a little deeper on ${focus}. Suppose something you built with ${focus} became slow or started failing for real users — how would you find the cause, and what would you change?`;
+  }
+  if (stage === 'behavioral') {
+    return 'Tell me about a time something went wrong in a project or a team — a missed deadline, a bug, or a disagreement. What was the situation, what did you do, and what was the result?';
+  }
+  return `Finally, why are you interested in this ${company ? `${role} role at ${company}` : `${role} role`}, and where do you see yourself growing in the next two years?`;
+}
 
+export function scoreAnswer(answer) {
+  const words = answer.split(/\s+/).filter(Boolean).length;
+  // ~25 words of substance ≈ 65, 50+ words ≈ 90, before bonuses for specifics.
+  let score = 40 + Math.min(words, 50);
+  if (/\d/.test(answer)) score += 8;
+  if (STAR_WORDS.some((w) => answer.toLowerCase().includes(w))) score += 7;
+  score = Math.max(20, Math.min(95, Math.round(score)));
+  const strengths = [];
+  const improvements = [];
+  if (words >= 40) strengths.push('Detailed, well-developed answer');
+  else improvements.push('Expand your answer with a concrete example');
+  if (/\d/.test(answer)) strengths.push('Used measurable results');
+  else improvements.push('Quantify impact (numbers, time saved, users)');
+  return { overall_score: score, strengths, improvements };
+}
+
+function payload(transcript, acknowledgement, question, completed) {
+  const answered = transcript.filter((t) => t.score != null).length;
+  const stage = transcript.length ? transcript[transcript.length - 1].stage : 'intro';
   return {
-    stageIndex: nextStageIndex,
-    stageName: currentStage.name,
-    aiFeedbackCommentary,
-    aiText: nextQuestionText,
-    isComplete: currentTurnIndex >= 5
+    interviewer: { name: INTERVIEWER.name, title: INTERVIEWER.title },
+    acknowledgement,
+    question,
+    tts_text: [acknowledgement, question].filter(Boolean).join(' '),
+    stage,
+    stage_label: stageLabel(stage),
+    turn: Math.min(answered + (completed ? 0 : 1), INTERVIEW_STAGES.length),
+    total_turns: INTERVIEW_STAGES.length,
+    completed,
   };
 }
 
-export function evaluateInterviewPerformance(conversationLog = [], company = 'Google', role = 'AI/ML Engineer') {
-  const turnsCount = conversationLog.length;
+/** Advance an offline interview. Mutates `transcript` like the backend does. */
+export function nextInterviewTurn(transcript, answer, { candidateName, role, company = '', skills = [] }) {
+  if (!transcript.length) {
+    transcript.push({ stage: 'intro', question: INTRO_QUESTION, answer: '', score: null });
+    return payload(transcript, openingLine(candidateName, role, company), INTRO_QUESTION, false);
+  }
+  const current = transcript[transcript.length - 1];
+  const text = (answer || '').trim();
+  if (!text) return payload(transcript, '', current.question, false);
 
+  const evaluation = scoreAnswer(text);
+  Object.assign(current, {
+    answer: text, score: evaluation.overall_score, strengths: evaluation.strengths, improvements: evaluation.improvements,
+  });
+  const answered = transcript.filter((t) => t.score != null).length;
+  if (answered >= INTERVIEW_STAGES.length) {
+    return payload(
+      transcript,
+      `Thank you, ${firstName(candidateName)} — that brings us to the end of the interview. I enjoyed our conversation. I'm putting your performance report together now.`,
+      '',
+      true,
+    );
+  }
+  const stage = INTERVIEW_STAGES[answered].id;
+  const question = nextQuestion(stage, text, skills, role, company);
+  transcript.push({ stage, question, answer: '', score: null });
+  return payload(transcript, acknowledge(text, candidateName), question, false);
+}
+
+/** Same shape as the backend's build_interview_report. */
+export function buildInterviewReport(transcript, { candidateName, role, company = '' }) {
+  const byStage = {};
+  transcript.filter((t) => t.score != null).forEach((t) => { byStage[t.stage] = t; });
+  const scores = Object.values(byStage).map((t) => t.score);
+  const overall = scores.length ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length) : 0;
+  const stageScore = (...ids) => {
+    const vals = ids.filter((id) => byStage[id]).map((id) => byStage[id].score);
+    return vals.length ? Math.round(vals.reduce((a, b) => a + b, 0) / vals.length) : overall;
+  };
+  const uniq = (arr) => [...new Set(arr)].slice(0, 5);
+  const ready = overall >= READY_THRESHOLD;
   return {
-    candidateName: 'Rahul Sharma',
-    company,
+    candidateName,
+    interviewer: { name: INTERVIEWER.name, title: INTERVIEWER.title },
+    company: company || 'HireMe',
     role,
-    evaluatedAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-    overallScore: 88,
+    evaluatedAt: 'Just now',
+    overallScore: overall,
+    isReady: ready,
+    verdictTitle: `${ready ? 'Ready' : 'Not yet ready'} for ${`${company} ${role}`.trim()} interviews`,
+    verdictExplanation: `${INTERVIEWER.name} scored your answers across ${scores.length} interview stages for an overall ${overall}%. `
+      + (ready
+        ? 'You communicated clearly and backed up your points — keep it up.'
+        : `Aim for ${READY_THRESHOLD}%+ by giving specific examples, explaining your own role, and quantifying results.`),
     scoreBreakdown: {
-      technicalKnowledge: 90,
-      problemSolving: 86,
-      domainKnowledge: 88,
-      communication: 92,
-      behavioralSTAR: 85,
-      logicalReasoning: 89
+      technicalKnowledge: stageScore('technical'),
+      problemSolving: stageScore('technical', 'behavioral'),
+      communication: overall,
+      domainKnowledge: stageScore('background', 'technical'),
+      behavioralSTAR: stageScore('behavioral'),
+      roleReadiness: stageScore('closing', 'intro'),
     },
-    keyStrengths: [
-      'Strong articulation of PyTorch & FastAPI microservice architecture',
-      'Effective application of STAR method in behavioral scenarios',
-      'Solid understanding of database caching and latency optimization',
-      'Clear, professional communication style'
-    ],
-    areasForImprovement: [
-      'Elaborate further on distributed system failover edge cases',
-      'Deepen hands-on exposure to Kubernetes container orchestration'
-    ],
-    verdict: 'Strong Recommendation — Pass to Hiring Manager Round',
-    recommendationBadge: 'Top 10% Candidate Performance'
+    keyStrengths: uniq(Object.values(byStage).flatMap((t) => t.strengths || [])).length
+      ? uniq(Object.values(byStage).flatMap((t) => t.strengths || []))
+      : ['Completed every stage of the interview'],
+    areasForImprovement: uniq(Object.values(byStage).flatMap((t) => t.improvements || [])).length
+      ? uniq(Object.values(byStage).flatMap((t) => t.improvements || []))
+      : ['Keep practising with new roles to stay sharp'],
+    skillMatrixComparison: INTERVIEW_STAGES.filter((s) => byStage[s.id]).map((s) => {
+      const current = byStage[s.id].score;
+      const gap = READY_THRESHOLD - current;
+      return {
+        skill: s.label,
+        current,
+        required: READY_THRESHOLD,
+        status: gap <= 0 ? 'Exceeds' : gap <= 10 ? 'Near Match' : gap <= 20 ? 'Moderate Gap' : 'Critical Gap',
+        ...(gap > 10 ? { impact: `Strengthen this before your next ${role} interview` } : {}),
+      };
+    }),
+    transcript: transcript.filter((t) => t.score != null).map(({ stage, question, answer, score }) => ({ stage, question, answer, score })),
   };
 }

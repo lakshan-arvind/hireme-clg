@@ -14,7 +14,48 @@ export const VIOLATIONS = {
   camera: 'Your camera was turned off during the test.',
   microphone: 'Your microphone was turned off during the test.',
   screen: 'Screen sharing was stopped during the test.',
+  quit: 'You quit the assessment before finishing it.',
 };
+
+/** Short labels for the violation log shown in reports. */
+export const VIOLATION_LABELS = {
+  tabSwitch: 'Switched tab / minimised browser',
+  windowBlur: 'Left the test window',
+  phone: 'Mobile phone detected on camera',
+  phoneWarning: 'Mobile phone seen on camera (warning)',
+  camera: 'Camera turned off',
+  microphone: 'Microphone turned off',
+  screen: 'Screen sharing stopped',
+  quit: 'Candidate quit the test',
+};
+
+const MAX_SNAPSHOTS = 4;
+const SNAPSHOT_WIDTH = 360;
+
+/** Grab the current frame of a playing <video> as a small JPEG data URL (null if not ready). */
+function grabFrame(video) {
+  try {
+    if (!video || !video.videoWidth || !video.videoHeight) return null;
+    const scale = Math.min(1, SNAPSHOT_WIDTH / video.videoWidth);
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(video.videoWidth * scale);
+    canvas.height = Math.round(video.videoHeight * scale);
+    canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL('image/jpeg', 0.6);
+  } catch {
+    return null;
+  }
+}
+
+/** Off-screen <video> that keeps a stream decoding so frames can be captured as evidence. */
+function hiddenVideo(stream) {
+  const v = document.createElement('video');
+  v.muted = true;
+  v.playsInline = true;
+  v.srcObject = stream;
+  v.play?.().catch(() => {});
+  return v;
+}
 
 export function isFullscreen() {
   return Boolean(document.fullscreenElement || document.webkitFullscreenElement);
@@ -69,31 +110,57 @@ export default function useProctoring() {
   const terminatedRef = useRef(false);
   const phoneAlertRef = useRef(false);
   const phoneWarningsRef = useRef(0);
+  const cameraProbeRef = useRef(null);
+  const screenProbeRef = useRef(null);
+  const violationsRef = useRef([]);
+  const snapshotsRef = useRef([]);
+
+  /** Record a violation and keep camera/screen frames as evidence for the report. */
+  const recordViolation = useCallback((type, { camera = true, screen = false } = {}) => {
+    const at = new Date().toISOString();
+    violationsRef.current = [...violationsRef.current, { type, label: VIOLATION_LABELS[type] || type, at }];
+    const frames = [];
+    if (camera) frames.push({ kind: 'camera', src: grabFrame(videoRef.current) || grabFrame(cameraProbeRef.current) });
+    if (screen) frames.push({ kind: 'screen', src: grabFrame(screenProbeRef.current) });
+    frames.filter((f) => f.src).forEach((f) => {
+      snapshotsRef.current = [...snapshotsRef.current, { ...f, type, at }].slice(-MAX_SNAPSHOTS);
+    });
+  }, []);
 
   const releaseMedia = useCallback(() => {
     stopStream(cameraStreamRef.current);
     stopStream(screenStreamRef.current);
     cameraStreamRef.current = null;
     screenStreamRef.current = null;
+    cameraProbeRef.current = null;
+    screenProbeRef.current = null;
     setPermissions({ camera: false, screen: false });
   }, []);
 
-  const terminate = useCallback((reason) => {
+  const terminate = useCallback((reason, type = 'violation') => {
     if (terminatedRef.current) return;
     terminatedRef.current = true;
     activeRef.current = false;
+    // Capture evidence before the camera and screen streams are stopped.
+    recordViolation(type, { camera: true, screen: true });
     window.speechSynthesis?.cancel();
     releaseMedia();
     leaveFullscreen();
     setActive(false);
     setPhoneAlert(false);
     setFullscreenLost(false);
-    setTerminated({ reason, at: new Date().toISOString() });
-  }, [releaseMedia]);
+    setTerminated({
+      reason,
+      type,
+      at: new Date().toISOString(),
+      violations: violationsRef.current,
+      snapshots: snapshotsRef.current,
+    });
+  }, [releaseMedia, recordViolation]);
 
   const onTrackEnded = useCallback((kind) => {
     if (activeRef.current) {
-      terminate(VIOLATIONS[kind]);
+      terminate(VIOLATIONS[kind], kind);
       return;
     }
     setPermissions((p) => ({ ...p, [kind === 'screen' ? 'screen' : 'camera']: false }));
@@ -128,6 +195,7 @@ export default function useProctoring() {
       }
       stopStream(cameraStreamRef.current);
       cameraStreamRef.current = stream;
+      cameraProbeRef.current = hiddenVideo(stream);
       stream.getVideoTracks().forEach((t) => t.addEventListener('ended', () => onTrackEnded('camera')));
       stream.getAudioTracks().forEach((t) => t.addEventListener('ended', () => onTrackEnded('microphone')));
       setPermissions((p) => ({ ...p, camera: true }));
@@ -166,6 +234,7 @@ export default function useProctoring() {
       }
       stopStream(screenStreamRef.current);
       screenStreamRef.current = stream;
+      screenProbeRef.current = hiddenVideo(stream);
       track.addEventListener('ended', () => onTrackEnded('screen'));
       setPermissions((p) => ({ ...p, screen: true }));
       return true;
@@ -214,12 +283,12 @@ export default function useProctoring() {
     if (!active) return undefined;
     let blurTimer = null;
     const onVisibility = () => {
-      if (document.visibilityState === 'hidden') terminate(VIOLATIONS.tabSwitch);
+      if (document.visibilityState === 'hidden') terminate(VIOLATIONS.tabSwitch, 'tabSwitch');
     };
     const onBlur = () => {
       window.clearTimeout(blurTimer);
       blurTimer = window.setTimeout(() => {
-        if (activeRef.current && !document.hasFocus()) terminate(VIOLATIONS.windowBlur);
+        if (activeRef.current && !document.hasFocus()) terminate(VIOLATIONS.windowBlur, 'windowBlur');
       }, BLUR_GRACE_MS);
     };
     const onFocus = () => window.clearTimeout(blurTimer);
@@ -254,8 +323,9 @@ export default function useProctoring() {
         phoneWarningsRef.current += 1;
         setPhoneWarnings(phoneWarningsRef.current);
         if (phoneWarningsRef.current >= MAX_PHONE_WARNINGS) {
-          terminate(VIOLATIONS.phone);
+          terminate(VIOLATIONS.phone, 'phone');
         } else {
+          recordViolation('phoneWarning', { camera: true });
           phoneAlertRef.current = true;
           setPhoneAlert(true);
         }
@@ -267,7 +337,7 @@ export default function useProctoring() {
       }
     }, DETECT_INTERVAL_MS);
     return () => window.clearInterval(timer);
-  }, [active, terminate]);
+  }, [active, terminate, recordViolation]);
 
   // Always release devices when the studio unmounts.
   useEffect(() => () => {
@@ -294,6 +364,8 @@ export default function useProctoring() {
     begin,
     finish,
     terminate,
+    /** Candidate chose to leave mid-test: ends it like a violation so it is reported. */
+    quit: () => terminate(VIOLATIONS.quit, 'quit'),
     dismissPhoneAlert,
     returnToFullscreen,
   };

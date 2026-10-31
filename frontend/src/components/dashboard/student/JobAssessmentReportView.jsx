@@ -1,6 +1,6 @@
 import React from 'react';
 import {
-  Send, Trophy, Target, BookOpen, AlertTriangle, CheckCircle2, ChevronRight, Sparkles,
+  Send, Trophy, Target, BookOpen, AlertTriangle, CheckCircle2, ChevronRight, Sparkles, ShieldAlert, TrendingUp,
 } from 'lucide-react';
 import {
   ScoreRing, PerformanceRadar, HorizontalBarChart,
@@ -29,8 +29,54 @@ export default function JobAssessmentReportView({
     { label: 'AI interview', value: sectionScores.interview ?? 0, sub: 'Communication depth' },
   ];
 
+  const termination = report.termination;
+  const improvementList = (report.improvements || [])
+    .map((i) => (typeof i === 'string' ? i : i?.area || ''))
+    .filter(Boolean)
+    .slice(0, 8);
+
   return (
-    <div className="space-y-6 max-h-[72vh] overflow-y-auto pr-1">
+    <div className="space-y-6 max-h-[72vh] overflow-y-auto pr-1" data-testid="job-assessment-report">
+      {termination && (
+        <div className="rounded-2xl border border-rose-500/30 bg-rose-500/10 p-4 md:p-5 space-y-3" data-testid="report-termination">
+          <h4 className="text-sm font-extrabold text-rose-700 dark:text-rose-300 flex items-center gap-2">
+            <ShieldAlert className="w-4 h-4" /> Assessment ended early: not shortlisted
+          </h4>
+          <p className="text-sm text-heading">
+            <strong>Reason:</strong> {termination.reason}
+            {termination.step ? <span className="text-subtext"> (during the {termination.step} round)</span> : null}
+          </p>
+          {termination.violations?.length > 0 && (
+            <ul className="text-xs text-subtext list-disc list-inside space-y-0.5">
+              {termination.violations.map((v, i) => (
+                <li key={i}>{v.label || v.type}{v.at ? ` · ${new Date(v.at).toLocaleTimeString()}` : ''}</li>
+              ))}
+            </ul>
+          )}
+          {termination.snapshots?.length > 0 && (
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              {termination.snapshots.map((snap, i) => (
+                <img
+                  key={i}
+                  src={snap.src || snap}
+                  alt={`Proctoring ${snap.kind || 'camera'} snapshot ${i + 1}`}
+                  className="w-full aspect-video object-cover rounded-lg border border-rose-500/30"
+                />
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+      {improvementList.length > 0 && (
+        <div className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 md:p-5 space-y-2" data-testid="report-improvements">
+          <h4 className="text-sm font-extrabold text-heading flex items-center gap-2">
+            <TrendingUp className="w-4 h-4 text-amber-500" /> Improvements to work on
+          </h4>
+          <ul className="text-xs text-heading list-disc list-inside space-y-1">
+            {improvementList.map((t, i) => <li key={i}>{t}</li>)}
+          </ul>
+        </div>
+      )}
       <div className={`relative overflow-hidden rounded-3xl border p-6 md:p-8 ${
         eligible ? 'border-emerald-500/30 bg-gradient-to-br from-emerald-600/15 to-cyan-600/10' : 'border-amber-500/30 bg-gradient-to-br from-amber-600/10 to-purple-600/10'
       }`}>
@@ -160,7 +206,7 @@ export default function JobAssessmentReportView({
         <p className="text-xs text-red-400">{applyError}</p>
       )}
 
-      {eligible ? (
+      {eligible && !onApply ? null : eligible ? (
         <button
           type="button"
           onClick={onApply}
@@ -171,8 +217,10 @@ export default function JobAssessmentReportView({
           {applying ? 'Submitting application…' : `Apply to ${opportunity?.company}`}
         </button>
       ) : (
-        <p className="text-center text-xs text-amber-400 font-semibold">
-          Score below {THRESHOLD}% — use the roadmap above, then retake the assessment.
+        <p className="text-center text-xs text-amber-600 dark:text-amber-400 font-semibold">
+          {report.termination
+            ? 'This attempt ended early, so it was not shortlisted. Work on the improvements above before applying again.'
+            : `Score below ${report.eligibility_threshold || THRESHOLD}%: use the roadmap above, then retake the assessment.`}
         </p>
       )}
     </div>

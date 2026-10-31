@@ -3,6 +3,7 @@ import {
   Layers, MapPin, Clock, Building2, CheckCircle2, Search, Filter, ShieldCheck,
   Award, UserCheck, Calendar, CheckSquare, Plus, ChevronRight, X, Sparkles
 } from 'lucide-react';
+import LiveCompanyOpenings from './LiveCompanyOpenings';
 import { APPRENTICESHIPS } from '../../../data/studentMockData';
 
 export default function Apprenticeships({ setCurrentPage }) {
@@ -74,6 +75,8 @@ export default function Apprenticeships({ setCurrentPage }) {
           </p>
         </div>
       </div>
+
+      <LiveCompanyOpenings type="apprenticeship" title="Apprenticeships posted by companies" setCurrentPage={setCurrentPage} />
 
       {/* Tabs */}
       <div className="flex items-center gap-2 border-b border-slate-200 dark:border-white/10 pb-3 overflow-x-auto">

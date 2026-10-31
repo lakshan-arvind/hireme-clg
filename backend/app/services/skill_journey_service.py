@@ -8,7 +8,6 @@ from app.services.ai_assessment_service import (
     evaluate_assessment,
     generate_assessment,
     evaluate_llm_interview_response,
-    generate_llm_interview_question,
 )
 from app.services.coding_sandbox import evaluate_coding_submission
 from app.services.evaluation_service import build_detailed_report, compute_weighted_score
@@ -17,6 +16,7 @@ from app.config import settings
 from app.services.skill_profile_service import enrich_report_with_learning, sync_profile_from_report
 from app.services.skills_graph import suggest_learning_path
 from app.services.llm_service import call_llm_json
+from app.services import interviewer
 
 
 INTEREST_PRESETS = [
@@ -86,43 +86,74 @@ def _derive_skills(interests: List[str], resume_skills: List[str]) -> List[str]:
     return skills[:12] or ["Python", "Problem Solving", "Communication"]
 
 
-async def build_personalized_assessment(interests: List[str], resume_skills: List[str]) -> dict:
-    skills = _derive_skills(interests, resume_skills)
-    primary = skills[0]
-    role = interests[0] if interests else "Software Engineer"
-    base = generate_assessment(skills, role, job_description=" ".join(interests))
+# Problems the Python sandbox has hidden tests for (see coding_sandbox._hidden_tests_for).
+SANDBOX_CODING_PROBLEMS = [
+    {
+        "id": "code_1",
+        "question": "Write a function `two_sum(nums, target)` that returns indices of two numbers adding to target.",
+        "hint": "Use a hash map to store seen values.",
+        "test_cases": [{"input": "[2,7,11,15], 9", "expected": "[0,1]"}],
+        "starter_code": (
+            "def two_sum(nums, target):\n"
+            "    # Return indices of two numbers that add up to target\n"
+            "    pass\n"
+        ),
+    },
+    {
+        "id": "code_2",
+        "question": "Implement `is_palindrome(s)` returning True if string reads same forwards and backwards.",
+        "hint": "Compare characters from both ends.",
+        "test_cases": [{"input": "'racecar'", "expected": "True"}],
+        "starter_code": (
+            "def is_palindrome(s):\n"
+            "    # Return True if s is a palindrome\n"
+            "    pass\n"
+        ),
+    },
+]
+
+
+async def _assemble_assessment(skills: List[str], role: str, context: str) -> dict:
+    """Shared studio format: bank + LLM MCQs, sandbox-graded coding, adaptive interview seeds."""
+    base = generate_assessment(skills, role, job_description=context)
 
     llm = await call_llm_json(
         "Generate 3 multiple-choice technical questions as JSON: "
         '{"questions":[{"id":"llm_mcq_1","question":"","options":["","","",""],"correct_index":0,"skill":""}]} '
-        f"Focus skills: {', '.join(skills[:4])}. Interests: {', '.join(interests)}."
+        f"Focus skills: {', '.join(skills[:4])}. Context: {context[:400]}."
     )
     if llm and llm.get("questions"):
         for q in llm["questions"][:3]:
             q.setdefault("id", f"llm_{random.randint(1000,9999)}")
             base["mcq"].append(q)
 
-    for i, item in enumerate(base.get("coding", [])):
-        item["runner_id"] = item.get("id", f"code_{i+1}")
-        item["language"] = "python"
-        if "two_sum" in item.get("question", ""):
-            item["starter_code"] = (
-                "def two_sum(nums, target):\n"
-                "    # Return indices of two numbers that add up to target\n"
-                "    pass\n"
-            )
-        elif "palindrome" in item.get("question", "").lower():
-            item["starter_code"] = (
-                "def is_palindrome(s):\n"
-                "    # Return True if s is a palindrome\n"
-                "    pass\n"
-            )
-        else:
-            item["starter_code"] = "# Write your solution here\npass\n"
+    base["coding"] = []
+    for item in SANDBOX_CODING_PROBLEMS:
+        problem = copy.deepcopy(item)
+        problem["runner_id"] = problem["id"]
+        problem["language"] = "python"
+        problem["skill"] = skills[0] if skills else "Python"
+        base["coding"].append(problem)
 
     base["focus_skills"] = skills
     base["total_questions"] = len(base.get("mcq", [])) + len(base.get("coding", [])) + 3
     return base
+
+
+async def build_personalized_assessment(interests: List[str], resume_skills: List[str]) -> dict:
+    skills = _derive_skills(interests, resume_skills)
+    role = interests[0] if interests else "Software Engineer"
+    return await _assemble_assessment(skills, role, "Interests: " + ", ".join(interests))
+
+
+async def build_job_assessment(job: dict, resume_skills: List[str]) -> dict:
+    """Same studio format as the skill-analysis journey, focused on a posted job's requirements."""
+    job = job or {}
+    required = [s for s in job.get("required_skills") or [] if s]
+    skills = list(dict.fromkeys(required + [s for s in resume_skills if s]))[:12] or ["Python", "Problem Solving"]
+    role = job.get("title") or "Software Engineer"
+    context = f"Role: {role}. {job.get('description', '')}"
+    return await _assemble_assessment(skills, role, context)
 
 
 async def score_coding_section(assessment: dict, coding_answers: dict) -> tuple:
@@ -147,76 +178,91 @@ async def score_coding_section(assessment: dict, coding_answers: dict) -> tuple:
     return section_score, details
 
 
-async def _pick_question(interview_qs: list, skills: List[str], turn_index: int) -> str:
-    if turn_index < len(interview_qs):
-        return interview_qs[turn_index]["question"]
-    domain = skills[0] if skills else "software engineering"
-    generated = await generate_llm_interview_question("technical", domain)
-    return generated or f"How would you apply {domain} to solve a real-world problem?"
+def _interview_from_transcript(transcript: list) -> tuple:
+    details = []
+    scores = []
+    for turn in transcript or []:
+        if turn.get("score") is not None:
+            scores.append(turn["score"])
+            details.append(
+                {
+                    "id": f"iv_{len(details)+1}",
+                    "stage": turn.get("stage", ""),
+                    "question": turn.get("question", ""),
+                    "answer": turn.get("answer", ""),
+                    "score": turn["score"],
+                    "feedback": ", ".join(turn.get("strengths", [])[:1]) or "Review response depth",
+                }
+            )
+    return (round(sum(scores) / len(scores)) if scores else None), details
+
+
+async def score_job_assessment(assessment: dict, answers: dict, transcript: Optional[list] = None) -> dict:
+    """Score a job assessment the way the studio does: sandbox coding, adaptive interview, rubric weights."""
+    report = evaluate_assessment(assessment, answers)
+    coding_score, coding_details = await score_coding_section(assessment, answers.get("coding", {}))
+    interview_score, interview_details = _interview_from_transcript(transcript)
+    if interview_score is None:
+        interview_score = report["section_scores"]["interview"]
+        interview_details = report["details"]["interview"]
+
+    section_scores = {
+        "mcq": report["section_scores"]["mcq"],
+        "coding": coding_score,
+        "interview": interview_score,
+    }
+    overall = compute_weighted_score(section_scores)
+    threshold = settings.ELIGIBILITY_THRESHOLD
+    eligible = overall >= threshold
+
+    strengths, improvements = [], []
+    for key, good, bad in (
+        ("mcq", "Strong theoretical knowledge in core skills", "Review fundamental concepts via MCQ practice"),
+        ("coding", "Solid coding problem-solving approach", "Practice coding challenges on platforms like LeetCode"),
+        ("interview", "Clear communication of technical experience", "Prepare STAR-format answers for behavioral questions"),
+    ):
+        (strengths if section_scores[key] >= 70 else improvements).append(good if section_scores[key] >= 70 else bad)
+
+    report.update({
+        "overall_score": overall,
+        "eligible": eligible,
+        "eligibility_threshold": threshold,
+        "section_scores": section_scores,
+        "details": {"mcq": report["details"]["mcq"], "coding": coding_details, "interview": interview_details},
+        "strengths": strengths,
+        "improvements": improvements,
+        "recommendation": (
+            "Candidate meets job requirements. Recommended for company application."
+            if eligible
+            else "Candidate needs improvement before applying. Focus on skill gaps identified."
+        ),
+        "performance_summary": (
+            f"Scored {overall}% overall (MCQ: {section_scores['mcq']}%, Coding: {coding_score}%, "
+            f"Interview: {interview_score}%). "
+            + ("Eligible to apply." if eligible else f"Not yet eligible — minimum {threshold}% required.")
+        ),
+    })
+    return report
 
 
 async def next_interview_turn(session: dict, answer_text: str = "") -> Dict[str, Any]:
+    """Run one turn with Aria, the shared HireMe interviewer (skill studio and job studio)."""
     assessment = session.get("assessment") or {}
-    interview_qs = assessment.get("interview", [])
+    profile = session.get("profile") or {}
+    interests = session.get("interests") or []
     transcript = list(session.get("interview_transcript") or [])
-    skills = assessment.get("focus_skills") or session.get("resume_skills", [])
-    total_turns = max(3, len(interview_qs) or 3)
-
-    if not transcript:
-        question = await _pick_question(interview_qs, skills, 0)
-        transcript.append({"question": question, "answer": "", "score": None})
-        session["interview_transcript"] = transcript
-        session["interview_index"] = 1
-        return {
-            "question": question,
-            "tts_text": question,
-            "turn": 1,
-            "total_turns": total_turns,
-            "completed": False,
-        }
-
-    if answer_text:
-        current = transcript[-1]
-        eval_result = await evaluate_llm_interview_response(current.get("question", ""), answer_text)
-        if eval_result:
-            current["answer"] = answer_text
-            current["score"] = eval_result.get("overall_score", 75)
-            current["strengths"] = eval_result.get("strengths", [])
-            current["improvements"] = eval_result.get("improvements", [])
-            follow_up = eval_result.get("next_question")
-        else:
-            wc = len(answer_text.split())
-            current["answer"] = answer_text
-            current["score"] = min(95, 40 + wc * 2)
-            follow_up = None
-
-        answered_count = sum(1 for t in transcript if t.get("score") is not None)
-        completed = answered_count >= total_turns
-        next_question = ""
-        if not completed:
-            next_index = len(transcript)
-            next_question = follow_up or await _pick_question(interview_qs, skills, next_index)
-            transcript.append({"question": next_question, "answer": "", "score": None})
-
-        session["interview_transcript"] = transcript
-        session["interview_index"] = answered_count + 1
-        return {
-            "question": next_question,
-            "tts_text": next_question or "Thank you. Generating your performance report.",
-            "turn": min(answered_count + 1, total_turns),
-            "total_turns": total_turns,
-            "completed": completed,
-            "last_score": current.get("score"),
-        }
-
-    question = transcript[-1].get("question", "")
-    return {
-        "question": question,
-        "tts_text": question,
-        "turn": len([t for t in transcript if t.get("score") is not None]) + 1,
-        "total_turns": total_turns,
-        "completed": False,
-    }
+    turn = await interviewer.next_turn(
+        transcript,
+        answer_text.strip(),
+        candidate_name=session.get("student_name") or profile.get("name") or "",
+        role=session.get("job_title") or (interests[0] if interests else "Software Engineer"),
+        company=session.get("company_name", ""),
+        skills=assessment.get("focus_skills") or session.get("resume_skills") or [],
+        evaluate=evaluate_llm_interview_response,
+    )
+    session["interview_transcript"] = transcript
+    session["interview_index"] = sum(1 for t in transcript if t.get("score") is not None) + (0 if turn["completed"] else 1)
+    return turn
 
 
 async def finalize_session(session: dict, jobs: List[dict]) -> dict:
@@ -226,20 +272,9 @@ async def finalize_session(session: dict, jobs: List[dict]) -> dict:
     mcq_report = evaluate_assessment(assessment, answers)
     coding_score, coding_details = await score_coding_section(assessment, answers.get("coding", {}))
 
-    interview_details = []
-    interview_scores = []
-    for turn in session.get("interview_transcript", []):
-        if turn.get("score") is not None:
-            interview_scores.append(turn["score"])
-            interview_details.append(
-                {
-                    "id": f"iv_{len(interview_details)+1}",
-                    "question": turn.get("question", ""),
-                    "score": turn["score"],
-                    "feedback": ", ".join(turn.get("strengths", [])[:1]) or "Review response depth",
-                }
-            )
-    interview_score = round(sum(interview_scores) / len(interview_scores)) if interview_scores else mcq_report["section_scores"]["interview"]
+    interview_score, interview_details = _interview_from_transcript(session.get("interview_transcript", []))
+    if interview_score is None:
+        interview_score = mcq_report["section_scores"]["interview"]
 
     section_scores = {
         "mcq": mcq_report["section_scores"]["mcq"],

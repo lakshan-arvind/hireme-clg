@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Brain, AlertCircle, Loader2 } from 'lucide-react';
 import { useAuth } from '../../../context/AuthContext';
@@ -27,6 +27,7 @@ import {
   InterviewStudio,
 } from './skillAssessment/AssessmentFlowUI';
 import useProctoring, { enterFullscreen } from './skillAssessment/proctoring/useProctoring';
+import useInterviewerVoice from '../../interview/useInterviewerVoice';
 import {
   ProctorGate,
   ProctorHud,
@@ -52,55 +53,22 @@ export default function SkillAssessment({ setCurrentPage }) {
   const [assessment, setAssessment] = useState(null);
   const [mcqAnswers, setMcqAnswers] = useState({});
   const [codingAnswers, setCodingAnswers] = useState({});
-  const [interviewQuestion, setInterviewQuestion] = useState('');
-  const [interviewTurn, setInterviewTurn] = useState({ turn: 0, total: 3 });
+  const [interview, setInterview] = useState(null);
+  const [interviewHistory, setInterviewHistory] = useState([]);
   const [answerDraft, setAnswerDraft] = useState('');
   const [report, setReport] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [resumeError, setResumeError] = useState('');
-  const [listening, setListening] = useState(false);
-  const recognitionRef = useRef(null);
   const proctor = useProctoring();
+  const voice = useInterviewerVoice({ onTranscript: setAnswerDraft });
+  const { speak } = voice;
 
   useEffect(() => {
     getInterestPresets().then((r) => {
       if (r?.presets?.length) setPresets(r.presets);
     }).catch(() => {});
   }, []);
-
-  const speak = useCallback((text) => {
-    if (!text || !window.speechSynthesis) return;
-    window.speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(text);
-    u.rate = 1;
-    window.speechSynthesis.speak(u);
-  }, []);
-
-  const toggleListen = () => {
-    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SR) {
-      setError('Speech recognition is not supported in this browser. Type your answer instead.');
-      return;
-    }
-    if (listening && recognitionRef.current) {
-      recognitionRef.current.stop();
-      setListening(false);
-      return;
-    }
-    const rec = new SR();
-    rec.continuous = false;
-    rec.interimResults = true;
-    rec.onresult = (e) => {
-      const text = Array.from(e.results).map((r) => r[0].transcript).join(' ');
-      setAnswerDraft(text);
-    };
-    rec.onend = () => setListening(false);
-    rec.onerror = () => setListening(false);
-    recognitionRef.current = rec;
-    rec.start();
-    setListening(true);
-  };
 
   const startJourney = async () => {
     // Must run inside the click handler so the browser allows full screen.
@@ -218,10 +186,8 @@ export default function SkillAssessment({ setCurrentPage }) {
     setError('');
     try {
       const res = await submitCoding(sessionId, codingAnswers);
-      const iv = res.interview;
-      setInterviewQuestion(iv.question);
-      setInterviewTurn({ turn: iv.turn, total: iv.total_turns });
-      speak(iv.tts_text);
+      setInterview(res.interview);
+      setInterviewHistory([]);
       setStep('interview');
     } catch (e) {
       setError(e.message);
@@ -238,9 +204,13 @@ export default function SkillAssessment({ setCurrentPage }) {
     setLoading(true);
     setError('');
     try {
-      const res = await respondInterview(sessionId, answerDraft, interviewQuestion);
+      const res = await respondInterview(sessionId, answerDraft, interview?.question || '');
       const iv = res.interview;
+      setInterviewHistory((prev) => [...prev, {
+        acknowledgement: interview?.acknowledgement, question: interview?.question, answer: answerDraft.trim(),
+      }]);
       if (iv.completed) {
+        speak(iv.tts_text);
         let rep = res.report;
         if (!rep) {
           const fin = await finalizeReport(sessionId);
@@ -251,9 +221,7 @@ export default function SkillAssessment({ setCurrentPage }) {
         proctor.finish();
         setStep('report');
       } else {
-        setInterviewQuestion(iv.question);
-        setInterviewTurn({ turn: iv.turn, total: iv.total_turns });
-        speak(iv.tts_text);
+        setInterview(iv);
         setAnswerDraft('');
       }
     } catch (e) {
@@ -362,21 +330,21 @@ export default function SkillAssessment({ setCurrentPage }) {
         />
       )}
 
-      {step === 'interview' && (
-        <div className="glass-card p-6 md:p-8 rounded-3xl border border-slate-200 dark:border-white/10">
-          <InterviewStudio
-            question={interviewQuestion}
-            turn={interviewTurn.turn}
-            total={interviewTurn.total}
-            answer={answerDraft}
-            onAnswer={setAnswerDraft}
-            onSubmit={sendInterviewAnswer}
-            onSpeak={() => speak(interviewQuestion)}
-            listening={listening}
-            onToggleListen={toggleListen}
-            loading={loading}
-          />
-        </div>
+      {step === 'interview' && interview && (
+        <InterviewStudio
+          acknowledgement={interview.acknowledgement}
+          question={interview.question}
+          stageId={interview.stage}
+          turn={interview.turn}
+          total={interview.total_turns}
+          history={interviewHistory}
+          answer={answerDraft}
+          onAnswer={setAnswerDraft}
+          onSubmit={sendInterviewAnswer}
+          loading={loading}
+          voice={voice}
+          candidateName={user?.name}
+        />
       )}
 
       {step === 'report' && report && (

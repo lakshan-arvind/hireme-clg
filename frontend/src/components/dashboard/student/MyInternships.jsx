@@ -3,6 +3,7 @@ import {
   Layers, MapPin, Clock, Building2, CheckCircle2, Search, FileText, Upload,
   Award, UserCheck, Calendar, CheckSquare, Plus, ChevronRight, X, Sparkles, ExternalLink, Bookmark
 } from 'lucide-react';
+import LiveCompanyOpenings from './LiveCompanyOpenings';
 import { ACTIVE_INTERNSHIP, JOBS } from '../../../data/studentMockData';
 
 export default function MyInternships({ setCurrentPage }) {
@@ -68,6 +69,8 @@ export default function MyInternships({ setCurrentPage }) {
           </p>
         </div>
       </div>
+
+      <LiveCompanyOpenings type="internship" title="Internships posted by companies" setCurrentPage={setCurrentPage} />
 
       {/* Tab Navigation */}
       <div className="flex items-center gap-2 border-b border-slate-200 dark:border-white/10 pb-3 overflow-x-auto">

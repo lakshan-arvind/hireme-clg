@@ -3,6 +3,7 @@ import {
   Code2, Users, Calendar, Award, CheckCircle2, ArrowRight, ShieldCheck,
   Search, FileText, Upload, Clock, Building2, Plus, Sparkles
 } from 'lucide-react';
+import LiveCompanyOpenings from './LiveCompanyOpenings';
 import { INDUSTRY_PROJECTS } from '../../../data/studentMockData';
 
 export default function IndustryProjects({ setCurrentPage }) {
@@ -77,6 +78,8 @@ export default function IndustryProjects({ setCurrentPage }) {
           </p>
         </div>
       </div>
+
+      <LiveCompanyOpenings type="project" title="Live projects posted by companies" setCurrentPage={setCurrentPage} />
 
       {/* Tabs */}
       <div className="flex items-center gap-2 border-b border-slate-200 dark:border-white/10 pb-3 overflow-x-auto">

@@ -1,361 +1,203 @@
-import React, { useState, useEffect, useRef } from 'react';
-import {
-  Mic, MicOff, Video, Brain, Play, Square, CheckCircle2, Clock, Volume2,
-  Send, Sparkles, AlertCircle, ArrowRight, X, ShieldCheck, UserCheck
-} from 'lucide-react';
-import {
-  INTERVIEW_STAGES,
-  generateInitialInterviewQuestion,
-  generateAIFollowUpResponse,
-  evaluateInterviewPerformance
-} from '../../../utils/aiInterviewEngine';
-import { STUDENT } from '../../../data/studentMockData';
+import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { Clock, Loader2, X, AlertCircle } from 'lucide-react';
+import { useAuth } from '../../../context/AuthContext';
+import { isMockMode } from '../../../services/apiClient';
+import { startInterviewSession, respondInterviewSession, finishInterviewSession } from '../../../services/aiService';
+import { nextInterviewTurn, buildInterviewReport } from '../../../utils/aiInterviewEngine';
+import InterviewRoom from '../../interview/InterviewRoom';
+import useInterviewerVoice from '../../interview/useInterviewerVoice';
+import { INTERVIEWER } from '../../interview/interviewer';
 import AIInterviewReport from './AIInterviewReport';
 
-export default function AIVirtualInterviewRoom({ company = 'Google', role = 'AI/ML Engineer', onClose, onCompleteInterview, setCurrentPage }) {
-  const [turnIndex, setTurnIndex] = useState(0);
-  const [currentStageIndex, setCurrentStageIndex] = useState(0);
-  const [isAiSpeaking, setIsAiSpeaking] = useState(true);
-  const [isMicActive, setIsMicActive] = useState(false);
-  const [isRecording, setIsRecording] = useState(false);
-  const [textInput, setTextInput] = useState('');
-  const [secondsElapsed, setSecondsElapsed] = useState(0);
+function formatTimer(totalSec) {
+  const mins = Math.floor(totalSec / 60);
+  const secs = totalSec % 60;
+  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+}
 
-  const [conversation, setConversation] = useState(() => {
-    const init = generateInitialInterviewQuestion(company, role, STUDENT.name.split(' ')[0]);
-    return [{
-      sender: 'ai',
-      text: init.aiText,
-      stageName: init.stageName,
-      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-    }];
-  });
+/**
+ * Mock interview with Aria. Uses live backend sessions; in demo mode or when the
+ * API is unreachable it runs the same interviewer offline so the page always works.
+ */
+export default function AIVirtualInterviewRoom({ company = '', role = 'Software Engineer', onClose, onCompleteInterview, setCurrentPage }) {
+  const { user } = useAuth();
+  const candidateName = user?.name || 'Candidate';
+  const [sessionId, setSessionId] = useState(null);
+  const [offline, setOffline] = useState(isMockMode());
+  const offlineTranscript = useRef([]);
+  const [turn, setTurn] = useState(null);
+  const [history, setHistory] = useState([]);
+  const [answer, setAnswer] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [finishing, setFinishing] = useState(false);
+  const [error, setError] = useState('');
+  const [report, setReport] = useState(null);
+  const [seconds, setSeconds] = useState(0);
+  const voice = useInterviewerVoice({ onTranscript: setAnswer });
 
-  const [isAnalyzingPerformance, setIsAnalyzingPerformance] = useState(false);
-  const [analysisProgressText, setAnalysisProgressText] = useState('Analyzing technical responses & architectural depth...');
-  const [evaluationData, setEvaluationData] = useState(null);
+  const offlineContext = { candidateName, role, company, skills: user?.skills || [] };
 
-  const chatBottomRef = useRef(null);
-
-  // Timer counter
   useEffect(() => {
-    const timer = setInterval(() => setSecondsElapsed(s => s + 1), 1000);
+    const timer = setInterval(() => setSeconds((s) => s + 1), 1000);
     return () => clearInterval(timer);
   }, []);
 
-  // Auto-scroll conversation
   useEffect(() => {
-    chatBottomRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [conversation]);
-
-  // AI speaking visualizer simulation
-  useEffect(() => {
-    setIsAiSpeaking(true);
-    const timeout = setTimeout(() => setIsAiSpeaking(false), 2800);
-    return () => clearTimeout(timeout);
-  }, [conversation]);
-
-  const handleSendResponse = (responseText) => {
-    const finalAnswer = responseText || textInput;
-    if (!finalAnswer.trim()) return;
-
-    const candidateMsg = {
-      sender: 'candidate',
-      text: finalAnswer,
-      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-    };
-
-    const updatedLog = [...conversation, candidateMsg];
-    setConversation(updatedLog);
-    setTextInput('');
-    setIsRecording(false);
-    setIsMicActive(false);
-
-    const nextTurn = turnIndex + 1;
-    setTurnIndex(nextTurn);
-
-    // Generate AI Follow-up
-    setTimeout(() => {
-      const aiResponse = generateAIFollowUpResponse(
-        conversation[conversation.length - 1]?.text,
-        finalAnswer,
-        nextTurn,
-        company,
-        role
-      );
-
-      setCurrentStageIndex(aiResponse.stageIndex);
-
-      setConversation(prev => [
-        ...prev,
-        {
-          sender: 'ai',
-          text: aiResponse.aiText,
-          commentary: aiResponse.aiFeedbackCommentary,
-          stageName: aiResponse.stageName,
-          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+    let cancelled = false;
+    (async () => {
+      if (!isMockMode()) {
+        try {
+          const res = await startInterviewSession({ role, company, skills: user?.skills || [] });
+          if (cancelled) return;
+          setSessionId(res.session_id);
+          setTurn(res.interview);
+          return;
+        } catch {
+          // Fall through to the offline interviewer.
         }
-      ]);
-
-      if (aiResponse.isComplete) {
-        handleEndAndAnalyzeInterview();
       }
-    }, 1200);
+      if (cancelled) return;
+      offlineTranscript.current = [];
+      setOffline(true);
+      setTurn(nextInterviewTurn(offlineTranscript.current, '', offlineContext));
+    })();
+    return () => { cancelled = true; };
+  }, []); // start once per room
+
+  const complete = (result) => {
+    voice.stopSpeaking();
+    voice.stopListening();
+    setReport(result);
+    onCompleteInterview?.(result);
   };
 
-  const toggleVoiceRecording = () => {
-    if (!isRecording) {
-      setIsRecording(true);
-      setIsMicActive(true);
-      // Simulate voice-to-text transcript typing
-      setTimeout(() => {
-        setTextInput('In my recent project, I designed a microservices architecture using FastAPI and PyTorch with FAISS vector indexing. We reduced inference latency by 35% under peak traffic.');
-      }, 1500);
-    } else {
-      setIsRecording(false);
-      setIsMicActive(false);
+  const sendAnswer = async () => {
+    const text = answer.trim();
+    if (!text || !turn) return;
+    setError('');
+    setHistory((prev) => [...prev, { acknowledgement: turn.acknowledgement, question: turn.question, answer: text }]);
+    setAnswer('');
+
+    if (offline) {
+      const next = nextInterviewTurn(offlineTranscript.current, text, offlineContext);
+      setTurn(next);
+      if (next.completed) {
+        window.setTimeout(() => complete(buildInterviewReport(offlineTranscript.current, offlineContext)), 4500);
+      }
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const res = await respondInterviewSession(sessionId, text);
+      setTurn(res.interview);
+      if (res.interview.completed && res.report) {
+        // Let Aria finish her closing line before showing the report.
+        window.setTimeout(() => complete(res.report), 4500);
+      }
+    } catch (e) {
+      setError(e.message || 'Could not send your answer. Please try again.');
+      setHistory((prev) => prev.slice(0, -1));
+      setAnswer(text);
+    } finally {
+      setLoading(false);
     }
   };
 
-  const handleEndAndAnalyzeInterview = () => {
-    setIsAnalyzingPerformance(true);
-
-    setTimeout(() => {
-      setAnalysisProgressText('Evaluating communication clarity, confidence & STAR structure...');
-    }, 900);
-
-    setTimeout(() => {
-      setAnalysisProgressText('Scoring problem solving & technical accuracy metrics...');
-    }, 1800);
-
-    setTimeout(() => {
-      const result = evaluateInterviewPerformance(conversation, company, role);
-      setEvaluationData(result);
-      setIsAnalyzingPerformance(false);
-      if (onCompleteInterview) {
-        onCompleteInterview(result);
+  const endInterview = async () => {
+    if (history.length === 0) {
+      onClose?.();
+      return;
+    }
+    setFinishing(true);
+    try {
+      if (offline) {
+        complete(buildInterviewReport(offlineTranscript.current, offlineContext));
+      } else {
+        const res = await finishInterviewSession(sessionId);
+        complete(res.report);
       }
-    }, 2700);
+    } catch (e) {
+      setError(e.message || 'Could not finish the interview.');
+    } finally {
+      setFinishing(false);
+    }
   };
 
-  const formatTimer = (totalSec) => {
-    const mins = Math.floor(totalSec / 60);
-    const secs = totalSec % 60;
-    return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
-  };
-
-  if (evaluationData) {
-    return (
-      <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto">
-        <div className="w-full relative my-auto">
-          <AIInterviewReport
-            evaluation={evaluationData}
-            onClose={onClose}
-            setCurrentPage={setCurrentPage}
-          />
+  if (report && !onCompleteInterview) {
+    return createPortal(
+      <div className="fixed inset-0 z-[60] bg-black/80 backdrop-blur-md overflow-y-auto p-4">
+        <div className="my-6">
+          <AIInterviewReport evaluation={report} onClose={onClose} setCurrentPage={setCurrentPage} />
         </div>
-      </div>
+      </div>,
+      document.body,
     );
   }
 
-  return (
-    <div className="fixed inset-0 z-50 bg-[#070A12] text-slate-100 flex flex-col overflow-hidden">
-      {/* ── Top Bar ─────────────────────────────────────────────── */}
-      <header className="flex-shrink-0 flex items-center justify-between px-6 py-3.5 bg-[#0C101D] border-b border-white/10 z-20">
-        <div className="flex items-center gap-3">
-          <div className="flex items-center gap-2">
-            <span className="w-3 h-3 rounded-full bg-red-500 animate-pulse" />
-            <span className="text-xs font-bold uppercase tracking-wider text-red-400">Live AI Interview Session</span>
-          </div>
-          <span className="text-white/20">|</span>
-          <h2 className="text-sm font-extrabold text-heading">
-            {role} @ <span className="text-blue-400">{company}</span>
+  return createPortal(
+    <div className="fixed inset-0 z-[60] flex flex-col bg-[rgb(var(--surface-page))]" data-testid="mock-interview-room">
+      <header className="flex-shrink-0 flex flex-wrap items-center justify-between gap-3 px-4 sm:px-6 py-3 border-b border-slate-200 dark:border-white/10 bg-white/90 dark:bg-[#0C101D]/90 backdrop-blur">
+        <div className="min-w-0">
+          <p className="text-[10px] font-bold uppercase tracking-wider text-red-600 dark:text-red-400 flex items-center gap-1.5">
+            <span className="w-2 h-2 rounded-full bg-red-500 animate-pulse" /> Interview with {INTERVIEWER.name}
+          </p>
+          <h2 className="text-sm sm:text-base font-extrabold text-heading truncate">
+            {role}{company ? ` · ${company}` : ''}
           </h2>
         </div>
-
-        {/* Stage & Timer */}
-        <div className="flex items-center gap-4">
-          <div className="hidden md:flex items-center gap-2 bg-white/5 px-3 py-1.5 rounded-xl border border-white/10 text-xs">
-            <Sparkles className="w-3.5 h-3.5 text-purple-400" />
-            <span className="text-subtext">Stage:</span>
-            <span className="font-bold text-blue-400">{INTERVIEW_STAGES[currentStageIndex]?.name}</span>
-          </div>
-
-          <div className="flex items-center gap-1.5 bg-white/5 px-3 py-1.5 rounded-xl border border-white/10 text-xs font-mono font-bold text-amber-400">
-            <Clock className="w-3.5 h-3.5" /> {formatTimer(secondsElapsed)}
-          </div>
-
+        <div className="flex items-center gap-2">
+          <span className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-white/10 text-xs font-mono font-bold text-heading">
+            <Clock className="w-3.5 h-3.5 text-amber-500" /> {formatTimer(seconds)}
+          </span>
           <button
-            onClick={handleEndAndAnalyzeInterview}
-            className="px-4 py-1.5 rounded-xl bg-red-500/20 hover:bg-red-500/30 text-red-400 font-bold text-xs border border-red-500/30 transition-all"
+            type="button"
+            onClick={endInterview}
+            disabled={finishing || !!turn?.completed}
+            className="flex items-center gap-1.5 px-3 sm:px-4 py-1.5 rounded-xl bg-red-500/10 hover:bg-red-500/20 text-red-600 dark:text-red-400 font-bold text-xs border border-red-500/30 disabled:opacity-50"
           >
-            End Interview
+            {finishing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <X className="w-3.5 h-3.5" />}
+            {history.length ? 'End & get report' : 'Leave'}
           </button>
         </div>
       </header>
 
-      {/* ── Main Virtual Interview Body ────────────────────────── */}
-      {isAnalyzingPerformance ? (
-        <div className="flex-1 flex flex-col items-center justify-center p-8 text-center space-y-6">
-          <div className="w-20 h-20 rounded-full bg-gradient-to-tr from-blue-600 via-purple-600 to-blue-400 p-1 animate-spin">
-            <div className="w-full h-full rounded-full bg-slate-950 flex items-center justify-center text-blue-400">
-              <Brain className="w-8 h-8 animate-pulse" />
+      <main className="flex-1 overflow-y-auto p-4 sm:p-6">
+        <div className="max-w-6xl mx-auto space-y-4">
+          {offline && (
+            <p className="text-[11px] text-subtext">
+              Running in offline mode — your answers are scored on this device.
+            </p>
+          )}
+          {error && (
+            <div className="flex items-start gap-2 text-xs text-red-600 dark:text-red-400 bg-red-500/10 border border-red-500/20 rounded-xl p-3">
+              <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5" /> {error}
             </div>
-          </div>
-          <div>
-            <h3 className="text-lg font-black text-heading">{analysisProgressText}</h3>
-            <p className="text-xs text-subtext mt-1">Generating personalized candidate feedback report for {company} recruitment board...</p>
-          </div>
-          <div className="w-72 bg-white/10 h-2 rounded-full overflow-hidden">
-            <div className="bg-gradient-to-r from-blue-500 via-purple-500 to-blue-400 h-full rounded-full animate-pulse w-4/5" />
-          </div>
+          )}
+          {turn ? (
+            <InterviewRoom
+              acknowledgement={turn.acknowledgement}
+              question={turn.question}
+              stageId={turn.stage}
+              turn={turn.turn}
+              total={turn.total_turns}
+              history={history}
+              answer={answer}
+              onAnswer={setAnswer}
+              onSubmit={sendAnswer}
+              loading={loading}
+              voice={voice}
+              candidateName={candidateName}
+            />
+          ) : (
+            <div className="flex items-center justify-center gap-2 py-24 text-sm text-subtext">
+              <Loader2 className="w-5 h-5 animate-spin" /> {INTERVIEWER.name} is joining the call…
+            </div>
+          )}
         </div>
-      ) : (
-        <div className="flex-1 grid grid-cols-1 lg:grid-cols-3 gap-4 p-4 min-h-0 overflow-hidden">
-          {/* Left Col (2/3): Video Feeds & Dialogue Log */}
-          <div className="lg:col-span-2 flex flex-col space-y-4 min-h-0">
-            {/* Video Feeds Grid (AI Avatar + Candidate) */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 flex-shrink-0">
-              {/* AI Interviewer Video Box */}
-              <div className="h-52 rounded-2xl bg-[#0E1322] border border-white/10 p-4 flex flex-col justify-between relative overflow-hidden shadow-xl">
-                <div className="flex items-center justify-between z-10">
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-blue-500/20 text-blue-400 border border-blue-500/30 flex items-center gap-1">
-                    <UserCheck className="w-3 h-3" /> AI Lead Interviewer
-                  </span>
-                  {isAiSpeaking && (
-                    <span className="text-[10px] font-bold text-blue-400 flex items-center gap-1">
-                      <Volume2 className="w-3 h-3 animate-pulse" /> Speaking...
-                    </span>
-                  )}
-                </div>
-
-                {/* AI Avatar Face */}
-                <div className="my-auto text-center space-y-2">
-                  <div className="w-16 h-16 rounded-full bg-gradient-to-tr from-blue-600 to-purple-600 mx-auto flex items-center justify-center text-white font-black text-2xl shadow-lg ring-4 ring-blue-500/20">
-                    <Brain className={`w-8 h-8 ${isAiSpeaking ? 'animate-bounce' : ''}`} />
-                  </div>
-                  <div>
-                    <h4 className="text-xs font-bold text-heading">Dr. Sarah Vance</h4>
-                    <p className="text-[10px] text-subtext">Principal Technical Lead @ {company}</p>
-                  </div>
-                </div>
-
-                {/* Audio Wave Visualizer Simulation */}
-                {isAiSpeaking && (
-                  <div className="flex items-center justify-center gap-1 h-3 z-10">
-                    {[1, 2, 3, 4, 5, 4, 3, 2, 1].map((h, i) => (
-                      <div key={i} className="w-1 bg-blue-400 rounded-full animate-pulse" style={{ height: `${h * 4}px` }} />
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              {/* Candidate Self Video Box */}
-              <div className="h-52 rounded-2xl bg-[#0E1322] border border-white/10 p-4 flex flex-col justify-between relative overflow-hidden shadow-xl">
-                <div className="flex items-center justify-between z-10">
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-white/10 text-slate-300 border border-white/10">
-                    Candidate Self View
-                  </span>
-                  {isRecording && (
-                    <span className="text-[10px] font-bold text-rose-400 flex items-center gap-1 animate-pulse">
-                      <Mic className="w-3 h-3" /> Recording Audio...
-                    </span>
-                  )}
-                </div>
-
-                <div className="my-auto text-center space-y-2">
-                  <div className="w-16 h-16 rounded-full bg-gradient-to-br from-blue-500 to-sky-600 mx-auto flex items-center justify-center text-white font-black text-lg shadow-lg">
-                    {STUDENT.name.split(' ').map(n => n[0]).join('')}
-                  </div>
-                  <div>
-                    <h4 className="text-xs font-bold text-heading">{STUDENT.name}</h4>
-                    <p className="text-[10px] text-subtext">{STUDENT.college}</p>
-                  </div>
-                </div>
-
-                <div className="flex items-center justify-center gap-2 text-[10px] text-subtext z-10">
-                  <span className="flex items-center gap-1"><Video className="w-3 h-3 text-blue-400" /> HD Cam</span>
-                  <span>•</span>
-                  <span className="flex items-center gap-1"><Mic className="w-3 h-3 text-emerald-400" /> Mic Online</span>
-                </div>
-              </div>
-            </div>
-
-            {/* Response Input Controls */}
-            <div className="p-4 rounded-2xl bg-[#0E1322] border border-white/10 space-y-3 flex-shrink-0">
-              <div className="flex items-center gap-2">
-                <button
-                  onClick={toggleVoiceRecording}
-                  className={`px-4 py-2.5 rounded-xl font-bold text-xs transition-all flex items-center gap-2 ${
-                    isRecording
-                      ? 'bg-rose-600 text-white animate-pulse shadow-lg shadow-rose-500/30'
-                      : 'bg-white/10 hover:bg-white/20 text-slate-200'
-                  }`}
-                >
-                  {isRecording ? <><MicOff className="w-4 h-4" /> Stop Recording</> : <><Mic className="w-4 h-4 text-blue-400" /> Voice Answer (Mic)</>}
-                </button>
-
-                <span className="text-xs text-subtext hidden sm:inline">Or type response below:</span>
-              </div>
-
-              <div className="flex items-center gap-2">
-                <input
-                  type="text"
-                  placeholder="Type your technical answer..."
-                  value={textInput}
-                  onChange={(e) => setTextInput(e.target.value)}
-                  onKeyDown={(e) => e.key === 'Enter' && handleSendResponse()}
-                  className="flex-1 p-3 rounded-xl bg-slate-900 border border-white/10 text-xs text-heading focus:outline-none focus:border-blue-500"
-                />
-                <button
-                  onClick={() => handleSendResponse()}
-                  className="px-5 py-3 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs transition-all shadow-md shadow-blue-500/20 flex items-center gap-1.5"
-                >
-                  Submit <Send className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            </div>
-          </div>
-
-          {/* Right Col (1/3): Conversation Log & Turn History */}
-          <div className="lg:col-span-1 rounded-2xl bg-[#0E1322] border border-white/10 p-4 flex flex-col justify-between min-h-0 overflow-hidden shadow-xl">
-            <div className="flex items-center justify-between border-b border-white/10 pb-3 flex-shrink-0">
-              <h3 className="text-xs font-bold text-heading flex items-center gap-1.5">
-                <Brain className="w-4 h-4 text-blue-400" /> Live Interview Dialogue Transcript
-              </h3>
-              <span className="text-[10px] text-subtext font-mono">Turn {turnIndex + 1}</span>
-            </div>
-
-            {/* Dialogue Feed Scroll */}
-            <div className="flex-1 overflow-y-auto space-y-3 py-3 pr-1 text-xs">
-              {conversation.map((msg, i) => (
-                <div
-                  key={i}
-                  className={`p-3.5 rounded-2xl space-y-1.5 ${
-                    msg.sender === 'ai'
-                      ? 'bg-blue-500/10 border border-blue-500/20 text-blue-100'
-                      : 'bg-blue-500/10 border border-blue-500/20 text-blue-100 ml-4'
-                  }`}
-                >
-                  <div className="flex items-center justify-between text-[10px] opacity-75">
-                    <span className="font-bold">{msg.sender === 'ai' ? `AI Lead (${msg.stageName})` : 'Rahul Sharma'}</span>
-                    <span>{msg.timestamp}</span>
-                  </div>
-
-                  {msg.commentary && (
-                    <p className="text-[11px] font-semibold text-purple-300 bg-purple-500/10 p-2 rounded-lg border border-purple-500/20">
-                      💡 {msg.commentary}
-                    </p>
-                  )}
-
-                  <p className="leading-relaxed">{msg.text}</p>
-                </div>
-              ))}
-              <div ref={chatBottomRef} />
-            </div>
-          </div>
-        </div>
-      )}
-    </div>
+      </main>
+    </div>,
+    document.body,
   );
 }

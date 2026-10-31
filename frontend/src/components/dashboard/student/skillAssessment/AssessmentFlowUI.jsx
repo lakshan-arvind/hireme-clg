@@ -2,11 +2,12 @@ import React from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Sparkles, FileText, Upload, Code2, MessageSquare, Brain, ChevronLeft, ChevronRight,
-  Volume2, Mic, MicOff, Loader2, Check, AlertTriangle, ShieldCheck
+  Loader2, Check, AlertTriangle, ShieldCheck
 } from 'lucide-react';
 
 const JOB_STEP_META = [
   { id: 'brief', icon: Sparkles, label: 'Brief' },
+  { id: 'proctor', icon: ShieldCheck, label: 'Proctor' },
   { id: 'mcq', icon: Brain, label: 'Quiz' },
   { id: 'coding', icon: Code2, label: 'Code' },
   { id: 'interview', icon: MessageSquare, label: 'Interview' },
@@ -296,6 +297,8 @@ export function McqWizard({ questions, answers, onAnswer, onFinish, loading }) {
             <button
               key={i}
               type="button"
+              data-testid="mcq-option"
+              aria-pressed={selected}
               onClick={() => onAnswer(q.id, i)}
               className={`flex items-start gap-3 p-4 rounded-2xl border text-left transition-all ${
                 selected
@@ -388,87 +391,8 @@ export function CodingStudio({ problems, answers, onChange, onSubmit, loading })
   );
 }
 
-export function InterviewStudio({
-  question, turn, total, answer, onAnswer, onSubmit, onSpeak, listening, onToggleListen, loading,
-  speaking = false, speakOnLoad = true,
-}) {
-  const pct = total ? (turn / total) * 100 : 0;
-
-  React.useEffect(() => {
-    if (!speakOnLoad || !question || !onSpeak) return;
-    const t = window.setTimeout(() => onSpeak(), 400);
-    return () => window.clearTimeout(t);
-  }, [question, speakOnLoad, onSpeak]);
-
-  return (
-    <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-      <div className="lg:col-span-1 p-6 rounded-3xl bg-gradient-to-b from-purple-600/20 to-cyan-600/10 border border-purple-500/25 flex flex-col items-center justify-center text-center space-y-4">
-        <div className="relative w-24 h-24">
-          <svg className="w-full h-full -rotate-90">
-            <circle cx="48" cy="48" r="42" fill="none" stroke="currentColor" strokeWidth="6" className="text-white/10" />
-            <circle
-              cx="48" cy="48" r="42" fill="none" stroke="#06B6D4" strokeWidth="6"
-              strokeDasharray={264} strokeDashoffset={264 - (pct / 100) * 264} strokeLinecap="round"
-            />
-          </svg>
-          <motion.div
-            className="absolute inset-0 m-auto w-14 h-14 rounded-full bg-cyan-500/20 flex items-center justify-center"
-            animate={speaking ? { scale: [1, 1.08, 1], opacity: [0.7, 1, 0.7] } : { scale: 1, opacity: 1 }}
-            transition={{ repeat: speaking ? Infinity : 0, duration: 1.2 }}
-          >
-            <MessageSquare className="w-8 h-8 text-cyan-400" />
-          </motion.div>
-        </div>
-        <p className="text-xs font-bold text-subtext uppercase">Round {turn} of {total}</p>
-        <p className="text-[10px] text-subtext">
-          {speaking ? 'AI interviewer is speaking…' : 'Listen, then respond by voice or text'}
-        </p>
-        {listening && (
-          <span className="text-[10px] font-bold text-red-400 animate-pulse">Recording your answer…</span>
-        )}
-      </div>
-      <div className="lg:col-span-2 space-y-4">
-        <div className="flex gap-3">
-          <div className="w-10 h-10 rounded-2xl bg-purple-600 flex items-center justify-center flex-shrink-0">
-            <Brain className="w-5 h-5 text-white" />
-          </div>
-          <div className="flex-1 p-4 rounded-2xl rounded-tl-sm bg-purple-500/15 border border-purple-500/25 text-sm text-heading">
-            {question}
-            <button type="button" onClick={onSpeak} className="mt-2 flex items-center gap-1 text-[10px] text-purple-300 hover:text-white">
-              <Volume2 className="w-3 h-3" /> Listen again
-            </button>
-          </div>
-        </div>
-        <div className="flex gap-3 justify-end">
-          <div className="flex-1 max-w-md p-4 rounded-2xl rounded-tr-sm bg-cyan-500/10 border border-cyan-500/25">
-            <textarea
-              className="w-full h-24 bg-transparent text-sm text-heading resize-none focus:outline-none"
-              placeholder="Your response…"
-              value={answer}
-              onChange={(e) => onAnswer(e.target.value)}
-            />
-          </div>
-        </div>
-        <div className="flex items-center gap-2 justify-end">
-          <button
-            type="button"
-            onClick={onToggleListen}
-            className={`p-3 rounded-2xl border ${listening ? 'bg-red-500/20 border-red-500/50 animate-pulse' : 'border-white/10'}`}
-          >
-            {listening ? <MicOff className="w-5 h-5 text-red-400" /> : <Mic className="w-5 h-5 text-purple-400" />}
-          </button>
-          <button
-            onClick={onSubmit}
-            disabled={loading}
-            className="px-6 py-3 rounded-2xl bg-purple-600 text-white font-bold text-sm"
-          >
-            Send response
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-}
+/** The interview round of both studios is a conversation with Aria (see components/interview). */
+export { default as InterviewStudio } from '../../../interview/InterviewRoom';
 
 export function StepShell({ children, title, subtitle }) {
   return (

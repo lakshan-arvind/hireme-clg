@@ -45,9 +45,9 @@ export default function OpportunityManagement() {
     category: 'Full-time Software Engineering',
     workMode: 'Hybrid',
     location: 'Bangalore, KA',
-    salaryOrStipend: '₹15,000,000 - ₹20,000,000 LPA',
+    salaryOrStipend: '₹15 - 20 LPA',
     duration: 'Full Time',
-    deadline: 'Oct 30, 2026',
+    deadline: 'Dec 31, 2026',
     description: '',
     responsibilities: '',
     // Skill Requirement Builder fields
@@ -317,6 +317,42 @@ export default function OpportunityManagement() {
                     {postError}
                   </div>
                 )}
+                {/* Opportunity type: the two primary flows */}
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase mb-2">Opportunity Type</label>
+                  <div role="radiogroup" aria-label="Opportunity type" className="grid grid-cols-2 gap-2 sm:max-w-md">
+                    {[
+                      { id: 'job', label: 'Full-time Job', classification: 'Entry-level job', duration: 'Full Time' },
+                      { id: 'internship', label: 'Internship', classification: 'Internship', duration: '6 Months' },
+                    ].map((t) => {
+                      const active = t.id === 'internship'
+                        ? formData.classification === 'Internship'
+                        : ['Entry-level job', 'Experienced job'].includes(formData.classification);
+                      return (
+                        <button
+                          key={t.id}
+                          type="button"
+                          role="radio"
+                          aria-checked={active}
+                          onClick={() => setFormData({
+                            ...formData,
+                            classification: t.classification,
+                            duration: t.duration,
+                            category: t.id === 'internship' ? 'Software Engineering Internship' : 'Full-time Software Engineering',
+                          })}
+                          className={`px-4 py-2.5 rounded-xl text-xs font-bold border transition-all ${
+                            active
+                              ? 'bg-blue-600 text-white border-blue-600 shadow-md shadow-blue-600/20'
+                              : 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-blue-400'
+                          }`}
+                        >
+                          {t.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
                 {/* Basic Information */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="md:col-span-2">

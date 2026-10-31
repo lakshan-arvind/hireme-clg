@@ -5,8 +5,9 @@ import {
   Building2, Users, Star, ArrowUpRight, Brain, RotateCcw, Loader2
 } from 'lucide-react';
 import { getPersonalizedRecommendations } from '../../../utils/aiMatchingEngine';
-import { listJobs, mapJobToOpportunity } from '../../../services/opportunityService';
+import useLiveOpportunities from '../../../hooks/useLiveOpportunities';
 import { getMyApplications } from '../../../services/applicationService';
+import MyApplicationReports from './MyApplicationReports';
 import { isMockMode } from '../../../services/apiClient';
 import OpportunityOnboarding from './OpportunityOnboarding';
 import OpportunityDetailModal from './OpportunityDetailModal';
@@ -33,34 +34,37 @@ export default function JobsInternships({ setCurrentPage }) {
 
   const [selectedOpp, setSelectedOpp] = useState(null);
   const [appliedIds, setAppliedIds] = useState([]);
+  const [reportsKey, setReportsKey] = useState(0);
   const [savedIds, setSavedIds] = useState(['opp_google_01']);
-  const [apiJobs, setApiJobs] = useState([]);
-  const [loadingJobs, setLoadingJobs] = useState(!isMockMode());
+  // Every company posting, kept in sync (polling, tab focus, same-browser broadcast).
+  const {
+    opportunities: apiJobs, loading: loadingJobs, error: jobsError, lastUpdated, refresh: refreshJobs,
+  } = useLiveOpportunities();
 
   useEffect(() => {
-    if (isMockMode()) return;
+    if (isMockMode()) return undefined;
     let cancelled = false;
-    (async () => {
-      try {
-        const [jobsRes, appsRes] = await Promise.all([
-          listJobs({ search: searchTerm }),
-          getMyApplications(),
-        ]);
-        if (!cancelled) {
-          setApiJobs((jobsRes.opportunities || []).map(mapJobToOpportunity));
-          const applied = (appsRes.applications || [])
-            .filter((a) => a.submitted)
-            .map((a) => a.opportunity_id);
-          setAppliedIds(applied);
-        }
-      } catch {
-        if (!cancelled) setApiJobs([]);
-      } finally {
-        if (!cancelled) setLoadingJobs(false);
-      }
-    })();
+    getMyApplications()
+      .then((res) => {
+        if (cancelled) return;
+        setAppliedIds((res.applications || []).filter((a) => a.submitted).map((a) => a.opportunity_id));
+      })
+      .catch(() => {});
     return () => { cancelled = true; };
-  }, [searchTerm]);
+  }, [apiJobs.length]);
+
+  // Deep link from other pages ("View & apply" on an internship, project, …).
+  useEffect(() => {
+    if (!apiJobs.length) return;
+    let wanted = null;
+    try { wanted = sessionStorage.getItem('hireme:open-opportunity'); } catch { /* storage blocked */ }
+    if (!wanted) return;
+    const match = apiJobs.find((o) => String(o.id) === wanted);
+    if (match) {
+      setSelectedOpp(match);
+      try { sessionStorage.removeItem('hireme:open-opportunity'); } catch { /* storage blocked */ }
+    }
+  }, [apiJobs]);
 
   // Calculate AI Recommendations
   const recommendations = useMemo(() => {
@@ -122,6 +126,8 @@ export default function JobsInternships({ setCurrentPage }) {
     }
   };
 
+  const typeTabs = ['All', ...Array.from(new Set(['Full-time Job', 'Internship', ...recommendations.map((o) => o.type).filter(Boolean)]))];
+
   if (loadingJobs) {
     return (
       <div className="flex items-center justify-center p-20">
@@ -140,7 +146,12 @@ export default function JobsInternships({ setCurrentPage }) {
             <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-blue-500/10 text-blue-500 border border-blue-500/20">
               AI Opportunity Matcher
             </span>
-            <span className="text-xs text-subtext font-mono">• 8 Active Matches</span>
+            <span className="text-xs text-subtext font-mono">• {recommendations.length} open {recommendations.length === 1 ? 'opportunity' : 'opportunities'}</span>
+            {!isMockMode() && (
+              <span className="flex items-center gap-1 text-[10px] font-bold text-emerald-600 dark:text-emerald-400" title="Updates automatically when companies post">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" /> Live
+              </span>
+            )}
           </div>
           <h2 className="text-xl font-extrabold text-heading mt-1 flex items-center gap-2">
             <Briefcase className="w-6 h-6 text-blue-500" />
@@ -151,7 +162,17 @@ export default function JobsInternships({ setCurrentPage }) {
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2 sm:gap-3 w-full md:w-auto">
+          {!isMockMode() && (
+            <button
+              type="button"
+              onClick={refreshJobs}
+              className="flex items-center gap-2 px-3 py-2.5 rounded-xl border border-slate-200 dark:border-white/10 text-xs font-bold text-heading hover:bg-slate-100 dark:hover:bg-white/5"
+              title={lastUpdated ? `Updated ${lastUpdated.toLocaleTimeString()}` : 'Refresh'}
+            >
+              <RotateCcw className="w-3.5 h-3.5" /> Refresh
+            </button>
+          )}
           <button
             onClick={() => setShowOnboarding(true)}
             className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs shadow-lg shadow-blue-500/20 transition-all"
@@ -161,6 +182,16 @@ export default function JobsInternships({ setCurrentPage }) {
           </button>
         </div>
       </div>
+
+      {jobsError && (
+        <div className="flex items-center justify-between gap-3 p-3 rounded-xl border border-amber-500/30 bg-amber-500/10 text-xs text-amber-700 dark:text-amber-300">
+          <span>Couldn't refresh company postings ({jobsError}). Showing the last loaded list.</span>
+          <button type="button" onClick={refreshJobs} className="font-bold underline">Retry</button>
+        </div>
+      )}
+
+      {/* Applications the student already made, with their AI assessment reports */}
+      <MyApplicationReports refreshKey={reportsKey} />
 
       {/* ONBOARDING WIZARD MODAL / OVERLAY */}
       {showOnboarding && (
@@ -220,7 +251,7 @@ export default function JobsInternships({ setCurrentPage }) {
 
               {/* Quick Type Tabs */}
               <div className="flex items-center gap-1.5 bg-slate-100 dark:bg-white/5 p-1 rounded-xl border border-slate-200 dark:border-white/10 overflow-x-auto w-full md:w-auto">
-                {['All', 'Full-time Job', 'Internship'].map((type) => (
+                {typeTabs.map((type) => (
                   <button
                     key={type}
                     onClick={() => setSelectedType(type)}
@@ -264,8 +295,14 @@ export default function JobsInternships({ setCurrentPage }) {
           {filteredOpportunities.length === 0 ? (
             <div className="glass-card p-10 rounded-2xl border border-slate-200 dark:border-white/10 text-center space-y-3">
               <Briefcase className="w-10 h-10 text-subtext mx-auto" />
-              <h3 className="text-base font-bold text-heading">No Opportunities Found</h3>
-              <p className="text-xs text-subtext">Try resetting search keywords or adjusting your preference filters.</p>
+              <h3 className="text-base font-bold text-heading">
+                {recommendations.length ? 'No Opportunities Found' : 'No openings posted yet'}
+              </h3>
+              <p className="text-xs text-subtext">
+                {recommendations.length
+                  ? 'Try resetting search keywords or adjusting your preference filters.'
+                  : 'As soon as a company posts a job, internship, apprenticeship or project it will appear here automatically.'}
+              </p>
               <button
                 onClick={() => { setSearchTerm(''); setSelectedType('All'); setSelectedMode('All'); }}
                 className="px-4 py-2 rounded-xl bg-blue-600 text-white text-xs font-bold"
@@ -318,9 +355,11 @@ export default function JobsInternships({ setCurrentPage }) {
                         <span className="px-2.5 py-1 rounded-xl bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 text-subtext font-medium flex items-center gap-1">
                           <Briefcase className="w-3 h-3 text-blue-500" /> {opp.workMode}
                         </span>
-                        <span className="px-2.5 py-1 rounded-xl bg-blue-500/10 text-blue-400 border border-blue-500/20 font-bold">
-                          {opp.package}
-                        </span>
+                        {opp.package && (
+                          <span className="px-2.5 py-1 rounded-xl bg-blue-500/10 text-blue-700 dark:text-blue-300 border border-blue-500/20 font-bold">
+                            {opp.package}
+                          </span>
+                        )}
                       </div>
 
                       {/* Required Skill Chips */}
@@ -377,7 +416,7 @@ export default function JobsInternships({ setCurrentPage }) {
       {selectedOpp && (
         <OpportunityDetailModal
           opportunity={selectedOpp}
-          onClose={() => setSelectedOpp(null)}
+          onClose={() => { setSelectedOpp(null); setReportsKey((k) => k + 1); }}
           onApply={handleApply}
           isApplied={appliedIds.includes(selectedOpp.id)}
           setCurrentPage={setCurrentPage}

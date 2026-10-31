@@ -1,16 +1,22 @@
-import React, { useState, useCallback, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import {
-  Brain, AlertCircle, Loader2, Briefcase, Building2, CheckCircle2,
+  Brain, AlertCircle, Loader2, Briefcase, Building2, CheckCircle2, Sparkles, RotateCcw, X,
 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { useAuth } from '../../../context/AuthContext';
 import { isMockMode } from '../../../services/apiClient';
 import {
   generateAssessment,
-  submitAssessment,
+  submitAssessmentMcq,
+  submitAssessmentCoding,
+  respondAssessmentInterview,
   finalizeApplication,
+  terminateAssessment,
 } from '../../../services/applicationService';
 import { mockGenerateJobAssessment, mockEvaluateJobAssessment } from '../../../services/jobAssessmentMock';
+import { nextInterviewTurn } from '../../../utils/aiInterviewEngine';
+import useInterviewerVoice from '../../interview/useInterviewerVoice';
 import {
   saveReportToLocalProfile,
   fetchSkillDashboard,
@@ -21,8 +27,20 @@ import {
   CodingStudio,
   InterviewStudio,
 } from './skillAssessment/AssessmentFlowUI';
+import useProctoring, { enterFullscreen } from './skillAssessment/proctoring/useProctoring';
+import {
+  ProctorGate,
+  ProctorHud,
+  ProctorAlerts,
+  ProctorTerminated,
+} from './skillAssessment/proctoring/ProctorUI';
 import JobAssessmentReportView from './JobAssessmentReportView';
 
+/**
+ * Job assessment studio — runs in the same format as the Skill Analysis Studio:
+ * full-screen, AI proctoring (camera, mic, screen), quiz, sandbox-graded coding,
+ * adaptive voice interview, then the performance report.
+ */
 export default function JobAssessmentWizard({
   applicationId,
   opportunity,
@@ -37,220 +55,368 @@ export default function JobAssessmentWizard({
   const [assessment, setAssessment] = useState(null);
   const [mcqAnswers, setMcqAnswers] = useState({});
   const [codingAnswers, setCodingAnswers] = useState({});
-  const [interviewIndex, setInterviewIndex] = useState(0);
-  const [interviewAnswers, setInterviewAnswers] = useState({});
+  const [interview, setInterview] = useState(null);
+  const [interviewHistory, setInterviewHistory] = useState([]);
+  // Demo mode has no backend, so Aria runs from the offline copy of the interviewer.
+  const demoTranscriptRef = useRef([]);
   const [answerDraft, setAnswerDraft] = useState('');
   const [report, setReport] = useState(null);
   const [error, setError] = useState(null);
-  const [submitting, setSubmitting] = useState(false);
-  const [listening, setListening] = useState(false);
-  const [speaking, setSpeaking] = useState(false);
+  const [loading, setLoading] = useState(false);
   const [phaseDone, setPhaseDone] = useState(false);
-  const recognitionRef = useRef(null);
-
-  const interviewQuestions = assessment?.interview || [];
-  const currentInterviewQ = interviewQuestions[interviewIndex];
+  const [loadAttempt, setLoadAttempt] = useState(0);
+  const [terminationReport, setTerminationReport] = useState(null);
+  const [terminationSync, setTerminationSync] = useState('idle'); // idle | saving | saved | failed
+  const [confirmQuit, setConfirmQuit] = useState(false);
+  const proctor = useProctoring();
+  const voice = useInterviewerVoice({ onTranscript: setAnswerDraft });
+  const { speak } = voice;
 
   useEffect(() => {
     let cancelled = false;
+    setStep('loading');
+    setError(null);
     (async () => {
       try {
-        if (isDemo) {
-          const data = mockGenerateJobAssessment(opportunity);
-          if (!cancelled) {
-            setAssessment(data);
-            const starters = {};
-            (data.coding || []).forEach((c) => {
-              starters[c.id] = c.starter_code || '';
-            });
-            setCodingAnswers(starters);
-            setStep('brief');
-          }
-          return;
-        }
-        const data = await generateAssessment(applicationId);
-        if (!cancelled) {
-          setAssessment(data);
-          const starters = {};
-          (data.coding || []).forEach((c) => {
-            starters[c.id] = c.starter_code || '';
-          });
-          setCodingAnswers(starters);
-          setStep('brief');
-        }
+        const data = isDemo ? mockGenerateJobAssessment(opportunity) : await generateAssessment(applicationId);
+        if (cancelled) return;
+        setAssessment(data);
+        const starters = {};
+        (data.coding || []).forEach((c) => {
+          starters[c.id] = c.starter_code || '';
+        });
+        setCodingAnswers(starters);
+        setStep('brief');
       } catch (err) {
-        if (!cancelled) {
-          const data = mockGenerateJobAssessment(opportunity);
-          setAssessment(data);
-          const starters = {};
-          (data.coding || []).forEach((c) => {
-            starters[c.id] = c.starter_code || '';
-          });
-          setCodingAnswers(starters);
-          setStep('brief');
-          setError(err.message || 'Using offline demo assessment');
-        }
+        if (cancelled) return;
+        setError(err.message || 'Could not build your assessment. Check that the backend is running.');
+        setStep('error');
       }
     })();
     return () => { cancelled = true; };
-  }, [applicationId, opportunity, isDemo]);
+  }, [applicationId, opportunity, isDemo, loadAttempt]);
 
-  const speak = useCallback((text) => {
-    if (!text || !window.speechSynthesis) return;
-    window.speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(text);
-    u.rate = 0.95;
-    u.pitch = 1;
-    u.onstart = () => setSpeaking(true);
-    u.onend = () => setSpeaking(false);
-    u.onerror = () => setSpeaking(false);
-    window.speechSynthesis.speak(u);
-  }, []);
-
-  const toggleListen = () => {
-    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SR) {
-      setError('Speech recognition not supported — type your answer.');
+  // Proctoring ended the test early: store the reason + evidence and build the report.
+  const terminated = proctor.terminated;
+  const answersRef = useRef({ mcq: {}, coding: {} });
+  answersRef.current = { mcq: mcqAnswers, coding: codingAnswers };
+  const stepRef = useRef(step);
+  stepRef.current = step;
+  useEffect(() => {
+    if (!terminated) return;
+    window.speechSynthesis?.cancel();
+    const stepLabel = { mcq: 'technical quiz', coding: 'coding', interview: 'AI interview' }[stepRef.current] || stepRef.current;
+    if (isDemo) {
+      const partial = mockEvaluateJobAssessment(assessment || {}, { ...answersRef.current, interview: {} }, opportunity);
+      setTerminationReport({
+        ...partial,
+        eligible: false,
+        terminated: true,
+        termination: { ...terminated, step: stepLabel },
+        improvements: ['Finish the assessment in one sitting while following the proctoring rules.', ...(partial.improvements || [])],
+      });
+      setTerminationSync('saved');
       return;
     }
-    if (listening && recognitionRef.current) {
-      recognitionRef.current.stop();
-      setListening(false);
+    setTerminationSync('saving');
+    terminateAssessment(applicationId, {
+      reason: terminated.reason,
+      type: terminated.type || 'violation',
+      step: stepLabel,
+      at: terminated.at,
+      violations: terminated.violations || [],
+      snapshots: (terminated.snapshots || []).map((s) => ({ src: s.src, kind: s.kind, type: s.type, at: s.at })),
+      answers: answersRef.current,
+    })
+      .then((res) => {
+        setTerminationReport(res);
+        saveReportToLocalProfile(user?.id, res);
+        setTerminationSync('saved');
+      })
+      .catch(() => setTerminationSync('failed'));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [terminated]);
+
+  const enterStudio = () => {
+    // Must run inside the click handler so the browser allows full screen.
+    enterFullscreen();
+    setError(null);
+    setStep('proctor');
+  };
+
+  const beginProctoredTest = async () => {
+    if (await proctor.begin()) setStep('mcq');
+  };
+
+  const completeWithReport = (result) => {
+    setReport(result);
+    saveReportToLocalProfile(user?.id, result);
+    if (user?.id && !isDemo) fetchSkillDashboard(user.id).catch(() => {});
+    proctor.finish();
+    setStep('report');
+  };
+
+  const submitMcqStep = async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      if (!isDemo) await submitAssessmentMcq(applicationId, mcqAnswers);
+      setStep('coding');
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const submitCodingStep = async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      if (isDemo) {
+        demoTranscriptRef.current = [];
+        setInterview(nextInterviewTurn(demoTranscriptRef.current, '', demoInterviewer()));
+      } else {
+        const res = await submitAssessmentCoding(applicationId, codingAnswers);
+        setInterview(res.interview);
+      }
+      setInterviewHistory([]);
+      setAnswerDraft('');
+      setStep('interview');
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const demoInterviewer = () => ({
+    candidateName: user?.name || '',
+    role: opportunity?.title || 'Software Engineer',
+    company: opportunity?.company || '',
+    skills: assessment?.focus_skills || opportunity?.skills || [],
+  });
+
+  const sendDemoInterviewAnswer = (text) => {
+    const iv = nextInterviewTurn(demoTranscriptRef.current, text, demoInterviewer());
+    if (!iv.completed) {
+      setInterview(iv);
+      setAnswerDraft('');
       return;
     }
-    const rec = new SR();
-    rec.continuous = false;
-    rec.interimResults = true;
-    rec.onresult = (e) => {
-      const text = Array.from(e.results).map((r) => r[0].transcript).join(' ');
-      setAnswerDraft(text);
-    };
-    rec.onend = () => setListening(false);
-    rec.onerror = () => setListening(false);
-    recognitionRef.current = rec;
-    rec.start();
-    setListening(true);
+    speak(iv.tts_text);
+    const interviewAnswers = {};
+    demoTranscriptRef.current.forEach((t, i) => { interviewAnswers[`iv_${i + 1}`] = t.answer; });
+    const qs = demoTranscriptRef.current.map((t, i) => ({ id: `iv_${i + 1}`, question: t.question }));
+    completeWithReport(mockEvaluateJobAssessment(
+      { ...assessment, interview: qs },
+      { mcq: mcqAnswers, coding: codingAnswers, interview: interviewAnswers },
+      opportunity,
+    ));
   };
 
-  const finishMcq = () => setStep('coding');
-
-  const finishCoding = () => {
-    setInterviewIndex(0);
-    setAnswerDraft(interviewAnswers[currentInterviewQ?.id] || '');
-    setStep('interview');
-  };
-
-  const sendInterviewAnswer = () => {
-    if (!currentInterviewQ) return;
+  const sendInterviewAnswer = async () => {
     const text = answerDraft.trim();
     if (!text) {
       setError('Provide an answer (voice or text).');
       return;
     }
     setError(null);
-    const nextAnswers = { ...interviewAnswers, [currentInterviewQ.id]: text };
-    setInterviewAnswers(nextAnswers);
-
-    if (interviewIndex < interviewQuestions.length - 1) {
-      const next = interviewIndex + 1;
-      setInterviewIndex(next);
-      setAnswerDraft(nextAnswers[interviewQuestions[next].id] || '');
+    setInterviewHistory((prev) => [...prev, {
+      acknowledgement: interview?.acknowledgement, question: interview?.question, answer: text,
+    }]);
+    if (isDemo) {
+      sendDemoInterviewAnswer(text);
       return;
     }
-    handleSubmitAssessment(nextAnswers);
-  };
-
-  const handleSubmitAssessment = async (finalInterviewAnswers) => {
-    setSubmitting(true);
-    setError(null);
-    const payload = {
-      mcq: mcqAnswers,
-      coding: codingAnswers,
-      interview: finalInterviewAnswers || interviewAnswers,
-    };
+    setLoading(true);
     try {
-      let result;
-      if (isDemo) {
-        result = mockEvaluateJobAssessment(assessment, payload, opportunity);
+      const res = await respondAssessmentInterview(applicationId, text, interview?.question || '');
+      const iv = res.interview;
+      if (iv.completed) {
+        speak(iv.tts_text);
+        completeWithReport(res.report);
       } else {
-        result = await submitAssessment(applicationId, payload);
+        setInterview(iv);
+        setAnswerDraft('');
       }
-      setReport(result);
-      saveReportToLocalProfile(user?.id, result);
-      if (user?.id && !isDemo) {
-        fetchSkillDashboard(user.id).catch(() => {});
-      }
-      setStep('report');
-    } catch (err) {
-      if (assessment) {
-        const result = mockEvaluateJobAssessment(assessment, payload, opportunity);
-        setReport(result);
-        saveReportToLocalProfile(user?.id, result);
-        setStep('report');
-      } else {
-        setError(err.message || 'Failed to submit assessment');
-      }
+    } catch (e) {
+      setError(e.message);
     } finally {
-      setSubmitting(false);
+      setLoading(false);
     }
   };
 
   const handleFinalize = async () => {
-    if (isDemo) {
-      onEligibleApply?.();
-      setPhaseDone(true);
-      onComplete?.();
-      return;
-    }
-    setSubmitting(true);
+    setLoading(true);
     setError(null);
     try {
-      await finalizeApplication(applicationId);
+      if (!isDemo) await finalizeApplication(applicationId);
       setPhaseDone(true);
       onEligibleApply?.();
-      onComplete?.();
     } catch (err) {
       setError(err.message || 'Failed to submit application');
     } finally {
-      setSubmitting(false);
+      setLoading(false);
     }
   };
 
-  if (step === 'loading') {
-    return (
-      <div className="p-10 text-center space-y-4">
+  const closeStudio = () => {
+    proctor.finish();
+    onComplete?.();
+  };
+
+  let body;
+  if (proctor.terminated) {
+    const quitByChoice = proctor.terminated.type === 'quit';
+    body = (
+      <div className="space-y-6">
+        <ProctorTerminated
+          reason={proctor.terminated.reason}
+          onExit={closeStudio}
+          snapshots={proctor.terminated.snapshots || []}
+          title={quitByChoice ? 'Assessment ended' : 'Test terminated'}
+          subtitle={quitByChoice ? 'You left the test before finishing it.' : 'You have violated the test rules.'}
+        >
+          <p className="text-xs text-subtext" data-testid="termination-sync">
+            {terminationSync === 'saving' && 'Saving your report…'}
+            {terminationSync === 'saved' && `Your report is saved and shared with ${opportunity?.company || 'the company'}. It is also listed under My Applications & Reports.`}
+            {terminationSync === 'failed' && 'Could not save the report. Check your connection; the company will not see this attempt yet.'}
+          </p>
+        </ProctorTerminated>
+        {terminationReport && (
+          <div className="glass-card p-4 md:p-6 rounded-3xl border border-slate-200 dark:border-white/10">
+            <JobAssessmentReportView
+              report={terminationReport}
+              opportunity={opportunity}
+              onViewSkillGaps={() => { closeStudio(); onNavigatePage?.('skill-gaps'); }}
+              onViewSkillProfile={() => { closeStudio(); onNavigatePage?.('skill-profile'); }}
+            />
+          </div>
+        )}
+      </div>
+    );
+  } else if (step === 'loading') {
+    body = (
+      <div className="glass-card p-10 rounded-3xl border border-slate-200 dark:border-white/10 text-center space-y-4">
         <Brain className="w-12 h-12 text-blue-500 mx-auto animate-pulse" />
         <p className="text-sm font-bold text-heading">Building your role assessment studio…</p>
-        <p className="text-xs text-subtext">MCQ · Coding sandbox · Voice AI interview</p>
+        <p className="text-xs text-subtext">Quiz · Coding sandbox · Adaptive voice interview</p>
       </div>
     );
-  }
-
-  if (phaseDone) {
-    return (
-      <div className="p-10 text-center space-y-4">
-        <CheckCircle2 className="w-12 h-12 text-emerald-400 mx-auto" />
+  } else if (step === 'error') {
+    body = (
+      <div className="glass-card p-10 rounded-3xl border border-slate-200 dark:border-white/10 text-center space-y-4">
+        <AlertCircle className="w-10 h-10 text-amber-500 mx-auto" />
+        <p className="text-sm font-bold text-heading">The assessment could not be prepared.</p>
+        <div className="flex justify-center gap-3">
+          <button type="button" onClick={() => setLoadAttempt((n) => n + 1)} className="btn-brand !px-6 !py-2.5">
+            <RotateCcw className="w-4 h-4" /> Try again
+          </button>
+          <button type="button" onClick={closeStudio} className="btn-ghost !px-6 !py-2.5">Close</button>
+        </div>
+      </div>
+    );
+  } else if (phaseDone) {
+    body = (
+      <div className="glass-card p-10 rounded-3xl border border-slate-200 dark:border-white/10 text-center space-y-4">
+        <CheckCircle2 className="w-12 h-12 text-emerald-500 mx-auto" />
         <h3 className="text-lg font-black text-heading">Application submitted!</h3>
-        <p className="text-xs text-subtext">Your performance report is saved to Skill Gaps & Profile.</p>
+        <p className="text-xs text-subtext">
+          {opportunity?.company || 'The company'} can now see your assessment report. It is also saved to Skill Gaps & Profile.
+        </p>
+        <button type="button" onClick={closeStudio} className="btn-brand !px-6 !py-2.5">Done</button>
       </div>
     );
-  }
-
-  if (step === 'report' && report) {
-    return (
-      <div className="p-4 md:p-6">
+  } else if (step === 'brief') {
+    body = (
+      <motion.div
+        initial={{ opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        className="relative overflow-hidden rounded-3xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0E1220] p-8 md:p-12 text-center shadow-sm"
+      >
+        <div className="absolute inset-0 bg-gradient-brand-soft" />
+        <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-brand" />
+        <div className="relative space-y-6 max-w-xl mx-auto">
+          <div className="w-16 h-16 mx-auto rounded-2xl bg-gradient-brand flex items-center justify-center shadow-xl">
+            <Sparkles className="w-8 h-8 text-white" />
+          </div>
+          <h3 className="text-2xl font-extrabold text-heading">{opportunity?.title} assessment</h3>
+          <p className="text-sm text-subtext">
+            The same studio as AI Skill Analysis, tuned to what <strong className="text-heading">{opportunity?.company || 'this company'}</strong> asks
+            for. It runs full screen with AI proctoring, then a role quiz, a live coding sandbox and an adaptive voice interview.
+          </p>
+          <div className="flex flex-wrap justify-center gap-2 text-[10px] font-bold uppercase tracking-wide text-subtext">
+            {(assessment?.focus_skills || opportunity?.skills || []).slice(0, 5).map((t) => (
+              <span key={t} className="px-3 py-1 rounded-full bg-white/5 border border-slate-200 dark:border-white/10">{t}</span>
+            ))}
+          </div>
+          <button type="button" onClick={enterStudio} className="btn-brand !px-8 !py-3.5">
+            <Sparkles className="w-5 h-5" /> Enter the studio
+          </button>
+        </div>
+      </motion.div>
+    );
+  } else if (step === 'proctor') {
+    body = (
+      <div className="glass-card p-6 md:p-8 rounded-3xl border border-slate-200 dark:border-white/10">
+        <ProctorGate proctor={proctor} onBegin={beginProctoredTest} onSpeak={speak} />
+      </div>
+    );
+  } else if (step === 'mcq' && assessment) {
+    body = (
+      <div className="glass-card p-6 md:p-8 rounded-3xl border border-slate-200 dark:border-white/10">
+        <McqWizard
+          questions={assessment.mcq || []}
+          answers={mcqAnswers}
+          onAnswer={(id, i) => setMcqAnswers((prev) => ({ ...prev, [id]: i }))}
+          onFinish={submitMcqStep}
+          loading={loading}
+        />
+      </div>
+    );
+  } else if (step === 'coding' && assessment) {
+    body = (
+      <CodingStudio
+        problems={assessment.coding || []}
+        answers={codingAnswers}
+        onChange={(id, code) => setCodingAnswers((prev) => ({ ...prev, [id]: code }))}
+        onSubmit={submitCodingStep}
+        loading={loading}
+      />
+    );
+  } else if (step === 'interview' && interview) {
+    body = (
+      <InterviewStudio
+        acknowledgement={interview.acknowledgement}
+        question={interview.question}
+        stageId={interview.stage}
+        turn={interview.turn}
+        total={interview.total_turns}
+        history={interviewHistory}
+        answer={answerDraft}
+        onAnswer={setAnswerDraft}
+        onSubmit={sendInterviewAnswer}
+        loading={loading}
+        voice={voice}
+        candidateName={user?.name}
+      />
+    );
+  } else if (step === 'report' && report) {
+    body = (
+      <div className="glass-card p-4 md:p-6 rounded-3xl border border-slate-200 dark:border-white/10">
         <JobAssessmentReportView
           report={report}
           opportunity={opportunity}
           onApply={handleFinalize}
-          applying={submitting}
+          applying={loading}
           applyError={error}
           onViewSkillGaps={() => {
-            onComplete?.();
+            closeStudio();
             onNavigatePage?.('skill-gaps');
           }}
           onViewSkillProfile={() => {
-            onComplete?.();
+            closeStudio();
             onNavigatePage?.('skill-profile');
           }}
         />
@@ -258,98 +424,91 @@ export default function JobAssessmentWizard({
     );
   }
 
-  const showStepper = step !== 'loading';
+  const showStepper = !proctor.terminated && !phaseDone && !['loading', 'error'].includes(step);
 
-  return (
-    <div className="p-4 md:p-6 space-y-5">
-      <div className="space-y-3">
-        <div className="flex flex-wrap items-center gap-2 text-xs text-subtext">
-          <Briefcase className="w-4 h-4 text-blue-400" />
-          <span className="font-bold text-heading">{opportunity?.title}</span>
-          <span>·</span>
-          <Building2 className="w-3.5 h-3.5" />
-          <span>{opportunity?.company}</span>
-        </div>
-        <h3 className="text-lg font-extrabold text-heading">Job Assessment Studio</h3>
-        {showStepper && <JobJourneyStepper current={step} />}
-      </div>
-
-      {error && (
-        <div className="flex items-start gap-2 text-xs text-amber-300 bg-amber-500/10 border border-amber-500/20 rounded-xl p-3">
-          <AlertCircle className="w-4 h-4 flex-shrink-0" />
-          <span>{error}</span>
-        </div>
-      )}
-
-      {submitting && step === 'interview' && (
-        <div className="flex items-center gap-2 text-xs text-purple-300">
-          <Loader2 className="w-4 h-4 animate-spin" /> Generating your report…
-        </div>
-      )}
-
-      {step === 'brief' && (
-        <motion.div
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="relative overflow-hidden rounded-3xl border border-blue-500/30 p-8 text-center space-y-5"
-        >
-          <div className="absolute inset-0 bg-gradient-to-br from-blue-600/15 via-transparent to-cyan-600/15" />
-          <div className="relative space-y-4">
-            <p className="text-sm text-subtext max-w-lg mx-auto">
-              Three-stage studio aligned to <strong className="text-heading">{opportunity?.title}</strong>:
-              adaptive quiz, live coding sandbox, and voice-enabled AI interview. Your results update Skill Gaps and Profile.
-            </p>
-            <button
-              type="button"
-              onClick={() => setStep('mcq')}
-              className="px-8 py-3 rounded-2xl bg-gradient-to-r from-blue-600 to-cyan-500 text-white font-bold text-sm shadow-lg"
-            >
-              Enter assessment
-            </button>
+  // Like the Skill Analysis Studio, the test covers the whole viewport (above the dashboard
+  // sidebar and the opportunity modal) so navigation cannot be used to leave it.
+  return createPortal(
+    <div
+      className="fixed inset-0 z-[60] overflow-y-auto bg-[rgb(var(--surface-page))] p-4 md:p-8 pb-48 md:pb-48"
+      data-testid="job-assessment-studio"
+    >
+      <div className="space-y-6 max-w-6xl mx-auto">
+        <div className="glass-card p-5 md:p-6 rounded-2xl border border-slate-200 dark:border-white/10 space-y-4">
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              <h2 className="text-xl font-extrabold text-heading flex items-center gap-2">
+                <Brain className="w-6 h-6 text-purple-500" />
+                Job Assessment Studio
+              </h2>
+              <p className="text-sm text-subtext mt-1 flex flex-wrap items-center gap-1.5">
+                <Briefcase className="w-4 h-4 text-blue-500" />
+                <span className="font-bold text-heading">{opportunity?.title}</span>
+                <span>·</span>
+                <Building2 className="w-3.5 h-3.5" />
+                <span>{opportunity?.company}</span>
+              </p>
+            </div>
+            {proctor.active && (
+              confirmQuit ? (
+                <div className="flex flex-wrap items-center justify-end gap-2">
+                  <span className="text-xs text-subtext">Quit now? This attempt will be reported.</span>
+                  <button
+                    type="button"
+                    onClick={() => { setConfirmQuit(false); proctor.quit(); }}
+                    className="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold"
+                  >
+                    Yes, quit test
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmQuit(false)}
+                    className="px-3 py-1.5 rounded-xl bg-slate-200/70 dark:bg-white/10 text-heading text-xs font-bold"
+                  >
+                    Keep going
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setConfirmQuit(true)}
+                  className="px-3 py-1.5 rounded-xl bg-slate-200/70 dark:bg-white/10 text-subtext hover:text-rose-600 text-xs font-bold shrink-0"
+                >
+                  Quit test
+                </button>
+              )
+            )}
+            {!proctor.active && (
+              <button
+                type="button"
+                onClick={closeStudio}
+                aria-label="Close assessment"
+                className="p-2 rounded-xl bg-slate-200/70 dark:bg-white/10 text-subtext hover:text-heading"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            )}
           </div>
-        </motion.div>
-      )}
-
-      {step === 'mcq' && assessment && (
-        <div className="glass-card p-5 md:p-6 rounded-2xl border border-slate-200 dark:border-white/10">
-          <McqWizard
-            questions={assessment.mcq || []}
-            answers={mcqAnswers}
-            onAnswer={(id, i) => setMcqAnswers((prev) => ({ ...prev, [id]: i }))}
-            onFinish={finishMcq}
-            loading={submitting}
-          />
+          {showStepper && <JobJourneyStepper current={step} />}
+          {error && step !== 'report' && (
+            <div className="flex items-start gap-2 text-xs text-red-500 dark:text-red-400 bg-red-500/10 border border-red-500/20 rounded-xl p-3">
+              <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5" />
+              <span>{error}</span>
+            </div>
+          )}
+          {loading && ['mcq', 'coding', 'interview'].includes(step) && (
+            <div className="flex items-center gap-2 text-xs text-purple-500 dark:text-purple-300">
+              <Loader2 className="w-4 h-4 animate-spin" />
+              {step === 'interview' ? 'AI interviewer is evaluating your answer…' : 'Processing…'}
+            </div>
+          )}
         </div>
-      )}
 
-      {step === 'coding' && assessment && (
-        <CodingStudio
-          problems={assessment.coding || []}
-          answers={codingAnswers}
-          onChange={(id, code) => setCodingAnswers((prev) => ({ ...prev, [id]: code }))}
-          onSubmit={finishCoding}
-          loading={submitting}
-        />
-      )}
-
-      {step === 'interview' && currentInterviewQ && (
-        <div className="glass-card p-5 md:p-6 rounded-2xl border border-slate-200 dark:border-white/10">
-          <InterviewStudio
-            question={currentInterviewQ.question}
-            turn={interviewIndex + 1}
-            total={interviewQuestions.length}
-            answer={answerDraft}
-            onAnswer={setAnswerDraft}
-            onSubmit={sendInterviewAnswer}
-            onSpeak={() => speak(currentInterviewQ.question)}
-            listening={listening}
-            onToggleListen={toggleListen}
-            loading={submitting}
-            speaking={speaking}
-            speakOnLoad
-          />
-        </div>
-      )}
-    </div>
+        {body}
+      </div>
+      {proctor.active && <ProctorHud proctor={proctor} />}
+      {proctor.active && <ProctorAlerts proctor={proctor} />}
+    </div>,
+    document.body,
   );
 }

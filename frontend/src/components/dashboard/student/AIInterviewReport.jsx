@@ -3,6 +3,7 @@ import {
   Award, Brain, CheckCircle2, AlertTriangle, ArrowRight, BookOpen, TrendingUp,
   BarChart3, Sparkles, X, ShieldAlert, ShieldCheck, Download, RefreshCw, Target
 } from 'lucide-react';
+import InterviewTranscript from '../../interview/InterviewTranscript';
 
 export default function AIInterviewReport({ evaluation, onClose, setCurrentPage }) {
   const data = evaluation || {
@@ -215,6 +216,12 @@ export default function AIInterviewReport({ evaluation, onClose, setCurrentPage 
           })}
         </div>
       </div>
+
+      {data.transcript?.length > 0 && (
+        <div className="pt-2">
+          <InterviewTranscript items={data.transcript} candidateName={data.candidateName || 'You'} />
+        </div>
+      )}
 
       {/* FOOTER ACTION BAR */}
       <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-3 border-t border-slate-200 dark:border-white/10">

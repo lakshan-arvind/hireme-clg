@@ -75,12 +75,23 @@ def _serialize_job(doc: dict) -> dict:
             "softSkills": doc.get("skill_requirements", {}).get("soft_skills", []),
         },
         "created_at": doc.get("created_at", ""),
+        "posted_days_ago": _days_since(doc.get("created_at", "")),
         "industry": doc.get("industry", "Technology"),
         "experience": doc.get("skill_requirements", {}).get("experience", "0-2 Years") if doc.get("skill_requirements") else "0-2 Years",
         "logo": "🏢",
         "match_score": 85,
         "matchPercentage": 85,
     }
+
+
+def _days_since(iso: str) -> int:
+    try:
+        created = datetime.fromisoformat(str(iso).replace("Z", "+00:00"))
+        if created.tzinfo is None:
+            created = created.replace(tzinfo=timezone.utc)
+        return max(0, (datetime.now(timezone.utc) - created).days)
+    except (TypeError, ValueError):
+        return 0
 
 
 def _map_type(opp_type: str) -> str:
@@ -104,7 +115,7 @@ def _calc_match(job_skills: list, student_skills: list) -> int:
 @router.get("/jobs")
 async def list_jobs(
     skip: int = 0,
-    limit: int = 50,
+    limit: int = 100,
     search: str = "",
     opportunity_type: str = "",
     user=Depends(get_optional_user),
@@ -130,7 +141,7 @@ async def list_jobs(
             job["matchPercentage"] = score
         opportunities.append(job)
 
-    total = await db.jobs.count_documents(query)
+    total = len(opportunities) if search else await db.jobs.count_documents(query)
     return {"total": total, "opportunities": opportunities}
 
 
@@ -188,10 +199,24 @@ async def create_job(job: JobPost, user=Depends(require_roles("company", "indust
 @router.get("/my-postings")
 async def my_postings(user=Depends(require_roles("company", "industry"))):
     db = await get_database()
+    # Live counts from applications so the numbers always match the applicant lists.
+    counts: dict = {}
+    async for app in db.applications.find({"company_id": user["id"]}):
+        if not (app.get("resume_filename") or app.get("assessment_completed") or app.get("submitted")):
+            continue
+        c = counts.setdefault(str(app.get("opportunity_id", "")), {"applicants": 0, "shortlisted": 0})
+        c["applicants"] += 1
+        if app.get("assessment_completed") and app.get("eligible") and app.get("stage") != "Rejected":
+            c["shortlisted"] += 1
+
     cursor = db.jobs.find({"company_id": user["id"]}).sort("created_at", -1)
     items = []
     async for doc in cursor:
-        items.append(_serialize_job(doc))
+        job = _serialize_job(doc)
+        c = counts.get(job["id"], {"applicants": 0, "shortlisted": 0})
+        job["applicants_count"] = job["applicantsCount"] = c["applicants"]
+        job["shortlisted_count"] = job["shortlistedCount"] = c["shortlisted"]
+        items.append(job)
     return {"opportunities": items, "total": len(items)}
 
 

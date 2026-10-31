@@ -5,6 +5,8 @@ import config from '../config/env';
 export function formatLoginError(err) {
   if (err instanceof ApiError) {
     if (err.status === 401) {
+      // Keep the backend's specific hint when the account exists under another role.
+      if (/wrong role/i.test(err.message || '')) return err.message;
       return 'Invalid email or password.';
     }
     if (err.status === 0) {

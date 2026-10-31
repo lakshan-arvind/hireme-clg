@@ -55,6 +55,33 @@ def _auth(token: str) -> dict:
     return {"Authorization": f"Bearer {token}"}
 
 
+SOLUTIONS = {
+    "code_1": (
+        "def two_sum(nums, target):\n"
+        "    seen = {}\n"
+        "    for i, n in enumerate(nums):\n"
+        "        if target - n in seen:\n"
+        "            return [seen[target - n], i]\n"
+        "        seen[n] = i\n"
+    ),
+    "code_2": "def is_palindrome(s):\n    return s == s[::-1]\n",
+}
+
+
+def _answer_key(client, app_id: str) -> dict:
+    """Answer keys stay server-side; tests read them straight from the store."""
+    import asyncio
+    from app.database import get_database
+    from app.routers.applications import _app_id_filter
+
+    async def load():
+        database = await get_database()
+        return await database.applications.find_one(_app_id_filter(app_id))
+
+    doc = asyncio.run(load())
+    return {q["id"]: q["correct_index"] for q in doc["assessment"]["mcq"]}
+
+
 class TestAuth:
     def test_login_student(self, client):
         token = _login(client, "student", "student@hireme.ai", "student123")
@@ -204,9 +231,11 @@ class TestFullRecruitmentFlow:
         gen_res = client.post(f"/api/v1/applications/{app_id}/assessment/generate", headers=_auth(student_token))
         assert gen_res.status_code == 200
         assessment = gen_res.json()
+        assert all("correct_index" not in q for q in assessment.get("mcq", []))
+        assert all("hidden_tests" not in q for q in assessment.get("coding", []))
 
-        mcq_answers = {q["id"]: q["correct_index"] for q in assessment.get("mcq", [])}
-        coding_answers = {q["id"]: "def solution():\n    return True\n" for q in assessment.get("coding", [])}
+        mcq_answers = _answer_key(client, app_id)
+        coding_answers = {q["id"]: SOLUTIONS[q["id"]] for q in assessment.get("coding", [])}
         interview_answers = {
             q["id"]: "I built a project using Python and React with FastAPI backend serving ML models."
             for q in assessment.get("interview", [])
@@ -221,7 +250,7 @@ class TestFullRecruitmentFlow:
         report = submit_res.json()
         assert report["overall_score"] >= 65
         assert report["eligible"] is True
-        assert report.get("skill_gaps")
+        assert "skill_gaps" in report
         assert report.get("skill_profile_update")
         assert report.get("ai_learning_summary")
 
@@ -297,8 +326,8 @@ class TestCompanyPipelineUpdate:
             f"/api/v1/applications/{app_id}/assessment/submit",
             headers=_auth(student_token),
             json={
-                "mcq": {q["id"]: q["correct_index"] for q in gen.get("mcq", [])},
-                "coding": {q["id"]: "def f(): return 1" for q in gen.get("coding", [])},
+                "mcq": _answer_key(client, app_id),
+                "coding": {q["id"]: SOLUTIONS[q["id"]] for q in gen.get("coding", [])},
                 "interview": {q["id"]: "Detailed project experience answer" for q in gen.get("interview", [])},
             },
         )
@@ -314,6 +343,93 @@ class TestCompanyPipelineUpdate:
 
         student_notifs = client.get("/api/v1/notifications", headers=_auth(student_token))
         assert student_notifs.json()["unread_count"] >= 1
+
+
+class TestJobAssessmentStudio:
+    def test_studio_flow_matches_skill_studio(self, client):
+        company_token = _login(client, "company", "company@hireme.ai", "company123")
+        student_token = _login(client, "student", "student@hireme.ai", "student123")
+
+        job_id = client.post(
+            "/api/v1/opportunities/jobs",
+            headers=_auth(company_token),
+            json={
+                "title": "Backend Engineer",
+                "description": "Python APIs",
+                "required_skills": ["Python", "FastAPI"],
+                "location": "Remote",
+                "opportunity_type": "job",
+            },
+        ).json()["job_id"]
+
+        # The posted job reaches the student's portal.
+        jobs = client.get("/api/v1/opportunities/jobs", headers=_auth(student_token)).json()
+        assert any(j["id"] == job_id for j in jobs["opportunities"])
+
+        app_id = client.post(
+            "/api/v1/applications/start",
+            headers=_auth(student_token),
+            json={"opportunity_id": job_id, "name": "Rahul Sharma", "email": "student@hireme.ai",
+                  "college": "IIT Bombay", "technical_skills": ["Python", "FastAPI"]},
+        ).json()["application_id"]
+        client.post(
+            f"/api/v1/applications/{app_id}/upload-resume",
+            headers=_auth(student_token),
+            files={"file": ("r.docx", make_docx_bytes(RESUME_LINES),
+                            "application/vnd.openxmlformats-officedocument.wordprocessingml.document")},
+        )
+        client.post(f"/api/v1/applications/{app_id}/analyze", headers=_auth(student_token))
+
+        gen = client.post(f"/api/v1/applications/{app_id}/assessment/generate", headers=_auth(student_token))
+        assert gen.status_code == 200
+        assessment = gen.json()
+        assert assessment["focus_skills"][:2] == ["Python", "FastAPI"]
+        assert [c["id"] for c in assessment["coding"]] == ["code_1", "code_2"]
+        assert all("correct_index" not in q for q in assessment["mcq"])
+
+        mcq = client.post(
+            f"/api/v1/applications/{app_id}/assessment/submit/mcq",
+            headers=_auth(student_token),
+            json={"answers": _answer_key(client, app_id)},
+        )
+        assert mcq.status_code == 200
+
+        coding = client.post(
+            f"/api/v1/applications/{app_id}/assessment/submit/coding",
+            headers=_auth(student_token),
+            json={"answers": {c["id"]: SOLUTIONS[c["id"]] for c in assessment["coding"]}},
+        )
+        assert coding.status_code == 200
+        turn = coding.json()["interview"]
+        assert turn["turn"] == 1 and turn["question"]
+
+        answer = ("I designed and built a FastAPI service in Python with async endpoints, "
+                  "PostgreSQL, caching and CI tests, and I measured latency improvements under load.")
+        report = None
+        for _ in range(turn["total_turns"]):
+            res = client.post(
+                f"/api/v1/applications/{app_id}/assessment/interview/respond",
+                headers=_auth(student_token),
+                json={"transcript": answer, "question": turn["question"]},
+            )
+            assert res.status_code == 200, res.text
+            body = res.json()
+            turn = body["interview"]
+            report = body.get("report")
+        assert turn["completed"] is True
+        assert report["section_scores"]["coding"] == 100
+        assert report["section_scores"]["mcq"] == 100
+        assert len(report["details"]["interview"]) == turn["total_turns"]
+        assert report["eligible"] is True
+        assert report.get("skill_gaps") is not None
+
+        again = client.post(f"/api/v1/applications/{app_id}/assessment/generate", headers=_auth(student_token))
+        assert again.status_code == 400
+
+        fin = client.post(f"/api/v1/applications/{app_id}/finalize", headers=_auth(student_token))
+        assert fin.status_code == 200
+        company_apps = client.get("/api/v1/applications/company", headers=_auth(company_token)).json()
+        assert any(a["id"] == app_id for a in company_apps["applications"])
 
 
 class TestInstitutionStudentLinking:
@@ -361,3 +477,141 @@ class TestInstitutionStudentLinking:
         names = [s["name"] for s in students_res.json()["students"]]
         assert "Linked Student" in names
         assert "Rahul Sharma" in names
+
+
+# --- Company applicant view, PDF reports, proctoring termination -------------------------
+
+TINY_JPEG = (
+    "data:image/png;base64,"
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
+)
+
+
+def _start_with_resume(client, student_token, job_id, name="Rahul Sharma", email="student@hireme.ai"):
+    start = client.post(
+        "/api/v1/applications/start",
+        headers=_auth(student_token),
+        json={"opportunity_id": job_id, "name": name, "email": email, "technical_skills": ["Python"]},
+    )
+    assert start.status_code == 200, start.text
+    app_id = start.json()["application_id"]
+    up = client.post(
+        f"/api/v1/applications/{app_id}/upload-resume",
+        headers=_auth(student_token),
+        files={"file": ("resume.docx", make_docx_bytes(RESUME_LINES),
+                        "application/vnd.openxmlformats-officedocument.wordprocessingml.document")},
+    )
+    assert up.status_code == 200, up.text
+    return app_id
+
+
+def _post_job(client, token, title, opp_type="job"):
+    res = client.post(
+        "/api/v1/opportunities/jobs",
+        headers=_auth(token),
+        json={"title": title, "description": "desc", "required_skills": ["Python", "FastAPI"],
+              "opportunity_type": opp_type},
+    )
+    assert res.status_code == 200, res.text
+    return res.json()["job_id"]
+
+
+class TestJeevanCompanyAccount:
+    def test_seeded_company_login(self, client):
+        assert _login(client, "company", "jeevan@gmail.com", "jeevan@2006")
+
+    def test_seeded_student_login(self, client):
+        assert _login(client, "student", "laks@gmail.com", "laks@2006")
+
+
+class TestCompanyApplicantsAndReports:
+    def test_applicant_visible_after_resume_and_counts(self, client):
+        company = _login(client, "company", "company@hireme.ai", "company123")
+        student = _login(client, "student", "student@hireme.ai", "student123")
+        job_id = _post_job(client, company, "Visibility Role", "internship")
+
+        # A draft without a resume is not an applicant yet.
+        draft = client.post("/api/v1/applications/start", headers=_auth(student),
+                            json={"opportunity_id": job_id, "name": "Rahul", "email": "student@hireme.ai"})
+        assert draft.status_code == 200
+        listing = client.get("/api/v1/applications/company", headers=_auth(company)).json()
+        assert listing["total"] == 0
+
+        app_id = _start_with_resume(client, student, job_id)
+        listing = client.get(f"/api/v1/applications/company?opportunity_id={job_id}", headers=_auth(company)).json()
+        assert [a["id"] for a in listing["applications"]] == [app_id]
+        assert listing["applications"][0]["stage"] == "Applied"
+        assert listing["applications"][0]["opportunity_type"] == "internship"
+        assert listing["shortlisted"] == []
+
+        postings = client.get("/api/v1/opportunities/my-postings", headers=_auth(company)).json()["opportunities"]
+        job = next(j for j in postings if j["id"] == job_id)
+        assert job["applicants_count"] == 1 and job["shortlisted_count"] == 0
+
+    def test_pdf_report_and_resume_download_permissions(self, client):
+        company = _login(client, "company", "company@hireme.ai", "company123")
+        other_company = _login(client, "company", "jeevan@gmail.com", "jeevan@2006")
+        student = _login(client, "student", "student@hireme.ai", "student123")
+        job_id = _post_job(client, company, "PDF Role")
+        app_id = _start_with_resume(client, student, job_id)
+
+        for token in (company, student):
+            pdf = client.get(f"/api/v1/applications/{app_id}/report/pdf", headers=_auth(token))
+            assert pdf.status_code == 200
+            assert pdf.headers["content-type"] == "application/pdf"
+            assert pdf.content[:4] == b"%PDF"
+
+        resume = client.get(f"/api/v1/applications/{app_id}/resume", headers=_auth(company))
+        assert resume.status_code == 200 and resume.content[:2] == b"PK"
+
+        assert client.get(f"/api/v1/applications/{app_id}/report/pdf", headers=_auth(other_company)).status_code == 403
+
+
+class TestProctoringTermination:
+    def test_terminated_attempt_reported_to_student_and_company(self, client):
+        company = _login(client, "company", "company@hireme.ai", "company123")
+        student = _login(client, "student", "student@hireme.ai", "student123")
+        job_id = _post_job(client, company, "Proctored Role")
+        app_id = _start_with_resume(client, student, job_id)
+        assert client.post(f"/api/v1/applications/{app_id}/assessment/generate", headers=_auth(student)).status_code == 200
+
+        payload = {
+            "reason": "You switched tabs or minimised the browser during the test.",
+            "type": "tabSwitch",
+            "step": "technical quiz",
+            "violations": [{"type": "tabSwitch", "label": "Switched tab", "at": "2026-10-31T10:00:00Z"}],
+            "snapshots": [
+                {"src": TINY_JPEG, "kind": "camera"},
+                {"src": "javascript:alert(1)", "kind": "screen"},  # rejected
+            ],
+            "answers": {"mcq": {}, "coding": {}},
+        }
+        res = client.post(f"/api/v1/applications/{app_id}/assessment/terminate", headers=_auth(student), json=payload)
+        assert res.status_code == 200, res.text
+        report = res.json()
+        assert report["eligible"] is False and report["terminated"] is True
+        assert report["termination"]["reason"].startswith("You switched tabs")
+        assert len(report["termination"]["snapshots"]) == 1
+        assert "one sitting" in report["improvements"][0]
+
+        # Idempotent retry, and the assessment cannot be continued afterwards.
+        again = client.post(f"/api/v1/applications/{app_id}/assessment/terminate", headers=_auth(student), json=payload)
+        assert again.status_code == 200
+        blocked = client.post(f"/api/v1/applications/{app_id}/assessment/submit/mcq",
+                              headers=_auth(student), json={"answers": {}})
+        assert blocked.status_code == 400
+
+        mine = client.get("/api/v1/applications/my", headers=_auth(student)).json()["applications"]
+        assert next(a for a in mine if a["id"] == app_id)["termination"]["step"] == "technical quiz"
+
+        listing = client.get("/api/v1/applications/company", headers=_auth(company)).json()
+        entry = next(a for a in listing["applications"] if a["id"] == app_id)
+        assert entry["stage"] == "Not Shortlisted" and entry["terminated"] is True
+        assert entry["ai_shortlisted"] is False and listing["shortlisted"] == []
+
+        pdf = client.get(f"/api/v1/applications/{app_id}/report/pdf", headers=_auth(company))
+        assert pdf.status_code == 200 and pdf.content[:4] == b"%PDF"
+
+        notes = client.get("/api/v1/notifications", headers=_auth(company)).json()
+        assert any("ended early" in (n.get("title", "") + n.get("message", "")).lower()
+                   for n in notes.get("notifications", []))

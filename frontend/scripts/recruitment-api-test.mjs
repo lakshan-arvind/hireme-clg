@@ -52,7 +52,7 @@ async function main() {
   console.log('\n=== HireMe Recruitment API Tests ===\n');
 
   try {
-    const health = await fetch('http://127.0.0.1:8000/health');
+    const health = await fetch(`${new URL(API).origin}/health`);
     assert(health.ok, 'Backend health check');
   } catch (e) {
     assert(false, 'Backend health check', e.message);
@@ -118,13 +118,35 @@ async function main() {
   assert(gen.ok && gen.json?.mcq?.length > 0, 'TC6: AI generates MCQ/coding/interview assessment');
 
   const assessment = gen.json;
-  const submit = await api('POST', `/applications/${appId}/assessment/submit`, studentToken, {
-    mcq: Object.fromEntries(assessment.mcq.map((q) => [q.id, q.correct_index])),
-    coding: Object.fromEntries(assessment.coding.map((q) => [q.id, 'def solve():\n    return 42\n'])),
-    interview: Object.fromEntries(assessment.interview.map((q) => [q.id, 'I have extensive Python and React project experience building ML systems with FastAPI.'])),
+  assert(assessment.mcq.every((q) => q.correct_index === undefined), 'TC6b: Answer keys stay on the server');
+
+  const solutions = {
+    code_1: 'def two_sum(nums, target):\n    seen = {}\n    for i, n in enumerate(nums):\n        if target - n in seen:\n            return [seen[target - n], i]\n        seen[n] = i\n',
+    code_2: 'def is_palindrome(s):\n    return s == s[::-1]\n',
+  };
+  const mcq = await api('POST', `/applications/${appId}/assessment/submit/mcq`, studentToken, {
+    answers: Object.fromEntries(assessment.mcq.map((q) => [q.id, 0])),
   });
-  assert(submit.ok && submit.json?.overall_score >= 65, 'TC7: Assessment scored — performance report generated');
-  assert(submit.json?.eligible === true, 'TC7b: Student meets eligibility threshold (>=65%)');
+  const coding = await api('POST', `/applications/${appId}/assessment/submit/coding`, studentToken, {
+    answers: Object.fromEntries(assessment.coding.map((q) => [q.id, solutions[q.id] || ''])),
+  });
+  assert(mcq.ok && coding.ok && coding.json?.interview?.question, 'TC7a: Studio quiz + coding submitted, AI interviewer asks first question');
+
+  const answer = 'I designed and built Python and React projects with FastAPI services, wrote automated tests, '
+    + 'deployed ML models behind REST APIs with Docker, and measured latency and accuracy improvements for real users.';
+  let turn = coding.json.interview;
+  let report = null;
+  for (let i = 0; i < turn.total_turns; i += 1) {
+    const res = await api('POST', `/applications/${appId}/assessment/interview/respond`, studentToken, {
+      transcript: answer,
+      question: turn.question,
+    });
+    if (!res.ok) break;
+    turn = res.json.interview;
+    report = res.json.report || report;
+  }
+  assert(turn.completed && report?.overall_score >= 65, 'TC7: Adaptive interview completes — performance report generated');
+  assert(report?.eligible === true, 'TC7b: Student meets eligibility threshold (>=65%)');
 
   const finalize = await api('POST', `/applications/${appId}/finalize`, studentToken);
   assert(finalize.ok && finalize.json?.status === 'submitted', 'TC8: Eligible student applies to company');

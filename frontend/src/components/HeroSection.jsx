@@ -59,7 +59,7 @@ function FloatingCard({ children, className = '', delay = 0, drift = 10 }) {
 
 export default function HeroSection() {
   const navigate = useNavigate();
-  const [primary, secondary, tertiary] = MEDIA.hero;
+  const [recruitment, fistBump, highFive, graduation] = MEDIA.hero;
 
   return (
     <section className="relative min-h-screen flex flex-col justify-center overflow-hidden bg-section-main bg-grid-faint">
@@ -133,22 +133,26 @@ export default function HeroSection() {
             className="relative mx-auto w-full max-w-[560px] aspect-[1/0.95]"
           >
             <div className="absolute inset-0 rounded-[2rem] bg-gradient-brand opacity-20 blur-3xl" aria-hidden="true" />
-            <div className="relative grid grid-cols-5 grid-rows-6 gap-3 h-full">
+            <div className="relative grid grid-cols-5 grid-rows-8 gap-3 h-full">
               <SmartImage
-                photo={primary.key} alt={primary.alt} w={720} h={760} priority
-                className="col-span-3 row-span-6 rounded-[1.75rem] shadow-2xl ring-1 ring-slate-900/5 dark:ring-white/10"
+                src={recruitment.src} alt={recruitment.alt} priority
+                className="col-span-5 row-span-4 rounded-[1.75rem] shadow-2xl ring-1 ring-slate-900/5 dark:ring-white/10"
               />
               <SmartImage
-                photo={secondary.key} alt={secondary.alt} w={480} h={420} priority
-                className="col-span-2 row-span-3 rounded-[1.5rem] shadow-xl ring-1 ring-slate-900/5 dark:ring-white/10"
+                src={fistBump.src} alt={fistBump.alt} priority
+                className="col-span-3 row-span-4 rounded-[1.5rem] shadow-xl ring-1 ring-slate-900/5 dark:ring-white/10"
               />
               <SmartImage
-                photo={tertiary.key} alt={tertiary.alt} w={480} h={420} priority
-                className="col-span-2 row-span-3 rounded-[1.5rem] shadow-xl ring-1 ring-slate-900/5 dark:ring-white/10"
+                photo={highFive.key} alt={highFive.alt} w={480} h={300} priority
+                className="col-span-2 row-span-2 rounded-[1.25rem] shadow-xl ring-1 ring-slate-900/5 dark:ring-white/10"
+              />
+              <SmartImage
+                photo={graduation.key} alt={graduation.alt} w={480} h={300} priority
+                className="col-span-2 row-span-2 rounded-[1.25rem] shadow-xl ring-1 ring-slate-900/5 dark:ring-white/10"
               />
             </div>
 
-            <FloatingCard className="-left-4 sm:-left-10 top-[12%] w-52" delay={0.6}>
+            <FloatingCard className="-left-4 sm:-left-10 bottom-[2%] w-52" delay={0.6}>
               <div className="flex items-center gap-2 mb-2">
                 <span className="icon-tile icon-tile-blue w-7 h-7 rounded-lg"><Target className="w-3.5 h-3.5" /></span>
                 <span className="text-xs font-bold text-heading">Skill match</span>
@@ -169,7 +173,7 @@ export default function HeroSection() {
               ))}
             </FloatingCard>
 
-            <FloatingCard className="-right-3 sm:-right-8 bottom-[30%] w-48" delay={0.85} drift={8}>
+            <FloatingCard className="-right-3 sm:-right-8 bottom-[40%] w-48" delay={0.85} drift={8}>
               <div className="flex items-center gap-2.5">
                 <span className="icon-tile icon-tile-red w-9 h-9"><Brain className="w-4 h-4" /></span>
                 <div>
@@ -179,7 +183,7 @@ export default function HeroSection() {
               </div>
             </FloatingCard>
 
-            <FloatingCard className="left-[18%] -bottom-6 w-56" delay={1.05} drift={6}>
+            <FloatingCard className="-right-3 sm:-right-6 -top-6 w-56" delay={1.05} drift={6}>
               <div className="flex items-center gap-2.5">
                 <span className="icon-tile icon-tile-green w-9 h-9"><Sparkles className="w-4 h-4" /></span>
                 <div className="min-w-0">

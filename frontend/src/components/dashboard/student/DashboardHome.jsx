@@ -14,6 +14,7 @@ import { useAuth } from '../../../context/AuthContext';
 import { mergeStudentDisplay, studentFirstName } from '../../../utils/studentProfile';
 import { getApplications, getNotifications, getActivities } from '../../../services/activityService';
 import MyJourneyMap from './MyJourneyMap';
+import useLiveOpportunities from '../../../hooks/useLiveOpportunities';
 import { StaggerReveal, StaggerItem } from '../../ui/StaggerReveal';
 
 function StatCard({ icon: Icon, label, value, delta, barValue, barColor, iconBg, iconText }) {
@@ -80,7 +81,11 @@ export default function DashboardHome({ setCurrentPage }) {
   const { user } = useAuth();
   const student = mergeStudentDisplay(user);
   const applications = getApplications();
-  const topJobs = JOBS.filter(j => !j.applied).slice(0, 3);
+  const { opportunities: liveJobs, live } = useLiveOpportunities();
+  // Newest company postings when connected; sample data only in demo mode.
+  const topJobs = live
+    ? liveJobs.slice(0, 3).map((o) => ({ id: o.id, title: o.title, company: o.company, location: o.location, type: o.type, matchScore: o.matchPercentage }))
+    : JOBS.filter(j => !j.applied).slice(0, 3).map((j) => ({ ...j, matchScore: j.match }));
   const criticalGaps = SKILL_GAPS.filter(g => g.severity === 'critical').slice(0, 2);
   const unread = getNotifications('student').filter(n => !n.read);
   const recentActivities = getActivities().slice(0, 3);
@@ -252,13 +257,22 @@ export default function DashboardHome({ setCurrentPage }) {
               </button>
             </div>
             <div className="space-y-3">
+              {topJobs.length === 0 && (
+                <p className="text-xs text-subtext">No openings yet — company postings appear here as soon as they go live.</p>
+              )}
               {topJobs.map(job => (
-                <div key={job.id} className="p-4 rounded-xl bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 flex items-center justify-between text-xs">
-                  <div>
+                <div key={job.id} className="p-4 rounded-xl bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 flex items-center justify-between gap-3 text-xs">
+                  <div className="min-w-0">
                     <h4 className="font-bold text-heading text-sm">{job.title}</h4>
                     <p className="text-subtext">{job.company} • {job.location} ({job.type})</p>
                   </div>
-                  <button onClick={() => setCurrentPage('jobs')} className="px-3 py-1.5 rounded-xl bg-blue-600 text-white font-bold text-xs">
+                  <button
+                    onClick={() => {
+                      if (live) { try { sessionStorage.setItem('hireme:open-opportunity', String(job.id)); } catch { /* storage blocked */ } }
+                      setCurrentPage('jobs');
+                    }}
+                    className="px-3 py-1.5 rounded-xl bg-blue-600 text-white font-bold text-xs flex-shrink-0"
+                  >
                     View Match ({job.matchScore}%)
                   </button>
                 </div>

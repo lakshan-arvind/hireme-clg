@@ -1,0 +1,85 @@
+/**
+ * Replaces camera, microphone, screen share, fullscreen, speech and the phone detector
+ * with controllable fakes so the proctored AI studio runs deterministically in headless Chrome.
+ * The fake camera/screen draw a moving test card so snapshot evidence has real pixels.
+ */
+export async function installFakeDevices(page) {
+  await page.addInitScript(() => {
+    const ctl = {
+      denyCamera: false,
+      denyScreen: false,
+      displaySurface: 'monitor',
+      phoneInView: false,
+      fullscreenRequests: 0,
+      streams: [],
+    };
+    window.__proctorTest = ctl;
+
+    const videoTrackStream = (label, color) => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 320;
+      canvas.height = 240;
+      const ctx = canvas.getContext('2d');
+      let tick = 0;
+      const draw = () => {
+        ctx.fillStyle = color;
+        ctx.fillRect(0, 0, 320, 240);
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 22px sans-serif';
+        ctx.fillText(label, 20, 110);
+        ctx.font = '14px sans-serif';
+        ctx.fillText(`frame ${tick += 1}`, 20, 140);
+      };
+      draw();
+      setInterval(draw, 200);
+      return canvas.captureStream(5);
+    };
+
+    const track = (stream) => {
+      ctl.streams.push(stream);
+      return stream;
+    };
+
+    const md = navigator.mediaDevices || {};
+    md.getUserMedia = async () => {
+      if (ctl.denyCamera) throw new DOMException('Permission denied', 'NotAllowedError');
+      const stream = videoTrackStream('FAKE CAMERA', '#2563eb');
+      const audioCtx = new AudioContext();
+      const dest = audioCtx.createMediaStreamDestination();
+      audioCtx.createOscillator().connect(dest);
+      dest.stream.getAudioTracks().forEach((t) => stream.addTrack(t));
+      return track(stream);
+    };
+    md.getDisplayMedia = async () => {
+      if (ctl.denyScreen) throw new DOMException('Permission denied', 'NotAllowedError');
+      const stream = videoTrackStream('FAKE SCREEN', '#059669');
+      const vt = stream.getVideoTracks()[0];
+      const original = vt.getSettings.bind(vt);
+      vt.getSettings = () => ({ ...original(), displaySurface: ctl.displaySurface });
+      return track(stream);
+    };
+    if (!navigator.mediaDevices) Object.defineProperty(navigator, 'mediaDevices', { value: md });
+
+    const realRequest = Element.prototype.requestFullscreen;
+    Element.prototype.requestFullscreen = function requestFullscreen(...args) {
+      ctl.fullscreenRequests += 1;
+      return realRequest ? realRequest.apply(this, args).catch(() => {}) : Promise.resolve();
+    };
+
+    window.__hiremeProctorDetector = async () => ctl.phoneInView;
+    if (window.speechSynthesis) window.speechSynthesis.speak = () => {};
+  });
+}
+
+export async function simulateTabSwitch(page) {
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+}
+
+export async function liveTrackCount(page) {
+  return page.evaluate(() => window.__proctorTest.streams
+    .flatMap((s) => s.getTracks())
+    .filter((t) => t.readyState === 'live').length);
+}

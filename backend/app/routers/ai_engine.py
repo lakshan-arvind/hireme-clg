@@ -1,8 +1,13 @@
-from fastapi import APIRouter, Depends
+import uuid
+from datetime import datetime, timezone
+
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from typing import List, Optional
 
+from app.database import get_database
 from app.dependencies import get_current_user
+from app.services import interviewer
 from app.services.llm_service import get_ai_status
 from app.services.ai_assessment_service import (
     generate_llm_skill_gap_analysis,
@@ -30,6 +35,109 @@ class MockInterviewRequest(BaseModel):
 class InterviewEvaluateRequest(BaseModel):
     response_text: str
     question: str = ""
+
+
+class InterviewSessionStart(BaseModel):
+    role: str = "Software Engineer"
+    company: str = ""
+    skills: List[str] = []
+
+
+class InterviewSessionAnswer(BaseModel):
+    transcript: str
+
+
+@router.get("/interviewer")
+async def interviewer_profile():
+    return {"interviewer": interviewer.INTERVIEWER, "stages": interviewer.STAGES}
+
+
+@router.post("/interview/sessions")
+async def start_interview_session(body: InterviewSessionStart, user=Depends(get_current_user)):
+    """Standalone mock interview with Aria (same interviewer as the assessment studios)."""
+    db = await get_database()
+    transcript: list = []
+    skills = body.skills or user.get("skills") or []
+    turn = await interviewer.next_turn(
+        transcript, "", candidate_name=user.get("name", ""), role=body.role, company=body.company, skills=skills,
+    )
+    session_id = uuid.uuid4().hex
+    now = datetime.now(timezone.utc).isoformat()
+    await db.mock_interviews.insert_one({
+        "_id": session_id,
+        "user_id": user["id"],
+        "candidate_name": user.get("name", ""),
+        "role": body.role,
+        "company": body.company,
+        "skills": skills,
+        "transcript": transcript,
+        "status": "in_progress",
+        "created_at": now,
+        "updated_at": now,
+    })
+    return {"session_id": session_id, "interview": turn}
+
+
+@router.post("/interview/sessions/{session_id}/respond")
+async def respond_interview_session(session_id: str, body: InterviewSessionAnswer, user=Depends(get_current_user)):
+    if not body.transcript.strip():
+        raise HTTPException(status_code=400, detail="Provide an answer (voice or text)")
+    db = await get_database()
+    doc = await db.mock_interviews.find_one({"_id": session_id, "user_id": user["id"]})
+    if not doc:
+        raise HTTPException(status_code=404, detail="Interview session not found")
+    if doc.get("status") == "completed":
+        raise HTTPException(status_code=400, detail="This interview has already finished")
+
+    transcript = list(doc.get("transcript") or [])
+    turn = await interviewer.next_turn(
+        transcript,
+        body.transcript.strip(),
+        candidate_name=doc.get("candidate_name", ""),
+        role=doc.get("role", ""),
+        company=doc.get("company", ""),
+        skills=doc.get("skills", []),
+        evaluate=evaluate_llm_interview_response,
+    )
+    updates = {"transcript": transcript, "updated_at": datetime.now(timezone.utc).isoformat()}
+    report = None
+    if turn["completed"]:
+        report = interviewer.build_interview_report(
+            transcript, candidate_name=doc.get("candidate_name", ""), role=doc.get("role", ""), company=doc.get("company", ""),
+        )
+        updates.update({"status": "completed", "report": report})
+    await db.mock_interviews.update_one({"_id": session_id}, {"$set": updates})
+    return {"session_id": session_id, "interview": turn, **({"report": report} if report else {})}
+
+
+@router.post("/interview/sessions/{session_id}/finish")
+async def finish_interview_session(session_id: str, user=Depends(get_current_user)):
+    """End early: score whatever has been answered so far."""
+    db = await get_database()
+    doc = await db.mock_interviews.find_one({"_id": session_id, "user_id": user["id"]})
+    if not doc:
+        raise HTTPException(status_code=404, detail="Interview session not found")
+    if doc.get("report"):
+        return {"session_id": session_id, "report": doc["report"]}
+    report = interviewer.build_interview_report(
+        doc.get("transcript", []), candidate_name=doc.get("candidate_name", ""), role=doc.get("role", ""), company=doc.get("company", ""),
+    )
+    await db.mock_interviews.update_one(
+        {"_id": session_id},
+        {"$set": {"status": "completed", "report": report, "updated_at": datetime.now(timezone.utc).isoformat()}},
+    )
+    return {"session_id": session_id, "report": report}
+
+
+@router.get("/interview/sessions")
+async def list_interview_sessions(user=Depends(get_current_user)):
+    db = await get_database()
+    docs = await db.mock_interviews.find({"user_id": user["id"], "status": "completed"}).sort("created_at", -1).to_list(20)
+    return {"sessions": [
+        {"session_id": d["_id"], "role": d.get("role"), "company": d.get("company"),
+         "created_at": d.get("created_at"), "report": d.get("report")}
+        for d in docs
+    ]}
 
 
 @router.get("/status")

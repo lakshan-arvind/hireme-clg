@@ -81,13 +81,18 @@ export default function AssessmentPrepModal({ opportunity, onClose, onApplicatio
     setApiError(null);
     setParsingStepText('Extracting layout & structural sections from document...');
 
-    try {
-      if (!isMockMode() && opportunity?.id) {
-        const start = await startApplication(opportunity.id, profile);
-        setApplicationId(start.application_id);
-        await uploadApplicationResume(start.application_id, selectedFile);
+    if (!isMockMode() && opportunity?.id) {
+      try {
+        // Reuse the draft from an earlier attempt so retries don't pile up applications.
+        let appId = applicationId;
+        if (!appId) {
+          const start = await startApplication(opportunity.id, profile);
+          appId = start.application_id;
+          setApplicationId(appId);
+        }
+        await uploadApplicationResume(appId, selectedFile);
         setParsingStepText('Mapping candidate competencies against job requirements...');
-        const analysis = await analyzeApplication(start.application_id);
+        const analysis = await analyzeApplication(appId);
         setParsedData({
           extractedTechnicalSkills: analysis.resume_skills?.length ? analysis.resume_skills : profile.technicalSkills,
           skillMapping: {
@@ -98,10 +103,12 @@ export default function AssessmentPrepModal({ opportunity, onClose, onApplicatio
           },
         });
         setStep(4);
-        return;
+      } catch (err) {
+        // A real application needs a server-verified resume, so send the student back to fix it.
+        setUploadError(err.message || 'Resume analysis failed. Please upload your resume again.');
+        setStep(2);
       }
-    } catch (err) {
-      setApiError(err.message || 'Backend analysis failed, using local parser');
+      return;
     }
 
     setTimeout(() => setParsingStepText('Identifying technical stack & verified achievements...'), 900);
@@ -150,20 +157,15 @@ export default function AssessmentPrepModal({ opportunity, onClose, onApplicatio
     'glass-card max-w-5xl w-full rounded-3xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0B0F19] shadow-2xl overflow-hidden my-auto';
 
   if (showAssessment && applicationId) {
+    // The studio renders full screen on its own, exactly like the Skill Analysis Studio.
     return (
-      <AnimatedModalShell panelClassName={panelClass}>
-          <div className="p-4 border-b border-slate-200 dark:border-white/10 flex justify-between items-center">
-            <h2 className="text-sm font-bold text-heading">AI Assessment — {opportunity?.title}</h2>
-            <button onClick={onClose} className="p-2 rounded-xl bg-slate-200 dark:bg-white/10"><X className="w-4 h-4" /></button>
-          </div>
-          <JobAssessmentWizard
-            applicationId={applicationId}
-            opportunity={opportunity}
-            onComplete={onClose}
-            onEligibleApply={() => onApplicationComplete?.(opportunity?.id)}
-            onNavigatePage={setCurrentPage}
-          />
-      </AnimatedModalShell>
+      <JobAssessmentWizard
+        applicationId={applicationId}
+        opportunity={opportunity}
+        onComplete={onClose}
+        onEligibleApply={() => onApplicationComplete?.(opportunity?.id)}
+        onNavigatePage={setCurrentPage}
+      />
     );
   }
 

@@ -137,7 +137,7 @@ export function ProctorGate({ proctor, onBegin, onSpeak }) {
 /** Floating camera preview + proctoring status while the test runs. */
 export function ProctorHud({ proctor }) {
   return (
-    <div className="fixed bottom-4 right-4 z-40 w-44 rounded-2xl overflow-hidden border border-slate-700 shadow-2xl bg-slate-900 keep-dark" data-testid="proctor-hud">
+    <div className="fixed bottom-4 left-4 z-40 w-36 sm:w-44 rounded-2xl overflow-hidden border border-slate-700 shadow-2xl bg-slate-900 keep-dark" data-testid="proctor-hud">
       <video ref={proctor.attachVideo} autoPlay muted playsInline className="w-full aspect-video object-cover -scale-x-100" aria-label="Proctoring camera" />
       <div className="flex items-center justify-between px-2.5 py-1.5 text-[10px] font-bold text-slate-200">
         <span className="flex items-center gap-1">
@@ -223,7 +223,7 @@ export function ProctorAlerts({ proctor }) {
   );
 }
 
-export function ProctorTerminated({ reason, onExit }) {
+export function ProctorTerminated({ reason, onExit, snapshots = [], title = 'Test terminated', subtitle = 'You have violated the test rules.', children }) {
   return (
     <motion.div
       role="alert"
@@ -235,10 +235,25 @@ export function ProctorTerminated({ reason, onExit }) {
       <div className="w-16 h-16 mx-auto rounded-2xl bg-red-500/15 flex items-center justify-center">
         <XOctagon className="w-8 h-8 text-red-500" />
       </div>
-      <h3 className="text-2xl font-extrabold text-heading">Test terminated</h3>
-      <p className="text-sm font-bold text-red-500">You have violated the test rules.</p>
+      <h3 className="text-2xl font-extrabold text-heading">{title}</h3>
+      <p className="text-sm font-bold text-red-500">{subtitle}</p>
       <p className="text-sm text-subtext max-w-md mx-auto">{reason}</p>
       <p className="text-xs text-subtext">Your camera, microphone and screen sharing have been stopped.</p>
+      {snapshots.length > 0 && (
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 max-w-2xl mx-auto pt-2" data-testid="proctor-snapshots">
+          {snapshots.map((snap, i) => (
+            <figure key={i} className="space-y-1">
+              <img
+                src={snap.src || snap}
+                alt={`Proctoring ${snap.kind || 'camera'} snapshot ${i + 1}`}
+                className="w-full aspect-video object-cover rounded-lg border border-red-500/30"
+              />
+              <figcaption className="text-[10px] text-subtext capitalize">{snap.kind || 'camera'}</figcaption>
+            </figure>
+          ))}
+        </div>
+      )}
+      {children}
       {onExit && (
         <button type="button" onClick={onExit} className="btn-brand !px-6 !py-2.5">
           <ShieldCheck className="w-4 h-4" /> Back to dashboard

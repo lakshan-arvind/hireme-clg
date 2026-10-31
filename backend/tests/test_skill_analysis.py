@@ -118,10 +118,16 @@ def test_skill_analysis_flow(client):
         json={"answers": coding},
     )
     assert iv_start.status_code == 200
-    question = iv_start.json()["interview"]["question"]
+    first_turn = iv_start.json()["interview"]
+    question = first_turn["question"]
     assert question
+    # Aria opens like a real interview: she introduces herself and asks for an introduction.
+    assert first_turn["interviewer"]["name"] == "Aria Mitchell"
+    assert "Aria Mitchell" in first_turn["acknowledgement"]
+    assert "introduce yourself" in question.lower()
 
-    for _ in range(3):
+    completed = False
+    for _ in range(first_turn["total_turns"]):
         resp = client.post(
             f"/api/v1/skill-analysis/sessions/{session_id}/interview/respond",
             headers=headers,
@@ -138,5 +144,7 @@ def test_skill_analysis_flow(client):
             assert report.get("skill_gaps")
             assert report.get("course_recommendations")
             assert report.get("skill_profile_update")
+            completed = True
             break
         question = resp.json()["interview"].get("question") or question
+    assert completed, "interview should finish within total_turns answers"

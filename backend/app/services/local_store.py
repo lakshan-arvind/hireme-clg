@@ -5,7 +5,10 @@ from pathlib import Path
 from typing import Any
 from bson import ObjectId
 
-DATA_DIR = Path(__file__).resolve().parent.parent.parent / "data_store"
+import os
+
+# HIREME_DATA_DIR lets test runs use a throwaway store instead of backend/data_store.
+DATA_DIR = Path(os.environ.get("HIREME_DATA_DIR") or Path(__file__).resolve().parent.parent.parent / "data_store")
 _lock = asyncio.Lock()
 
 

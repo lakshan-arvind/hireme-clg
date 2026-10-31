@@ -3,6 +3,7 @@ from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
 from app.services.course_recommendation_service import recommend_courses_for_gaps, recommend_courses_for_skill
+from app.services.interviewer import STAGES
 from app.database import get_database
 
 
@@ -237,11 +238,13 @@ def enrich_application_assessment_report(
                 }
             )
 
+    stage_labels = {s["id"]: s["label"] for s in STAGES}
     for iv in details.get("interview") or []:
         if iv.get("score", 100) < 70:
+            topic = stage_labels.get(iv.get("stage")) or iv.get("question", "")[:60]
             improvements.append(
                 {
-                    "area": f"Interview: {iv.get('question', '')[:80]}",
+                    "area": f"Interview: {topic}",
                     "current_level": f"{iv.get('score', 50)}%",
                     "target_level": "75%",
                     "impact": "Strengthen STAR-style answers with metrics",
