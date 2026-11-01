@@ -34,7 +34,9 @@ export default function Navbar({ theme, onToggleTheme }) {
     >
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:h-[72px] sm:px-6 lg:px-8">
         <a href="#" aria-label="HireMe home" className="shrink-0">
-          <HireMeLogo />
+          <span data-nav-logo className="intro-target flex">
+            <HireMeLogo />
+          </span>
         </a>
 
         <nav aria-label="Main" className="hidden items-center gap-1 lg:flex">
