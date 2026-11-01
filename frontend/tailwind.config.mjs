@@ -20,9 +20,8 @@ export default {
         }
       },
       fontFamily: {
-        sans:    ['var(--font-inter)', 'Inter', 'system-ui', 'sans-serif'],
+        sans:    ['var(--font-poppins)', 'Poppins', 'system-ui', 'sans-serif'],
         heading: ['var(--font-poppins)', 'Poppins', 'system-ui', 'sans-serif'],
-        serif:   ['var(--font-lora)', 'Lora', 'Georgia', 'serif'],
         mono:    ['var(--font-mono)', 'JetBrains Mono', 'monospace'],
       },
       boxShadow: {

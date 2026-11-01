@@ -23,11 +23,11 @@ export function Section({ id, alt = false, className = '', children }) {
 
 export function SectionHeading({ eyebrow, title, lead, center = true }) {
   return (
-    <div className={`max-w-2xl ${center ? 'mx-auto text-center' : ''}`}>
+    <div className={`max-w-3xl ${center ? 'mx-auto text-center' : ''}`}>
       {eyebrow && (
         <p className="text-sm font-semibold uppercase tracking-[0.14em] text-blue-700 dark:text-blue-300">{eyebrow}</p>
       )}
-      <h2 className="mt-3 font-heading text-3xl font-bold tracking-tight text-heading sm:text-4xl">{title}</h2>
+      <h2 className="mt-3 font-heading text-3xl font-semibold leading-tight text-heading sm:text-4xl">{title}</h2>
       {lead && <p className="mt-4 text-base leading-relaxed text-subtext sm:text-lg">{lead}</p>}
     </div>
   );

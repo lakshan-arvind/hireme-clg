@@ -6,7 +6,7 @@
    HIREME — PROFESSIONAL DESIGN SYSTEM
    Palette: balanced RGB — Rose (R) · Emerald (G) · Blue (B) + Amber highlight
    Neutrals: Slate ink. Every token is defined for both light and dark themes.
-   Font stack: Inter (body) · Poppins (headings) · Lora italic (accents)
+   Typeface: Poppins throughout (400 body · 500 UI · 600 titles · 700 display)
 ══════════════════════════════════════════════════════════════ */
 
 @layer base {
@@ -92,8 +92,8 @@
   }
 
   body {
-    font-family: var(--font-inter), 'Inter', system-ui, sans-serif;
-    letter-spacing: -0.005em;
+    font-family: var(--font-poppins), 'Poppins', system-ui, sans-serif;
+    letter-spacing: 0;
     background-color: rgb(var(--surface-page));
     color: rgb(var(--text-strong));
   }
@@ -113,7 +113,8 @@
 
   h1, h2, h3, h4, h5, h6 {
     font-family: var(--font-poppins), 'Poppins', system-ui, sans-serif;
-    letter-spacing: -0.025em;
+    /* Poppins is already compact; tighter tracking makes letters collide. */
+    letter-spacing: -0.005em;
   }
 
   :focus-visible {

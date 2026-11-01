@@ -42,10 +42,10 @@ export default function Hero() {
 
             <motion.h1
               {...rise(0.08)}
-              className="mt-6 font-heading text-4xl font-bold leading-[1.1] tracking-tight text-heading sm:text-5xl lg:text-[3.5rem]"
+              className="mt-6 font-heading text-4xl font-bold leading-[1.15] text-heading sm:text-5xl lg:text-[3.5rem]"
             >
               Get hired for the skills you{' '}
-              <span className="font-serif font-semibold italic text-blue-700 dark:text-blue-300">actually</span>{' '}
+              <span className="text-blue-700 dark:text-blue-300">actually</span>{' '}
               have.
             </motion.h1>
 

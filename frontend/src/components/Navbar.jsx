@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowRight, Menu, X } from 'lucide-react';
-import BrandLogo from './ui/BrandLogo';
+import HireMeLogo from './ui/HireMeLogo';
 import ThemeToggle from './ui/ThemeToggle';
 import { ROUTES } from './landing/ui';
 
@@ -34,7 +34,7 @@ export default function Navbar({ theme, onToggleTheme }) {
     >
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:h-[72px] sm:px-6 lg:px-8">
         <a href="#" aria-label="HireMe home" className="shrink-0">
-          <BrandLogo />
+          <HireMeLogo />
         </a>
 
         <nav aria-label="Main" className="hidden items-center gap-1 lg:flex">

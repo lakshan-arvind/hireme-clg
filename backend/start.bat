@@ -11,4 +11,4 @@ echo   npm install
 echo   npm run dev
 echo Frontend: http://localhost:3000
 echo.
-python -m uvicorn main:app --host 127.0.0.1 --port 8000 --reload
+python -m uvicorn main:app --host 127.0.0.1 --port 8000 --timeout-keep-alive 75 --reload

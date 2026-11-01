@@ -24,4 +24,4 @@ Write-Host "  npm install" -ForegroundColor Gray
 Write-Host "  npm run dev" -ForegroundColor Gray
 Write-Host "Frontend: http://localhost:3000" -ForegroundColor Green
 Write-Host ""
-python -m uvicorn main:app --host 127.0.0.1 --port $port --reload
+python -m uvicorn main:app --host 127.0.0.1 --port $port --timeout-keep-alive 75 --reload

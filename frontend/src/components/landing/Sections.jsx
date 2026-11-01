@@ -23,12 +23,12 @@ const STEPS = [
   },
   {
     Art: SkillGapIllustration,
-    title: 'See what is missing',
+    title: 'Find your skill gaps',
     text: 'Get a skill-gap report and a learning plan for the job you want next.',
   },
   {
     Art: MatchIllustration,
-    title: 'Get matched and apply',
+    title: 'Match and apply',
     text: 'See your match score for every opening and apply to the roles you are ready for.',
   },
 ];
@@ -41,18 +41,22 @@ export function HowItWorks() {
         title="From resume to offer in four steps"
         lead="No guesswork. HireMe shows you where you stand, what to improve and which jobs you can win."
       />
-      <ol className="mt-14 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+      <ol className="mt-14 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
         {STEPS.map(({ Art, title, text }, i) => (
           <li
             key={title}
-            className="relative flex flex-col rounded-2xl border border-slate-200 bg-white p-6 dark:border-white/10 dark:bg-white/[0.03]"
+            className="flex flex-col rounded-2xl border border-slate-200 bg-white p-5 transition-shadow duration-200 hover:shadow-lg hover:shadow-slate-900/5 dark:border-white/10 dark:bg-white/[0.03] dark:hover:shadow-black/30"
           >
-            <span className="absolute left-5 top-5 inline-flex h-8 w-8 items-center justify-center rounded-full bg-blue-600 font-heading text-sm font-bold text-white dark:bg-blue-500">
-              {i + 1}
-            </span>
-            <Art className="mx-auto mt-4 max-w-[220px]" />
-            <h3 className="mt-5 font-heading text-lg font-semibold text-heading">{title}</h3>
-            <p className="mt-2 text-sm leading-relaxed text-subtext">{text}</p>
+            <div className="rounded-xl bg-slate-50 px-4 py-5 dark:bg-white/[0.03]">
+              <Art className="mx-auto max-w-[200px]" />
+            </div>
+            <div className="px-1 pb-1 pt-5">
+              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-blue-700 dark:text-blue-300">
+                Step {i + 1}
+              </p>
+              <h3 className="mt-2 font-heading text-lg font-semibold text-heading">{title}</h3>
+              <p className="mt-2 text-sm leading-6 text-subtext">{text}</p>
+            </div>
           </li>
         ))}
       </ol>
@@ -86,7 +90,7 @@ export function Features() {
           >
             <IconTile icon={icon} tone={tone} />
             <h3 className="mt-5 font-heading text-lg font-semibold text-heading">{title}</h3>
-            <p className="mt-2 text-sm leading-relaxed text-subtext">{text}</p>
+            <p className="mt-2 text-sm leading-6 text-subtext">{text}</p>
           </li>
         ))}
       </ul>
@@ -212,7 +216,7 @@ export function FinalCta() {
           <div aria-hidden="true" className="pointer-events-none absolute -right-16 -top-16 h-64 w-64 rounded-full bg-white/10" />
           <div aria-hidden="true" className="pointer-events-none absolute -bottom-20 -left-10 h-56 w-56 rounded-full bg-teal-400/20" />
           <BadgeCheck className="relative mx-auto h-10 w-10 text-white" aria-hidden="true" />
-          <h2 className="relative mx-auto mt-5 max-w-2xl font-heading text-3xl font-bold tracking-tight text-white sm:text-4xl">
+          <h2 className="relative mx-auto mt-5 max-w-2xl font-heading text-3xl font-semibold leading-tight text-white sm:text-4xl">
             Ready to show what you can do?
           </h2>
           <p className="relative mx-auto mt-4 max-w-xl text-base text-blue-100 sm:text-lg">

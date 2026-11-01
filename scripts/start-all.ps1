@@ -17,7 +17,7 @@ foreach ($port in 8000, 3000) {
 Start-Sleep -Seconds 1
 
 Write-Host "Starting backend  -> http://127.0.0.1:8000" -ForegroundColor Green
-Start-Process powershell -ArgumentList "-NoExit", "-Command", "cd '$backend'; pip install -r requirements.txt -q; python -m uvicorn main:app --host 127.0.0.1 --port 8000 --reload"
+Start-Process powershell -ArgumentList "-NoExit", "-Command", "cd '$backend'; pip install -r requirements.txt -q; python -m uvicorn main:app --host 127.0.0.1 --port 8000 --timeout-keep-alive 75 --reload"
 
 $healthUrl = "http://127.0.0.1:8000/health"
 $ready = $false
