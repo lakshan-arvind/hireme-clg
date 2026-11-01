@@ -16,6 +16,7 @@
     "test:recruitment": "node scripts/recruitment-api-test.mjs"
   },
   "dependencies": {
+    "@prisma/client": "^6.19.3",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.118.0",
     "@tensorflow-models/coco-ssd": "^2.2.3",
@@ -34,6 +35,7 @@
     "@types/react-dom": "^19.0.3",
     "autoprefixer": "^10.4.20",
     "postcss": "^8.5.1",
+    "prisma": "^6.19.3",
     "tailwindcss": "^3.4.17",
     "typescript": "^5.7.0"
   }

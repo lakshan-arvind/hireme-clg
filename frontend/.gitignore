@@ -10,7 +10,8 @@ next-env.d.ts
 
 # Environment
 .env
-.env.local
+.env.*
+!.env.example
 
 # Playwright
 playwright-report/
