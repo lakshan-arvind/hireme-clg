@@ -83,7 +83,7 @@ export default function Hero() {
             initial={reduced ? false : { opacity: 0, scale: 0.97 }}
             animate={{ opacity: 1, scale: 1 }}
             transition={{ duration: 0.8, delay: 0.15, ease: [0.22, 1, 0.36, 1] }}
-            className="mx-auto w-full max-w-[600px]"
+            className="ill-static mx-auto w-full max-w-[600px] dark:rounded-3xl dark:bg-slate-50 dark:p-3 sm:dark:p-4"
           >
             <HeroScene />
           </motion.div>

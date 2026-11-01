@@ -47,7 +47,7 @@ export function HowItWorks() {
             key={title}
             className="flex flex-col rounded-2xl border border-slate-200 bg-white p-5 transition-shadow duration-200 hover:shadow-lg hover:shadow-slate-900/5 dark:border-white/10 dark:bg-white/[0.03] dark:hover:shadow-black/30"
           >
-            <div className="rounded-xl bg-slate-50 px-4 py-5 dark:bg-white/[0.03]">
+            <div className="ill-static rounded-xl bg-slate-50 px-4 py-5">
               <Art className="mx-auto max-w-[200px]" />
             </div>
             <div className="px-1 pb-1 pt-5">
@@ -103,7 +103,7 @@ function Audience({ id, eyebrow, title, lead, points, cta, href, Art, flip, alt 
   return (
     <Section id={id} alt={alt}>
       <div className="grid items-center gap-10 lg:grid-cols-2 lg:gap-16">
-        <div className={`rounded-3xl bg-blue-50/70 p-6 dark:bg-white/[0.03] sm:p-10 ${flip ? 'lg:order-2' : ''}`}>
+        <div className={`ill-static rounded-3xl bg-blue-50/70 p-6 dark:bg-blue-50 sm:p-10 ${flip ? 'lg:order-2' : ''}`}>
           <Art className="mx-auto max-w-[440px]" />
         </div>
         <div>

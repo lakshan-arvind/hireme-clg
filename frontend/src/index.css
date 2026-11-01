@@ -587,3 +587,34 @@ html.light .orb { opacity: 0.55 !important; }
   @keyframes intro-reveal { to { opacity: 1; } }
   @keyframes intro-failsafe { to { opacity: 0; visibility: hidden; } }
 }
+
+/* Landing-page images keep their light-theme colours in every theme.
+   Wrap an illustration in .ill-static to pin its --ill-* / --sc-* tokens. */
+@layer base {
+  .ill-static {
+    /* Line-art illustrations (components/landing/Illustrations.jsx) */
+    --ill-ink: #1E3A8A;
+    --ill-blue: #2563EB;
+    --ill-sky: #DBEAFE;
+    --ill-teal: #14B8A6;
+    --ill-orange: #F59E0B;
+    --ill-paper: #FFFFFF;
+    --ill-on-color: #FFFFFF;
+
+    /* Character scenes (components/landing/Scenes.jsx) */
+    --sc-skin: #F7C9A9;
+    --sc-skin-shade: #E9A985;
+    --sc-hair: #1B2559;
+    --sc-navy: #1E3A8A;
+    --sc-shirt: #2563EB;
+    --sc-shirt-dark: #1D4ED8;
+    --sc-desk: #A9C4F8;
+    --sc-desk-dark: #6B93EA;
+    --sc-green: #22C55E;
+    --sc-leaf: #DCE7FD;
+    --sc-ring: #C7D7FB;
+    --sc-ground: #E3ECFD;
+    --sc-face: #13204F;
+    --sc-backdrop: #EEF3FE;
+  }
+}
