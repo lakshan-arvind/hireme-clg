@@ -6,7 +6,7 @@
    HIREME — PROFESSIONAL DESIGN SYSTEM
    Palette: balanced RGB — Rose (R) · Emerald (G) · Blue (B) + Amber highlight
    Neutrals: Slate ink. Every token is defined for both light and dark themes.
-   Font stack: Space Grotesk (body) · Outfit (headings)
+   Font stack: Inter (body) · Poppins (headings) · Lora italic (accents)
 ══════════════════════════════════════════════════════════════ */
 
 @layer base {
@@ -37,6 +37,15 @@
     --brand-gradient-soft: linear-gradient(135deg, rgba(244,63,94,0.10), rgba(16,185,129,0.10) 50%, rgba(59,130,246,0.12));
     --ink: #0F172A;
     --ink-contrast: #FFFFFF;
+
+    /* Line-art illustrations (components/landing/Illustrations.jsx) */
+    --ill-ink: #1E3A8A;
+    --ill-blue: #2563EB;
+    --ill-sky: #DBEAFE;
+    --ill-teal: #14B8A6;
+    --ill-orange: #F59E0B;
+    --ill-paper: #FFFFFF;
+    --ill-on-color: #FFFFFF;
   }
 
   html.dark,
@@ -66,6 +75,14 @@
     --brand-gradient-soft: linear-gradient(135deg, rgba(244,63,94,0.14), rgba(16,185,129,0.10) 50%, rgba(59,130,246,0.16));
     --ink: #F8FAFC;
     --ink-contrast: #0F172A;
+
+    --ill-ink: #93C5FD;
+    --ill-blue: #3B82F6;
+    --ill-sky: #172554;
+    --ill-teal: #2DD4BF;
+    --ill-orange: #FBBF24;
+    --ill-paper: #0F172A;
+    --ill-on-color: #FFFFFF;
   }
 
   html {
@@ -75,8 +92,8 @@
   }
 
   body {
-    font-family: 'Space Grotesk', 'Plus Jakarta Sans', sans-serif;
-    letter-spacing: -0.01em;
+    font-family: var(--font-inter), 'Inter', system-ui, sans-serif;
+    letter-spacing: -0.005em;
     background-color: rgb(var(--surface-page));
     color: rgb(var(--text-strong));
   }
@@ -95,7 +112,7 @@
   }
 
   h1, h2, h3, h4, h5, h6 {
-    font-family: 'Outfit', 'Space Grotesk', sans-serif;
+    font-family: var(--font-poppins), 'Poppins', system-ui, sans-serif;
     letter-spacing: -0.025em;
   }
 
@@ -494,3 +511,27 @@ html.light .orb { opacity: 0.55 !important; }
    SELECTION
 ══════════════════════════════════════════════════════════════ */
 ::selection { background: rgba(59,130,246,0.3); color: inherit; }
+
+/* ══════════════════════════════════════════════════════════════
+   LINE-ART ILLUSTRATIONS (landing page)
+   Colours come from --ill-* tokens, so every drawing follows the theme.
+══════════════════════════════════════════════════════════════ */
+@layer components {
+  .ill-line   { fill: none; stroke: var(--ill-ink); stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
+  .ill-thin   { fill: none; stroke: var(--ill-ink); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+  .ill-box    { fill: var(--ill-paper); stroke: var(--ill-ink); stroke-width: 5; stroke-linejoin: round; }
+  .ill-card   { fill: var(--ill-paper); stroke: var(--ill-ink); stroke-width: 3; stroke-linejoin: round; }
+  .ill-ink    { fill: var(--ill-ink); }
+  .ill-blue   { fill: var(--ill-blue); }
+  .ill-teal   { fill: var(--ill-teal); }
+  .ill-orange { fill: var(--ill-orange); }
+  .ill-sky    { fill: var(--ill-sky); }
+  .ill-paper  { fill: var(--ill-paper); }
+  .ill-on     { fill: var(--ill-on-color); }
+  .ill-on-line { fill: none; stroke: var(--ill-on-color); stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
+  .ill-dots   { fill: none; stroke: var(--ill-teal); stroke-width: 4; stroke-linecap: round; stroke-dasharray: 0.1 11; }
+  .ill-dash   { fill: none; stroke: var(--ill-ink); stroke-width: 4; stroke-linecap: round; stroke-dasharray: 9 10; }
+  .ill-dash-orange { fill: none; stroke: var(--ill-orange); stroke-width: 4; stroke-linecap: round; stroke-dasharray: 9 9; }
+  .ill-text   { fill: var(--ill-ink); font-family: var(--font-poppins), Poppins, sans-serif; font-weight: 700; }
+  .ill-text-on { fill: var(--ill-on-color); font-family: var(--font-poppins), Poppins, sans-serif; font-weight: 700; }
+}

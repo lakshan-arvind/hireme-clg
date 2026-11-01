@@ -20,9 +20,10 @@ export default {
         }
       },
       fontFamily: {
-        sans:    ['Space Grotesk', 'Plus Jakarta Sans', 'sans-serif'],
-        heading: ['Outfit', 'Space Grotesk', 'sans-serif'],
-        mono:    ['JetBrains Mono', 'monospace'],
+        sans:    ['var(--font-inter)', 'Inter', 'system-ui', 'sans-serif'],
+        heading: ['var(--font-poppins)', 'Poppins', 'system-ui', 'sans-serif'],
+        serif:   ['var(--font-lora)', 'Lora', 'Georgia', 'serif'],
+        mono:    ['var(--font-mono)', 'JetBrains Mono', 'monospace'],
       },
       boxShadow: {
         'neon-sm':  '0 2px 10px rgba(15,23,42,0.12)',

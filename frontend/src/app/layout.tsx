@@ -1,8 +1,20 @@
 import type { Metadata, Viewport } from 'next';
+import { Inter, JetBrains_Mono, Lora, Poppins } from 'next/font/google';
 import type React from 'react';
 import '../index.css';
 import Providers from './providers';
 import { themeBootScript } from '../context/ThemeContext';
+
+// Self-hosted by next/font: no layout shift and no request to Google at runtime.
+const inter = Inter({ subsets: ['latin'], variable: '--font-inter', display: 'swap' });
+const poppins = Poppins({
+  subsets: ['latin'],
+  weight: ['500', '600', '700', '800'],
+  variable: '--font-poppins',
+  display: 'swap',
+});
+const lora = Lora({ subsets: ['latin'], style: ['italic'], weight: ['500', '600'], variable: '--font-lora', display: 'swap' });
+const mono = JetBrains_Mono({ subsets: ['latin'], variable: '--font-mono', display: 'swap' });
 
 export const metadata: Metadata = {
   title: 'HireMe – Skill-Based Recruitment for Job Seekers and Employers',
@@ -18,15 +30,13 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     // The boot script sets the theme class before hydration, hence suppressHydrationWarning.
-    <html lang="en" className="dark scroll-smooth" suppressHydrationWarning>
+    <html
+      lang="en"
+      className={`dark scroll-smooth ${inter.variable} ${poppins.variable} ${lora.variable} ${mono.variable}`}
+      suppressHydrationWarning
+    >
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeBootScript }} />
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
-        <link
-          rel="stylesheet"
-          href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700;800;900&family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap"
-        />
       </head>
       <body className="bg-section-main text-slate-900 dark:text-slate-100 font-sans antialiased overflow-x-hidden min-h-screen">
         <Providers>{children}</Providers>

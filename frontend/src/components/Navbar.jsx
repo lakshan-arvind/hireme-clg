@@ -1,124 +1,119 @@
-import React, { useState, useEffect } from 'react';
-import { useRouter } from 'next/navigation';
-import { motion, AnimatePresence } from 'framer-motion';
-import { ArrowRight, Menu, X, LogIn } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import Link from 'next/link';
+import { AnimatePresence, motion } from 'framer-motion';
+import { ArrowRight, Menu, X } from 'lucide-react';
 import BrandLogo from './ui/BrandLogo';
 import ThemeToggle from './ui/ThemeToggle';
+import { ROUTES } from './landing/ui';
+
+const LINKS = [
+  { name: 'How it works', href: '#how-it-works' },
+  { name: 'Features', href: '#features' },
+  { name: 'For employers', href: '#employers' },
+  { name: 'FAQ', href: '#faq' },
+];
 
 export default function Navbar({ theme, onToggleTheme }) {
-  const [scrolled, setScrolled]         = useState(false);
-  const [mobileMenuOpen, setMobileMenu] = useState(false);
-  const router = useRouter();
+  const [scrolled, setScrolled] = useState(false);
+  const [open, setOpen] = useState(false);
 
   useEffect(() => {
-    const fn = () => setScrolled(window.scrollY > 24);
-    fn();
-    window.addEventListener('scroll', fn, { passive: true });
-    return () => window.removeEventListener('scroll', fn);
+    const onScroll = () => setScrolled(window.scrollY > 12);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
-  const links = [
-    { name: 'Home',     href: '#' },
-    { name: 'About',    href: '#about-us' },
-    { name: 'Features', href: '#features' },
-    { name: 'Contact',  href: '#contact' },
-  ];
-
-  const goAuth = () => { setMobileMenu(false); router.push('/auth'); };
-
   return (
-    <motion.header
-      initial={{ y: -24, opacity: 0 }}
-      animate={{ y: 0, opacity: 1 }}
-      transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
-      className={`fixed top-0 left-0 right-0 z-50 transition-all duration-500 ${
-        scrolled
-          ? 'py-2.5 bg-white/85 dark:bg-[#080A10]/85 backdrop-blur-xl border-b border-slate-200/80 dark:border-white/10 shadow-[0_4px_30px_rgba(15,23,42,0.08)]'
-          : 'py-5'
+    <header
+      className={`fixed inset-x-0 top-0 z-50 transition-all duration-300 ${
+        scrolled || open
+          ? 'border-b border-slate-200/80 bg-white/90 shadow-sm backdrop-blur-xl dark:border-white/10 dark:bg-[#080A10]/90'
+          : 'bg-transparent'
       }`}
     >
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between">
+      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:h-[72px] sm:px-6 lg:px-8">
+        <a href="#" aria-label="HireMe home" className="shrink-0">
+          <BrandLogo />
+        </a>
 
-          <a href="#" className="flex-shrink-0" aria-label="HireMe home">
-            <BrandLogo />
-          </a>
-
-          {/* Desktop nav */}
-          <nav className="hidden md:flex items-center gap-1 p-1 rounded-2xl bg-white/70 dark:bg-white/[0.04] border border-slate-200/80 dark:border-white/10 backdrop-blur">
-            {links.map((l) => (
-              <a
-                key={l.name}
-                href={l.href}
-                className="px-3 lg:px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/10 transition-colors"
-              >
-                {l.name}
-              </a>
-            ))}
-          </nav>
-
-          {/* Desktop actions */}
-          <div className="hidden sm:flex items-center gap-2 flex-shrink-0">
-            <ThemeToggle theme={theme} onToggle={onToggleTheme} />
-            <button
-              onClick={goAuth}
-              className="px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-white/10 bg-white dark:bg-white/5 hover:border-blue-400/60 hover:text-blue-700 dark:hover:text-blue-300 transition-colors flex items-center gap-2"
+        <nav aria-label="Main" className="hidden items-center gap-1 lg:flex">
+          {LINKS.map((l) => (
+            <a
+              key={l.name}
+              href={l.href}
+              className="rounded-full px-4 py-2 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-white/10 dark:hover:text-white"
             >
-              <LogIn className="w-3.5 h-3.5" />
-              Sign In
-            </button>
-            <button onClick={goAuth} className="btn-neon !px-5 !py-2.5 !text-sm !rounded-xl">
-              <span>Get Started</span>
-              <ArrowRight className="w-3.5 h-3.5" />
-            </button>
-          </div>
+              {l.name}
+            </a>
+          ))}
+        </nav>
 
-          {/* Mobile controls */}
-          <div className="flex sm:hidden items-center gap-2">
-            <ThemeToggle theme={theme} onToggle={onToggleTheme} className="!p-2" />
-            <button
-              onClick={() => setMobileMenu(!mobileMenuOpen)}
-              aria-label={mobileMenuOpen ? 'Close menu' : 'Open menu'}
-              aria-expanded={mobileMenuOpen}
-              className="p-2 text-slate-700 dark:text-slate-200 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-white/5"
-            >
-              {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
-            </button>
-          </div>
+        <div className="flex shrink-0 items-center gap-2">
+          <ThemeToggle theme={theme} onToggle={onToggleTheme} className="!p-2" />
+          <Link
+            href={ROUTES.signIn}
+            className="hidden rounded-full px-4 py-2 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-white/10 sm:inline-flex"
+          >
+            Sign in
+          </Link>
+          <Link
+            href={ROUTES.seekerSignup}
+            className="hidden items-center gap-1.5 rounded-full bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-blue-700 dark:bg-blue-500 dark:hover:bg-blue-400 sm:inline-flex"
+          >
+            Get started <ArrowRight className="h-4 w-4" aria-hidden="true" />
+          </Link>
+          <button
+            type="button"
+            onClick={() => setOpen((v) => !v)}
+            aria-label={open ? 'Close menu' : 'Open menu'}
+            aria-expanded={open}
+            className="rounded-full border border-slate-200 p-2 text-slate-700 dark:border-white/10 dark:text-slate-200 lg:hidden"
+          >
+            {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+          </button>
         </div>
       </div>
 
-      {/* Mobile drawer */}
       <AnimatePresence>
-        {mobileMenuOpen && (
-          <motion.div
-            initial={{ opacity: 0, y: -10, scale: 0.98 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -10, scale: 0.98 }}
+        {open && (
+          <motion.nav
+            aria-label="Mobile"
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: 'auto' }}
+            exit={{ opacity: 0, height: 0 }}
             transition={{ duration: 0.2 }}
-            className="md:hidden mt-2 mx-4 rounded-2xl p-4 space-y-1 bg-white/95 dark:bg-[#0E1220]/95 border border-slate-200 dark:border-white/10 backdrop-blur-xl shadow-xl"
+            className="overflow-hidden border-t border-slate-200 dark:border-white/10 lg:hidden"
           >
-            {links.map((l) => (
-              <a
-                key={l.name}
-                href={l.href}
-                onClick={() => setMobileMenu(false)}
-                className="block px-4 py-3 rounded-xl text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/10 transition-colors"
-              >
-                {l.name}
-              </a>
-            ))}
-            <div className="pt-3 border-t border-slate-200 dark:border-white/10 flex flex-col gap-2">
-              <button onClick={goAuth} className="w-full py-3 rounded-xl text-sm font-semibold text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-white/10 flex items-center justify-center gap-2 hover:bg-slate-50 dark:hover:bg-white/5 transition-colors">
-                <LogIn className="w-4 h-4 text-blue-600 dark:text-blue-400" /> Sign In
-              </button>
-              <button onClick={goAuth} className="btn-neon w-full !py-3 !text-sm !rounded-xl justify-center">
-                <span>Get Started</span> <ArrowRight className="w-4 h-4" />
-              </button>
+            <div className="mx-auto max-w-6xl space-y-1 px-4 py-4 sm:px-6">
+              {LINKS.map((l) => (
+                <a
+                  key={l.name}
+                  href={l.href}
+                  onClick={() => setOpen(false)}
+                  className="block rounded-xl px-4 py-3 text-base font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-white/10"
+                >
+                  {l.name}
+                </a>
+              ))}
+              <div className="grid gap-2 pt-3 sm:hidden">
+                <Link
+                  href={ROUTES.signIn}
+                  className="rounded-full border border-slate-300 py-3 text-center text-sm font-semibold text-slate-800 dark:border-white/15 dark:text-slate-100"
+                >
+                  Sign in
+                </Link>
+                <Link
+                  href={ROUTES.seekerSignup}
+                  className="rounded-full bg-blue-600 py-3 text-center text-sm font-semibold text-white dark:bg-blue-500"
+                >
+                  Get started
+                </Link>
+              </div>
             </div>
-          </motion.div>
+          </motion.nav>
         )}
       </AnimatePresence>
-    </motion.header>
+    </header>
   );
 }
