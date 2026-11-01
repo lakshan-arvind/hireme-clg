@@ -1,6 +1,6 @@
 import React from 'react';
 import Link from 'next/link';
-import BrandLogo from './ui/BrandLogo';
+import HireMeLogo from './ui/HireMeLogo';
 import { ROUTES } from './landing/ui';
 
 const COLUMNS = [
@@ -31,7 +31,7 @@ export default function Footer() {
         <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-4">
           <div className="sm:col-span-2">
             <a href="#" aria-label="HireMe home" className="inline-block">
-              <BrandLogo />
+              <HireMeLogo />
             </a>
             <p className="mt-4 max-w-sm text-sm leading-relaxed text-subtext">
               HireMe connects job seekers and employers on verified skills, with AI resume review, skill
