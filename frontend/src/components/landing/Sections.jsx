@@ -6,8 +6,7 @@ import {
   AssessmentIllustration, MatchIllustration, SkillGapIllustration, UploadIllustration,
 } from './Illustrations';
 import { EmployerScene, JobSeekerScene } from './Scenes';
-import { ButtonLink, Container, IconTile, ROUTES, Section, SectionHeading } from './ui';
-
+import { ButtonLink, Container, GlassFrame, IconTile, ROUTES, Section, SectionHeading } from './ui';
 
 /* ─────────────────────────── How it works ─────────────────────────── */
 const STEPS = [
@@ -35,21 +34,18 @@ const STEPS = [
 
 export function HowItWorks() {
   return (
-    <Section id="how-it-works" alt>
+    <Section id="how-it-works">
       <SectionHeading
         eyebrow="How it works"
         title="From resume to offer in four steps"
         lead="No guesswork. HireMe shows you where you stand, what to improve and which jobs you can win."
       />
-      <ol className="mt-14 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+      <ol className="mt-14 grid gap-7 sm:grid-cols-2 lg:grid-cols-4">
         {STEPS.map(({ Art, title, text }, i) => (
-          <li
-            key={title}
-            className="flex flex-col rounded-2xl border border-slate-200 bg-white p-5 transition-shadow duration-200 hover:shadow-lg hover:shadow-slate-900/5 dark:border-white/10 dark:bg-white/[0.03] dark:hover:shadow-black/30"
-          >
-            <div className="rounded-xl bg-slate-50 px-4 py-5 dark:bg-white/[0.03]">
+          <li key={title} className="neu-raised flex flex-col rounded-3xl p-5">
+            <GlassFrame innerClassName="px-4 py-5">
               <Art className="mx-auto max-w-[200px]" />
-            </div>
+            </GlassFrame>
             <div className="px-1 pb-1 pt-5">
               <p className="text-xs font-semibold uppercase tracking-[0.14em] text-blue-700 dark:text-blue-300">
                 Step {i + 1}
@@ -82,12 +78,9 @@ export function Features() {
         title="Everything you need to land the job"
         lead="One place to understand your skills, improve them and turn them into offers."
       />
-      <ul className="mt-14 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+      <ul className="mt-14 grid gap-7 sm:grid-cols-2 lg:grid-cols-3">
         {FEATURES.map(({ icon, tone, title, text }) => (
-          <li
-            key={title}
-            className="rounded-2xl border border-slate-200 bg-white p-6 transition-shadow duration-200 hover:shadow-lg hover:shadow-slate-900/5 dark:border-white/10 dark:bg-white/[0.03] dark:hover:shadow-black/30"
-          >
+          <li key={title} className="neu-raised rounded-3xl p-6">
             <IconTile icon={icon} tone={tone} />
             <h3 className="mt-5 font-heading text-lg font-semibold text-heading">{title}</h3>
             <p className="mt-2 text-sm leading-6 text-subtext">{text}</p>
@@ -99,13 +92,13 @@ export function Features() {
 }
 
 /* ───────────────────────────── Audiences ───────────────────────────── */
-function Audience({ id, eyebrow, title, lead, points, cta, href, Art, flip, alt }) {
+function Audience({ id, eyebrow, title, lead, points, cta, href, Art, flip }) {
   return (
-    <Section id={id} alt={alt}>
+    <Section id={id}>
       <div className="grid items-center gap-10 lg:grid-cols-2 lg:gap-16">
-        <div className={`ill-static rounded-3xl bg-blue-50/70 p-6 dark:bg-blue-50 sm:p-10 ${flip ? 'lg:order-2' : ''}`}>
+        <GlassFrame light className={`ill-static ${flip ? 'lg:order-2' : ''}`} innerClassName="p-6 sm:p-10">
           <Art className="mx-auto max-w-[440px]" />
-        </div>
+        </GlassFrame>
         <div>
           <SectionHeading eyebrow={eyebrow} title={title} lead={lead} center={false} />
           <ul className="mt-8 space-y-4">
@@ -130,7 +123,6 @@ export function Audiences() {
     <>
       <Audience
         id="job-seekers"
-        alt
         eyebrow="For job seekers"
         title="Stand out with proof of what you can do"
         lead="Recruiters skim resumes in seconds. A verified skill profile tells them you can do the job."
@@ -190,9 +182,9 @@ const FAQS = [
 
 export function Faq() {
   return (
-    <Section id="faq" alt>
+    <Section id="faq">
       <SectionHeading eyebrow="FAQ" title="Questions, answered" />
-      <div className="mx-auto mt-12 max-w-3xl divide-y divide-slate-200 rounded-2xl border border-slate-200 bg-white dark:divide-white/10 dark:border-white/10 dark:bg-white/[0.03]">
+      <div className="neu-raised mx-auto mt-12 max-w-3xl divide-y divide-slate-300/60 rounded-3xl px-1 dark:divide-white/10">
         {FAQS.map(({ q, a }) => (
           <details key={q} className="group px-5 sm:px-6">
             <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-5 font-heading text-base font-semibold text-heading [&::-webkit-details-marker]:hidden">
@@ -210,9 +202,9 @@ export function Faq() {
 /* ───────────────────────────── Final CTA ───────────────────────────── */
 export function FinalCta() {
   return (
-    <section className="bg-section-main py-16 sm:py-24">
+    <section className="bg-neu cv-auto py-16 sm:py-24">
       <Container>
-        <div className="keep-dark relative overflow-hidden rounded-3xl bg-blue-600 px-6 py-14 text-center sm:px-12 sm:py-16">
+        <div className="keep-dark relative overflow-hidden rounded-3xl bg-blue-600 shadow-[9px_9px_20px_var(--neu-dark),-9px_-9px_20px_var(--neu-light)] px-6 py-14 text-center sm:px-12 sm:py-16">
           <div aria-hidden="true" className="pointer-events-none absolute -right-16 -top-16 h-64 w-64 rounded-full bg-white/10" />
           <div aria-hidden="true" className="pointer-events-none absolute -bottom-20 -left-10 h-56 w-56 rounded-full bg-teal-400/20" />
           <BadgeCheck className="relative mx-auto h-10 w-10 text-white" aria-hidden="true" />

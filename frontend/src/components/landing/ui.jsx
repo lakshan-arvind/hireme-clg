@@ -1,7 +1,10 @@
 import React from 'react';
 import Link from 'next/link';
 
-/** Shared building blocks for the landing page, styled for light and dark themes. */
+/**
+ * Shared building blocks for the landing page: a Soft UI (neumorphic) look on one
+ * uniform surface, glass frames for images. Styles live in index.css (.neu-*, .glass-*).
+ */
 
 export const ROUTES = {
   seekerSignup: '/auth/register/student',
@@ -13,9 +16,10 @@ export function Container({ className = '', children }) {
   return <div className={`mx-auto w-full max-w-6xl px-4 sm:px-6 lg:px-8 ${className}`}>{children}</div>;
 }
 
-export function Section({ id, alt = false, className = '', children }) {
+/** Landing section on the Soft UI surface. Below-the-fold sections skip rendering until near. */
+export function Section({ id, className = '', lazy = true, children }) {
   return (
-    <section id={id} className={`scroll-mt-20 py-16 sm:py-24 ${alt ? 'bg-section-alt' : 'bg-section-main'} ${className}`}>
+    <section id={id} className={`bg-neu scroll-mt-20 py-16 sm:py-24 ${lazy ? 'cv-auto' : ''} ${className}`}>
       <Container>{children}</Container>
     </section>
   );
@@ -34,15 +38,14 @@ export function SectionHeading({ eyebrow, title, lead, center = true }) {
 }
 
 const BUTTON_BASE =
-  'inline-flex items-center justify-center gap-2 rounded-full px-6 py-3 text-sm font-semibold transition-colors duration-200 sm:text-base focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2';
+  'inline-flex min-h-[48px] items-center justify-center gap-2 rounded-full px-6 py-3 text-sm font-semibold sm:text-base focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2';
 
 const BUTTON_VARIANTS = {
   primary:
-    'bg-blue-600 text-white shadow-sm shadow-blue-600/20 hover:bg-blue-700 focus-visible:outline-blue-600 dark:bg-blue-500 dark:hover:bg-blue-400',
-  secondary:
-    'border border-slate-300 bg-white text-slate-800 hover:border-slate-400 hover:bg-slate-50 dark:border-white/15 dark:bg-white/5 dark:text-slate-100 dark:hover:bg-white/10',
-  onBrand: 'bg-white text-blue-700 hover:bg-blue-50',
-  onBrandOutline: 'border border-white/40 text-white hover:bg-white/10',
+    'neu-primary bg-blue-600 text-white hover:bg-blue-700 focus-visible:outline-blue-600 dark:bg-blue-500 dark:hover:bg-blue-400',
+  secondary: 'neu-btn text-slate-800 focus-visible:outline-blue-600 dark:text-slate-100',
+  onBrand: 'bg-white text-blue-700 shadow-lg shadow-blue-900/20 transition-colors hover:bg-blue-50',
+  onBrandOutline: 'border border-white/50 text-white transition-colors hover:bg-white/10',
 };
 
 export function ButtonLink({ href, variant = 'primary', className = '', children, ...rest }) {
@@ -53,17 +56,30 @@ export function ButtonLink({ href, variant = 'primary', className = '', children
   );
 }
 
-const TILE = {
-  blue: 'bg-blue-100 text-blue-700 dark:bg-blue-500/15 dark:text-blue-300',
-  teal: 'bg-teal-100 text-teal-700 dark:bg-teal-500/15 dark:text-teal-300',
-  orange: 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300',
-  rose: 'bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300',
+const TONE = {
+  blue: 'text-blue-600 dark:text-blue-300',
+  teal: 'text-teal-600 dark:text-teal-300',
+  orange: 'text-amber-600 dark:text-amber-300',
+  rose: 'text-rose-600 dark:text-rose-300',
 };
 
+/** Coloured icon sitting in a pressed-in (inset) Soft UI well. */
 export function IconTile({ icon: Icon, tone = 'blue', className = '' }) {
   return (
-    <span className={`inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${TILE[tone]} ${className}`}>
+    <span className={`neu-inset inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl ${TONE[tone]} ${className}`}>
       <Icon className="h-5 w-5" aria-hidden="true" />
     </span>
+  );
+}
+
+/**
+ * Frosted-glass frame for an illustration, over soft colour glows.
+ * light=true keeps the glass light in both themes (for the light-only scenes).
+ */
+export function GlassFrame({ light = false, className = '', innerClassName = '', children }) {
+  return (
+    <div className={`glass-stage ${className}`}>
+      <div className={`${light ? 'glass-frame-light' : 'glass-frame'} rounded-3xl ${innerClassName}`}>{children}</div>
+    </div>
   );
 }

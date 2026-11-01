@@ -4,7 +4,7 @@ import type React from 'react';
 import '../index.css';
 import Providers from './providers';
 import { themeBootScript } from '../context/ThemeContext';
-import { introBootScript } from '../components/landing/introBoot';
+import { introBootScript, liteBootScript } from '../components/landing/introBoot';
 
 // One typeface across the site, self-hosted by next/font (no layout shift, no
 // runtime request to Google). Weights: 400 body, 500 UI, 600 titles, 700+ display.
@@ -29,7 +29,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    // Boot scripts set the theme / intro classes before hydration, hence suppressHydrationWarning.
+    // Boot scripts set the theme / intro / lite classes before hydration, hence suppressHydrationWarning.
     <html
       lang="en"
       className={`dark scroll-smooth ${poppins.variable} ${mono.variable}`}
@@ -38,6 +38,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeBootScript }} />
         <script dangerouslySetInnerHTML={{ __html: introBootScript }} />
+        <script dangerouslySetInnerHTML={{ __html: liteBootScript }} />
       </head>
       <body className="bg-section-main text-slate-900 dark:text-slate-100 font-sans antialiased overflow-x-hidden min-h-screen">
         <Providers>{children}</Providers>

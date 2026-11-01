@@ -49,18 +49,6 @@ export const scaleIn = {
   transition: { duration: 0.32, ease: easeSmooth },
 };
 
-export const fadeInView = {
-  initial: { opacity: 0, y: 24 },
-  whileInView: { opacity: 1, y: 0 },
-  viewport: { once: true, margin: '-40px' },
-  transition: { duration: 0.45, ease: easeSmooth },
-};
-
-export const fadeInViewReduced = {
-  initial: { opacity: 1, y: 0 },
-  whileInView: { opacity: 1, y: 0 },
-};
-
 export const modalBackdrop = {
   initial: { opacity: 0 },
   animate: { opacity: 1 },

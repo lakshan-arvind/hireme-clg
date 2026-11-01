@@ -105,7 +105,7 @@ export default function IntroSplash() {
     <div className="intro-overlay fixed inset-0 z-[100]" role="status" aria-live="polite" aria-busy={!moving}>
       <motion.div
         aria-hidden="true"
-        className="absolute inset-0 bg-section-main"
+        className="bg-neu absolute inset-0"
         initial={false}
         animate={{ opacity: moving ? 0 : 1 }}
         // Hold the backdrop until the logo is half-way, so it glides over a clean

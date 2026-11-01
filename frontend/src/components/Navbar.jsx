@@ -28,7 +28,7 @@ export default function Navbar({ theme, onToggleTheme }) {
     <header
       className={`fixed inset-x-0 top-0 z-50 transition-all duration-300 ${
         scrolled || open
-          ? 'border-b border-slate-200/80 bg-white/90 shadow-sm backdrop-blur-xl dark:border-white/10 dark:bg-[#080A10]/90'
+          ? 'bg-neu shadow-[0_6px_16px_var(--neu-dark)]'
           : 'bg-transparent'
       }`}
     >
