@@ -159,11 +159,11 @@ export default function Resume() {
             Upload your PDF resume — the backend AI parser extracts sections, skills, and ATS score.
           </p>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2 sm:gap-3 w-full md:w-auto">
           <button
             onClick={handleReAnalyze}
             disabled={isAnalyzing || !filePreviewUrl}
-            className="flex items-center gap-2 px-4 py-2 rounded-xl bg-blue-500/10 text-blue-500 hover:bg-blue-500/20 font-semibold text-sm transition-all disabled:opacity-50"
+            className="whitespace-nowrap flex items-center gap-2 px-4 py-2 rounded-xl bg-blue-500/10 text-blue-500 hover:bg-blue-500/20 font-semibold text-sm transition-all disabled:opacity-50"
           >
             <RefreshCw className={`w-4 h-4 ${isAnalyzing ? 'animate-spin' : ''}`} />
             {isAnalyzing ? 'Analyzing ATS...' : 'Re-check ATS Score'}
@@ -173,7 +173,7 @@ export default function Resume() {
               <button
                 type="button"
                 onClick={() => setShowPdfPreview(true)}
-                className="flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-100 dark:bg-white/10 text-heading font-semibold text-sm transition-all border border-slate-200 dark:border-white/10"
+                className="whitespace-nowrap flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-100 dark:bg-white/10 text-heading font-semibold text-sm transition-all border border-slate-200 dark:border-white/10"
               >
                 <Eye className="w-4 h-4" />
                 Preview PDF
@@ -181,7 +181,7 @@ export default function Resume() {
               <a
                 href={fileDownloadUrl || filePreviewUrl}
                 download={uploadedFileName || 'resume'}
-                className="flex items-center gap-2 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold text-sm transition-all shadow-lg shadow-blue-500/20"
+                className="whitespace-nowrap flex items-center gap-2 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold text-sm transition-all shadow-lg shadow-blue-500/20"
               >
                 <Download className="w-4 h-4" />
                 Download

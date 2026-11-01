@@ -290,7 +290,7 @@ export default function LoginPage({ theme, onToggleTheme }) {
                               }`}
                             >
                               <RoleIcon className={`w-4 h-4 shrink-0 ${active ? 'text-blue-500' : ''}`} />
-                              <span className="truncate">{opt.label}</span>
+                              <span className="min-w-0 text-left leading-tight">{opt.label}</span>
                             </button>
                           );
                         })}

@@ -152,7 +152,7 @@ export default function HeroSection() {
               />
             </div>
 
-            <FloatingCard className="-left-4 sm:-left-10 bottom-[2%] w-52" delay={0.6}>
+            <FloatingCard className="-left-2 sm:-left-10 -bottom-6 sm:bottom-[2%] w-44 sm:w-52" delay={0.6}>
               <div className="flex items-center gap-2 mb-2">
                 <span className="icon-tile icon-tile-blue w-7 h-7 rounded-lg"><Target className="w-3.5 h-3.5" /></span>
                 <span className="text-xs font-bold text-heading">Skill match</span>
@@ -173,7 +173,8 @@ export default function HeroSection() {
               ))}
             </FloatingCard>
 
-            <FloatingCard className="-right-3 sm:-right-8 bottom-[40%] w-48" delay={0.85} drift={8}>
+            {/* Hidden on phones, where it would cover most of the collage. */}
+            <FloatingCard className="hidden sm:block -right-8 bottom-[40%] w-48" delay={0.85} drift={8}>
               <div className="flex items-center gap-2.5">
                 <span className="icon-tile icon-tile-red w-9 h-9"><Brain className="w-4 h-4" /></span>
                 <div>
@@ -183,7 +184,7 @@ export default function HeroSection() {
               </div>
             </FloatingCard>
 
-            <FloatingCard className="-right-3 sm:-right-6 -top-6 w-56" delay={1.05} drift={6}>
+            <FloatingCard className="-right-1 sm:-right-6 -top-6 w-52 sm:w-56" delay={1.05} drift={6}>
               <div className="flex items-center gap-2.5">
                 <span className="icon-tile icon-tile-green w-9 h-9"><Sparkles className="w-4 h-4" /></span>
                 <div className="min-w-0">
