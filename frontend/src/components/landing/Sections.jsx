@@ -3,9 +3,9 @@ import {
   ArrowRight, BadgeCheck, Briefcase, CheckCircle2, ChevronDown, Code2, FileSearch, Mic, Route, Target,
 } from 'lucide-react';
 import {
-  AssessmentIllustration, EmployerIllustration, JobSeekerIllustration, MatchIllustration, SkillGapIllustration,
-  UploadIllustration,
+  AssessmentIllustration, MatchIllustration, SkillGapIllustration, UploadIllustration,
 } from './Illustrations';
+import { EmployerScene, JobSeekerScene } from './Scenes';
 import { ButtonLink, Container, IconTile, ROUTES, Section, SectionHeading } from './ui';
 
 
@@ -142,7 +142,7 @@ export function Audiences() {
         ]}
         cta="Create your free profile"
         href={ROUTES.seekerSignup}
-        Art={JobSeekerIllustration}
+        Art={JobSeekerScene}
       />
       <Audience
         id="employers"
@@ -158,7 +158,7 @@ export function Audiences() {
         ]}
         cta="Start hiring"
         href={ROUTES.employerSignup}
-        Art={EmployerIllustration}
+        Art={EmployerScene}
       />
     </>
   );

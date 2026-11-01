@@ -46,6 +46,22 @@
     --ill-orange: #F59E0B;
     --ill-paper: #FFFFFF;
     --ill-on-color: #FFFFFF;
+
+    /* Character scenes (components/landing/Scenes.jsx) */
+    --sc-skin: #F7C9A9;
+    --sc-skin-shade: #E9A985;
+    --sc-hair: #1B2559;
+    --sc-navy: #1E3A8A;
+    --sc-shirt: #2563EB;
+    --sc-shirt-dark: #1D4ED8;
+    --sc-desk: #A9C4F8;
+    --sc-desk-dark: #6B93EA;
+    --sc-green: #22C55E;
+    --sc-leaf: #DCE7FD;
+    --sc-ring: #C7D7FB;
+    --sc-ground: #E3ECFD;
+    --sc-face: #13204F;
+    --sc-backdrop: #EEF3FE;
   }
 
   html.dark,
@@ -83,6 +99,21 @@
     --ill-orange: #FBBF24;
     --ill-paper: #0F172A;
     --ill-on-color: #FFFFFF;
+
+    --sc-skin: #F2C2A1;
+    --sc-skin-shade: #D99A78;
+    --sc-hair: #34489A;
+    --sc-navy: #3D5CC2;
+    --sc-shirt: #3B82F6;
+    --sc-shirt-dark: #2563EB;
+    --sc-desk: #36508F;
+    --sc-desk-dark: #4C6BC4;
+    --sc-green: #34D399;
+    --sc-leaf: #1A2540;
+    --sc-ring: #2E3F63;
+    --sc-ground: #141C2E;
+    --sc-face: #0A1030;
+    --sc-backdrop: #111A2C;
   }
 
   html {

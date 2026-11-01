@@ -1,7 +1,7 @@
 import React from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { ArrowRight, BadgeCheck, Briefcase, CheckCircle2, ClipboardCheck, FileSearch, Target } from 'lucide-react';
-import { HeroIllustration } from './Illustrations';
+import { HeroScene } from './Scenes';
 import { ButtonLink, Container, IconTile, ROUTES } from './ui';
 
 const TRUST = ['Free for job seekers', 'No credit card required', 'Results you can share'];
@@ -83,9 +83,9 @@ export default function Hero() {
             initial={reduced ? false : { opacity: 0, scale: 0.97 }}
             animate={{ opacity: 1, scale: 1 }}
             transition={{ duration: 0.8, delay: 0.15, ease: [0.22, 1, 0.36, 1] }}
-            className="mx-auto w-full max-w-[560px]"
+            className="mx-auto w-full max-w-[600px]"
           >
-            <HeroIllustration />
+            <HeroScene />
           </motion.div>
         </div>
 
