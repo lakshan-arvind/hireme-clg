@@ -17,6 +17,10 @@ const EXPIRES_KEY = config.expiresAtStorageKey;
 const USER_KEY = config.userStorageKey;
 const SESSION_KEYS = [TOKEN_KEY, REFRESH_KEY, EXPIRES_KEY, USER_KEY];
 
+// Latest tokens of each Supabase session, shared by every tab using that session.
+const LATEST_PREFIX = 'hireme_session_latest:';
+const LATEST_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+
 const hasWindow = () => typeof window !== 'undefined';
 
 function safeGet(storageName, key) {
@@ -70,9 +74,76 @@ export function getStoredUserRaw() {
   return safeGet('sessionStorage', USER_KEY);
 }
 
+/**
+ * The Supabase session id (`session_id` claim) of an access token, or null.
+ * Tabs whose tokens carry the same id share one server session: a new tab that
+ * adopted the remembered login, or a duplicated tab (which copies sessionStorage).
+ */
+export function sessionIdOf(token) {
+  if (!token || typeof token !== 'string') return null;
+  try {
+    const part = token.split('.')[1];
+    if (!part) return null;
+    const payload = JSON.parse(atob(part.replace(/-/g, '+').replace(/_/g, '/')));
+    return typeof payload.session_id === 'string' ? payload.session_id : null;
+  } catch {
+    return null;
+  }
+}
+
+/** True when this tab's login is the remembered one (same session, or same token offline). */
 function isRememberedSession() {
   const token = safeGet('sessionStorage', TOKEN_KEY);
-  return Boolean(token && safeGet('localStorage', TOKEN_KEY) === token);
+  const remembered = safeGet('localStorage', TOKEN_KEY);
+  if (!token || !remembered) return false;
+  if (token === remembered) return true;
+  const sid = sessionIdOf(token);
+  return Boolean(sid && sid === sessionIdOf(remembered));
+}
+
+/** Latest tokens another tab obtained for this session, if any. */
+export function readLatestTokens(sessionId) {
+  if (!sessionId) return null;
+  try {
+    const raw = safeGet('localStorage', LATEST_PREFIX + sessionId);
+    const latest = raw ? JSON.parse(raw) : null;
+    return latest?.token && latest?.refreshToken ? latest : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Record freshly rotated tokens so other tabs on the same session follow along. */
+function publishLatestTokens({ token, refreshToken, expiresAt }) {
+  const sid = sessionIdOf(token);
+  if (!sid || !refreshToken || !hasWindow()) return;
+  const now = Date.now();
+  safeSet('localStorage', LATEST_PREFIX + sid, JSON.stringify({ token, refreshToken, expiresAt, at: now }));
+  try {
+    for (let i = window.localStorage.length - 1; i >= 0; i -= 1) {
+      const key = window.localStorage.key(i);
+      if (!key || !key.startsWith(LATEST_PREFIX)) continue;
+      const at = Number(JSON.parse(window.localStorage.getItem(key) || '{}').at) || 0;
+      if (now - at > LATEST_MAX_AGE_MS) window.localStorage.removeItem(key);
+    }
+  } catch { /* storage unavailable */ }
+}
+
+/**
+ * Put rotated tokens into this tab (and the remembered copy if it is the same login).
+ * @param {{ token: string, refreshToken?: string|null, expiresAt?: number|null }} tokens
+ */
+export function adoptTokens({ token, refreshToken, expiresAt }) {
+  const remembered = isRememberedSession();
+  const values = {
+    [TOKEN_KEY]: token,
+    [REFRESH_KEY]: refreshToken || getRefreshToken(),
+    [EXPIRES_KEY]: expiresAt ? String(expiresAt) : null,
+  };
+  Object.entries(values).forEach(([key, value]) => {
+    safeSet('sessionStorage', key, value);
+    if (remembered) safeSet('localStorage', key, value);
+  });
 }
 
 /**
@@ -92,18 +163,15 @@ export function saveSession({ token, refreshToken = null, expiresIn = null, user
   }
 }
 
-/** Swap in refreshed tokens, keeping the remembered copy in sync. */
+/** Swap in refreshed tokens and share them with other tabs on the same session. */
 export function saveRefreshedTokens({ token, refreshToken, expiresIn }) {
-  const remembered = isRememberedSession();
-  const values = {
-    [TOKEN_KEY]: token,
-    [REFRESH_KEY]: refreshToken || getRefreshToken(),
-    [EXPIRES_KEY]: expiresIn ? String(Date.now() + Number(expiresIn) * 1000) : null,
+  const tokens = {
+    token,
+    refreshToken: refreshToken || getRefreshToken(),
+    expiresAt: expiresIn ? Date.now() + Number(expiresIn) * 1000 : null,
   };
-  Object.entries(values).forEach(([key, value]) => {
-    safeSet('sessionStorage', key, value);
-    if (remembered) safeSet('localStorage', key, value);
-  });
+  adoptTokens(tokens);
+  publishLatestTokens(tokens);
 }
 
 /** Update the cached user for this tab (and the remembered copy if it is the same login). */
@@ -117,10 +185,19 @@ export function saveStoredUser(user) {
 /** Sign this tab out. Forgets the remembered login only if it is this tab's login. */
 export function clearSession() {
   const token = safeGet('sessionStorage', TOKEN_KEY);
-  if (!token || safeGet('localStorage', TOKEN_KEY) === token) {
+  if (!token || isRememberedSession()) {
     SESSION_KEYS.forEach((key) => safeRemove('localStorage', key));
   }
   SESSION_KEYS.forEach((key) => safeRemove('sessionStorage', key));
+}
+
+/** This tab's signed-in user id, for keying per-user browser preferences. */
+export function currentUserId() {
+  try {
+    return JSON.parse(getStoredUserRaw() || 'null')?.id || 'guest';
+  } catch {
+    return 'guest';
+  }
 }
 
 export function authHeader() {

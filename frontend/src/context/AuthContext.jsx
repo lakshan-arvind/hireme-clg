@@ -14,11 +14,25 @@ import {
 import { dispatchAuthSessionChanged, AUTH_SESSION_CHANGED_EVENT } from '../services/authSessionEvents';
 import { logAuditEvent, AuditActions } from '../services/auditService';
 import {
-  getAuthToken, getRefreshToken, getStoredUserRaw, saveSession, saveStoredUser, clearSession,
+  getAuthToken, getRefreshToken, getStoredUserRaw, saveSession, saveStoredUser, clearSession, sessionIdOf,
 } from '../services/authStorage';
+import { startSessionPresence, isSessionUsedByOtherTab } from '../services/sessionPresence';
 import { isPortalRole } from '../services/roles';
 
 const AuthContext = createContext(null);
+
+/**
+ * End this tab's server session, unless another open tab is signed in with the
+ * very same session (adopted "Remember me" login or a duplicated tab): revoking
+ * it would sign that tab out as well.
+ */
+function endServerSession() {
+  const token = getAuthToken();
+  if (!token) return;
+  isSessionUsedByOtherTab(sessionIdOf(token)).then((shared) => {
+    if (!shared) logoutApi(token);
+  });
+}
 
 function tokenExpired(token) {
   try {
@@ -107,6 +121,9 @@ export function AuthProvider({ children }) {
     return () => { cancelled = true; };
   }, [updateStoredUser]);
 
+  // Tell other tabs when they ask whether this tab still uses a session.
+  useEffect(() => startSessionPresence(), []);
+
   useEffect(() => {
     // Sessions are per tab: signing in or out on another tab must not change
     // who is signed in here, so there is deliberately no 'storage' listener.
@@ -150,7 +167,7 @@ export function AuthProvider({ children }) {
     if (user) {
       logAuditEvent({ user: user.name, role: user.role, action: AuditActions.LOGOUT, entity: 'Session', status: 'Success' });
     }
-    if (getAuthToken()) logoutApi();
+    endServerSession();
     setUser(null);
     clearSession();
     dispatchAuthSessionChanged();
@@ -158,7 +175,7 @@ export function AuthProvider({ children }) {
 
   /** Switching portals signs this tab out so the other role can sign in. */
   const prepareRoleSwitch = useCallback(() => {
-    if (getAuthToken()) logoutApi();
+    endServerSession();
     setUser(null);
     clearSession();
     dispatchAuthSessionChanged();

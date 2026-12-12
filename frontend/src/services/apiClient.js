@@ -8,6 +8,7 @@
 import config from '../config/env';
 import {
   getAuthToken, getRefreshToken, getTokenExpiresAt, saveRefreshedTokens, saveStoredUser,
+  sessionIdOf, readLatestTokens, adoptTokens,
 } from './authStorage';
 import { dispatchAuthForbidden } from './authSessionEvents';
 
@@ -28,33 +29,57 @@ function apiUrl(path, query) {
   return `${config.apiBaseUrl}${path.startsWith('/') ? path : `/${path}`}${qs}`;
 }
 
-/** Exchange the refresh token for a new session (one request at a time per tab). */
+/**
+ * Run `fn` while holding a lock shared by every tab of this browser that uses the
+ * same Supabase session, so only one of them rotates the refresh token at a time.
+ */
+function withSessionLock(sessionId, fn) {
+  if (sessionId && typeof navigator !== 'undefined' && navigator.locks?.request) {
+    return navigator.locks.request(`hireme-auth-refresh:${sessionId}`, fn);
+  }
+  return fn();
+}
+
+/**
+ * Exchange the refresh token for a new session (one request at a time per tab).
+ *
+ * Supabase refresh tokens are single-use: if two tabs share a session (a tab that
+ * adopted the remembered login, or a duplicated tab) and both refreshed with the
+ * same token, Supabase would treat it as token reuse and revoke the session in
+ * every tab. So refreshes are serialised across tabs, and a tab first adopts the
+ * tokens another tab already rotated to.
+ */
 async function refreshAccessToken() {
-  const refreshToken = getRefreshToken();
-  if (!refreshToken) return null;
+  if (!getRefreshToken()) return null;
   if (!refreshInFlight) {
-    refreshInFlight = (async () => {
-      try {
-        const response = await fetch(apiUrl('/auth/refresh'), {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ refresh_token: refreshToken }),
-        });
-        if (!response.ok) return null;
-        const data = await response.json();
-        saveRefreshedTokens({
-          token: data.access_token,
-          refreshToken: data.refresh_token,
-          expiresIn: data.expires_in,
-        });
-        if (data.user) saveStoredUser(data.user);
-        return data.access_token;
-      } catch {
-        return null;
-      } finally {
-        setTimeout(() => { refreshInFlight = null; }, 0);
+    refreshInFlight = withSessionLock(sessionIdOf(getAuthToken()), async () => {
+      const latest = readLatestTokens(sessionIdOf(getAuthToken()));
+      if (
+        latest
+        && latest.refreshToken !== getRefreshToken()
+        && (!latest.expiresAt || latest.expiresAt - Date.now() > REFRESH_MARGIN_MS)
+      ) {
+        adoptTokens(latest);
+        return latest.token;
       }
-    })();
+
+      const response = await fetch(apiUrl('/auth/refresh'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ refresh_token: getRefreshToken() }),
+      });
+      if (!response.ok) return null;
+      const data = await response.json();
+      saveRefreshedTokens({
+        token: data.access_token,
+        refreshToken: data.refresh_token,
+        expiresIn: data.expires_in,
+      });
+      if (data.user) saveStoredUser(data.user);
+      return data.access_token;
+    })
+      .catch(() => null)
+      .finally(() => { setTimeout(() => { refreshInFlight = null; }, 0); });
   }
   return refreshInFlight;
 }

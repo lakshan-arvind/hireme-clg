@@ -6,17 +6,19 @@ import {
 import { searchOpportunities, getFilterOptions, ENTITY_TYPES } from '../../../services/searchService';
 import { applyToOpportunity } from '../../../services/activityService';
 import { useDebouncedValue } from '../../../hooks/useDebouncedValue';
+import { currentUserId } from '../../../services/authStorage';
 
-const SAVED_KEY = 'hireme_saved_opportunities';
+// Per user, so two accounts signed in on different tabs keep separate lists.
+const savedKey = () => `hireme_saved_opportunities_${currentUserId()}`;
 
 function getSavedIds() {
-  try { return JSON.parse(localStorage.getItem(SAVED_KEY) || '[]'); } catch { return []; }
+  try { return JSON.parse(localStorage.getItem(savedKey()) || '[]'); } catch { return []; }
 }
 
 function toggleSaved(id) {
   const ids = getSavedIds();
   const next = ids.includes(id) ? ids.filter((i) => i !== id) : [...ids, id];
-  localStorage.setItem(SAVED_KEY, JSON.stringify(next));
+  localStorage.setItem(savedKey(), JSON.stringify(next));
   return next;
 }
 

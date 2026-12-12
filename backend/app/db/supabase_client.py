@@ -185,9 +185,13 @@ class SupabaseClient:
         )
 
     async def sign_out(self, access_token: str) -> None:
+        # scope=local ends only this session. GoTrue's default ("global") would
+        # revoke every session of the user, signing them out of all other tabs
+        # and devices too.
         await self._request(
             "POST",
             f"{self.base_url}/auth/v1/logout",
+            params={"scope": "local"},
             headers={"apikey": self._anon_key(), "Authorization": f"Bearer {access_token}"},
         )
 

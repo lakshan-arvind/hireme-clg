@@ -21,8 +21,10 @@ import {
   ASSESSMENTS,
 } from '../data/studentMockData';
 import { logAuditEvent, AuditActions } from './auditService';
+import { currentUserId } from './authStorage';
 
-const PRIVACY_KEY = 'hireme_portfolio_privacy';
+// Per user, so two accounts signed in on different tabs keep separate settings.
+const privacyKey = () => `hireme_portfolio_privacy_${currentUserId()}`;
 const portfolioProfileKey = (userId) => `hireme_portfolio_profile_${userId || 'guest'}`;
 
 export function getPortfolioProfileOverrides(userId) {
@@ -77,7 +79,7 @@ function getVerifiedSkills(skills) {
 /** Get portfolio privacy settings (persisted in localStorage) */
 export function getPortfolioPrivacy() {
   try {
-    const stored = localStorage.getItem(PRIVACY_KEY);
+    const stored = localStorage.getItem(privacyKey());
     if (stored) return { ...PORTFOLIO_PRIVACY_DEFAULT, ...JSON.parse(stored) };
   } catch { /* ignore */ }
   return { ...PORTFOLIO_PRIVACY_DEFAULT };
@@ -85,7 +87,7 @@ export function getPortfolioPrivacy() {
 
 export function savePortfolioPrivacy(settings) {
   const merged = { ...getPortfolioPrivacy(), ...settings };
-  localStorage.setItem(PRIVACY_KEY, JSON.stringify(merged));
+  localStorage.setItem(privacyKey(), JSON.stringify(merged));
   return merged;
 }
 

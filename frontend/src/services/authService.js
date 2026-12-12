@@ -52,9 +52,17 @@ export async function registerApi(payload) {
   return toSession(data);
 }
 
-export async function logoutApi() {
+/**
+ * End a session on the server. Pass `token` when this tab's storage may already
+ * be cleared by the time the request is sent.
+ */
+export async function logoutApi(token) {
   try {
-    await apiRequest('/auth/logout', { method: 'POST', skipRefresh: true });
+    await apiRequest('/auth/logout', {
+      method: 'POST',
+      skipRefresh: true,
+      ...(token ? { headers: { Authorization: `Bearer ${token}` } } : {}),
+    });
   } catch {
     /* already signed out server-side */
   }
