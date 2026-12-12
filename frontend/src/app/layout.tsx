@@ -2,6 +2,8 @@ import type { Metadata, Viewport } from 'next';
 import { JetBrains_Mono, Poppins } from 'next/font/google';
 import type React from 'react';
 import '../index.css';
+// Soft UI (neumorphism) design for the landing page and the portals. Must load after index.css.
+import '../styles/soft-ui.css';
 import Providers from './providers';
 import { themeBootScript } from '../context/ThemeContext';
 import { introBootScript, liteBootScript } from '../components/landing/introBoot';

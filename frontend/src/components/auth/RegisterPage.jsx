@@ -14,6 +14,7 @@ import { useAuth } from '../../context/AuthContext';
 import { getDashboardPath, getRoleMeta, isPortalRole } from '../../services/roles';
 import { validateEmail, validatePassword, validateRequired, validateUrl } from '../../utils/validation';
 import MotionAuthCard from '../ui/MotionAuthCard';
+import { SOFT_UI } from '../../styles/designMode';
 
 const MIN_PASSWORD = 8;
 const ROLE_ICONS = { student: GraduationCap, company: Building2 };
@@ -108,7 +109,7 @@ export default function RegisterPage({ theme, onToggleTheme }) {
   };
 
   return (
-    <div className="min-h-screen bg-section-main flex flex-col relative overflow-hidden">
+    <div className={`${SOFT_UI} min-h-screen bg-section-main flex flex-col relative overflow-hidden`}>
       <div className={`absolute top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[400px] rounded-full blur-[120px] pointer-events-none opacity-20 bg-gradient-to-r ${roleData.gradient}`} />
 
       <header className="relative z-10 flex items-center justify-between px-6 py-5 max-w-7xl mx-auto w-full">

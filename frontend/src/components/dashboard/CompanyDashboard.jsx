@@ -28,6 +28,7 @@ import CandidateDetailModal from './company/CandidateDetailModal';
 import { updateApplicationStage } from '../../services/applicationService';
 import { isMockMode } from '../../services/apiClient';
 import { PORTAL_SWITCH_OPTIONS } from '../../utils/portalSwitchRoles';
+import { SOFT_UI } from '../../styles/designMode';
 
 const GROUP_ACCENTS = ['blue', 'red', 'green', 'amber'];
 
@@ -102,7 +103,7 @@ export default function CompanyDashboard({ theme, onToggleTheme }) {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex transition-colors duration-300">
+    <div className={`${SOFT_UI} min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex transition-colors duration-300`}>
       {/* ── Sidebar Desktop ────────────────────────────────────────── */}
       <aside className="hidden lg:flex flex-col w-64 border-r border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shrink-0 sticky top-0 h-screen z-30">
         {/* Brand Header */}

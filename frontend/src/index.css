@@ -38,11 +38,6 @@
     --ink: #0F172A;
     --ink-contrast: #FFFFFF;
 
-    /* Soft UI (neumorphism) surface for the landing page */
-    --neu-bg: #E8EDF4;
-    --neu-light: rgba(255, 255, 255, 0.95);
-    --neu-dark: rgba(150, 166, 190, 0.55);
-
     /* Line-art illustrations (components/landing/Illustrations.jsx) */
     --ill-ink: #1E3A8A;
     --ill-blue: #2563EB;
@@ -96,10 +91,6 @@
     --brand-gradient-soft: linear-gradient(135deg, rgba(244,63,94,0.14), rgba(16,185,129,0.10) 50%, rgba(59,130,246,0.16));
     --ink: #F8FAFC;
     --ink-contrast: #0F172A;
-
-    --neu-bg: #161B26;
-    --neu-light: rgba(255, 255, 255, 0.05);
-    --neu-dark: rgba(0, 0, 0, 0.6);
 
     --ill-ink: #93C5FD;
     --ill-blue: #3B82F6;
@@ -418,15 +409,7 @@
   .icon-tile-amber { background: rgb(245 158 11 / 0.14); color: rgb(var(--c-amber-text)); }
 }
 
-/* ══════════════════════════════════════════════════════════════
-   GLOBAL SCROLLBAR
-══════════════════════════════════════════════════════════════ */
-::-webkit-scrollbar { width: 6px; height: 6px; }
-::-webkit-scrollbar-track { background: rgb(var(--surface-page)); }
-::-webkit-scrollbar-thumb {
-  background: linear-gradient(180deg, #F43F5E, #10B981, #3B82F6);
-  border-radius: 99px;
-}
+/* Scrollbar and the Soft UI (neumorphism) design: src/styles/soft-ui.css */
 
 /* ══════════════════════════════════════════════════════════════
    BACKGROUND PATTERNS
@@ -626,114 +609,4 @@ html.light .orb { opacity: 0.55 !important; }
     --sc-face: #13204F;
     --sc-backdrop: #EEF3FE;
   }
-}
-
-/* ══════════════════════════════════════════════════════════════
-   SOFT UI + GLASS (landing page)
-   Soft UI: one uniform surface; elements are raised or pressed with a
-   light shadow (top-left) and a dark shadow (bottom-right).
-   Glass: frosted panels over static colour glows, used only around images.
-   html.lite (set before paint on low-end devices / Data Saver) and
-   prefers-reduced-transparency drop the costly blur.
-══════════════════════════════════════════════════════════════ */
-@layer components {
-  .bg-neu { background-color: var(--neu-bg); }
-
-  .neu-raised {
-    background-color: var(--neu-bg);
-    box-shadow: 9px 9px 20px var(--neu-dark), -9px -9px 20px var(--neu-light);
-  }
-  .neu-raised-sm {
-    background-color: var(--neu-bg);
-    box-shadow: 4px 4px 10px var(--neu-dark), -4px -4px 10px var(--neu-light);
-  }
-  .neu-inset {
-    background-color: var(--neu-bg);
-    box-shadow: inset 4px 4px 9px var(--neu-dark), inset -4px -4px 9px var(--neu-light);
-  }
-  /* Pressable soft button: raised at rest, pressed in while clicked. */
-  .neu-btn {
-    background-color: var(--neu-bg);
-    box-shadow: 5px 5px 12px var(--neu-dark), -5px -5px 12px var(--neu-light);
-    transition: box-shadow 0.15s ease, transform 0.15s ease;
-  }
-  .neu-btn:hover { transform: translateY(-1px); }
-  .neu-btn:active {
-    transform: none;
-    box-shadow: inset 4px 4px 9px var(--neu-dark), inset -4px -4px 9px var(--neu-light);
-  }
-  /* Solid brand button with a soft drop shadow on the Soft UI surface. */
-  .neu-primary {
-    box-shadow: 6px 6px 14px var(--neu-dark), -5px -5px 12px var(--neu-light);
-    transition: background-color 0.15s ease, transform 0.15s ease;
-  }
-  .neu-primary:hover { transform: translateY(-1px); }
-  .neu-primary:active { transform: translateY(1px); }
-
-  /* Static colour glows that the glass blurs. Plain gradients: cheap to paint. */
-  .glass-stage { position: relative; isolation: isolate; }
-  .glass-stage::before,
-  .glass-stage::after {
-    content: '';
-    position: absolute;
-    z-index: -1;
-    border-radius: 9999px;
-    pointer-events: none;
-  }
-  .glass-stage::before {
-    width: 55%; height: 60%; left: -4%; top: -6%;
-    background: radial-gradient(circle, rgba(59, 130, 246, 0.55), transparent 70%);
-  }
-  .glass-stage::after {
-    width: 50%; height: 55%; right: -4%; bottom: -8%;
-    background: radial-gradient(circle, rgba(20, 184, 166, 0.45), transparent 70%);
-  }
-
-  /* Frosted glass that follows the theme. */
-  .glass-frame {
-    background-color: rgba(255, 255, 255, 0.5);
-    border: 1px solid rgba(255, 255, 255, 0.75);
-    box-shadow: 0 8px 28px rgba(30, 58, 138, 0.12);
-    -webkit-backdrop-filter: blur(14px) saturate(140%);
-    backdrop-filter: blur(14px) saturate(140%);
-  }
-  html.dark .glass-frame {
-    background-color: rgba(255, 255, 255, 0.06);
-    border-color: rgba(255, 255, 255, 0.12);
-    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35);
-  }
-  /* Frosted glass that stays light in both themes (for the light-only scenes). */
-  .glass-frame-light {
-    background-color: rgba(255, 255, 255, 0.6);
-    border: 1px solid rgba(255, 255, 255, 0.8);
-    box-shadow: 0 10px 32px rgba(30, 58, 138, 0.14);
-    -webkit-backdrop-filter: blur(14px) saturate(140%);
-    backdrop-filter: blur(14px) saturate(140%);
-  }
-
-  /* On the dark page, keep the light glass bright so the light-only scenes don't turn grey. */
-  html.dark .glass-frame-light {
-    background-color: rgba(241, 245, 252, 0.9);
-    border-color: rgba(255, 255, 255, 0.35);
-    box-shadow: 0 10px 32px rgba(0, 0, 0, 0.4);
-  }
-
-  html.lite .glass-frame,
-  html.lite .glass-frame-light {
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-    background-color: rgba(255, 255, 255, 0.86);
-  }
-  html.lite.dark .glass-frame { background-color: rgba(30, 37, 52, 0.92); }
-  @media (prefers-reduced-transparency: reduce) {
-    .glass-frame, .glass-frame-light {
-      -webkit-backdrop-filter: none;
-      backdrop-filter: none;
-      background-color: rgba(255, 255, 255, 0.9);
-    }
-    html.dark .glass-frame { background-color: rgba(30, 37, 52, 0.95); }
-  }
-
-  /* Skip rendering work for sections far below the fold. */
-  .cv-auto { content-visibility: auto; contain-intrinsic-size: auto 900px; }
 }

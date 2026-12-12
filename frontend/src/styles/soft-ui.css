@@ -1,0 +1,327 @@
+/* ══════════════════════════════════════════════════════════════
+   HIREME — SOFT UI (NEUMORPHISM) DESIGN
+   One stylesheet for the landing-page look and for every portal that
+   adopts it. Imported once, after index.css, in src/app/layout.tsx.
+
+   1. Tokens          — surface + light/dark shadow colours, per theme
+   2. Landing classes — .bg-neu, .neu-*, .glass-* (used by components/landing)
+   3. Portal layer    — everything inside a `.soft-ui` element (student and
+                        company portals, sign-in / register) is restyled to the
+                        same uniform surface, raised cards, pressed-in inputs,
+                        blue pill buttons and font weights as the landing page.
+   4. Scrollbar       — plain black (light theme) / white (dark theme)
+
+   Turning the portal layer off: set SOFT_UI to '' in src/styles/designMode.js.
+   Plain CSS on purpose (no Tailwind @layer): it loads after Tailwind, so equal
+   specificity resolves in favour of these rules.
+══════════════════════════════════════════════════════════════ */
+
+/* ── 1. Tokens ────────────────────────────────────────────── */
+:root,
+html.light {
+  --neu-bg: #E8EDF4;                       /* the one surface colour */
+  --neu-light: rgba(255, 255, 255, 0.95);  /* top-left highlight */
+  --neu-dark: rgba(150, 166, 190, 0.55);   /* bottom-right shade */
+  --neu-well: #DEE4ED;                     /* recessed fills: chips, wells */
+  --neu-track: #D3DBE6;                    /* progress tracks */
+  --neu-line: rgba(148, 163, 184, 0.30);   /* hairline dividers */
+  --neu-accent: #2563EB;                   /* landing primary blue */
+  --neu-accent-hover: #1D4ED8;
+}
+
+html.dark {
+  --neu-bg: #161B26;
+  --neu-light: rgba(255, 255, 255, 0.05);
+  --neu-dark: rgba(0, 0, 0, 0.6);
+  --neu-well: #1B212D;
+  --neu-track: #232A38;
+  --neu-line: rgba(255, 255, 255, 0.07);
+  --neu-accent: #3B82F6;
+  --neu-accent-hover: #60A5FA;
+}
+
+/* ── 2. Landing classes ───────────────────────────────────────
+   Soft UI: one uniform surface; elements are raised or pressed with a
+   light shadow (top-left) and a dark shadow (bottom-right).
+   Glass: frosted panels over static colour glows, used only around images.
+   html.lite (set before paint on low-end devices / Data Saver) and
+   prefers-reduced-transparency drop the costly blur. */
+.bg-neu { background-color: var(--neu-bg); }
+
+.neu-raised {
+  background-color: var(--neu-bg);
+  box-shadow: 9px 9px 20px var(--neu-dark), -9px -9px 20px var(--neu-light);
+}
+.neu-raised-sm {
+  background-color: var(--neu-bg);
+  box-shadow: 4px 4px 10px var(--neu-dark), -4px -4px 10px var(--neu-light);
+}
+.neu-inset {
+  background-color: var(--neu-bg);
+  box-shadow: inset 4px 4px 9px var(--neu-dark), inset -4px -4px 9px var(--neu-light);
+}
+/* Pressable soft button: raised at rest, pressed in while clicked. */
+.neu-btn {
+  background-color: var(--neu-bg);
+  box-shadow: 5px 5px 12px var(--neu-dark), -5px -5px 12px var(--neu-light);
+  transition: box-shadow 0.15s ease, transform 0.15s ease;
+}
+.neu-btn:hover { transform: translateY(-1px); }
+.neu-btn:active {
+  transform: none;
+  box-shadow: inset 4px 4px 9px var(--neu-dark), inset -4px -4px 9px var(--neu-light);
+}
+/* Solid brand button with a soft drop shadow on the Soft UI surface. */
+.neu-primary {
+  box-shadow: 6px 6px 14px var(--neu-dark), -5px -5px 12px var(--neu-light);
+  transition: background-color 0.15s ease, transform 0.15s ease;
+}
+.neu-primary:hover { transform: translateY(-1px); }
+.neu-primary:active { transform: translateY(1px); }
+
+/* Static colour glows that the glass blurs. Plain gradients: cheap to paint. */
+.glass-stage { position: relative; isolation: isolate; }
+.glass-stage::before,
+.glass-stage::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  border-radius: 9999px;
+  pointer-events: none;
+}
+.glass-stage::before {
+  width: 55%; height: 60%; left: -4%; top: -6%;
+  background: radial-gradient(circle, rgba(59, 130, 246, 0.55), transparent 70%);
+}
+.glass-stage::after {
+  width: 50%; height: 55%; right: -4%; bottom: -8%;
+  background: radial-gradient(circle, rgba(20, 184, 166, 0.45), transparent 70%);
+}
+
+/* Frosted glass that follows the theme. */
+.glass-frame {
+  background-color: rgba(255, 255, 255, 0.5);
+  border: 1px solid rgba(255, 255, 255, 0.75);
+  box-shadow: 0 8px 28px rgba(30, 58, 138, 0.12);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  backdrop-filter: blur(14px) saturate(140%);
+}
+html.dark .glass-frame {
+  background-color: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.12);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35);
+}
+/* Frosted glass that stays light in both themes (for the light-only scenes). */
+.glass-frame-light {
+  background-color: rgba(255, 255, 255, 0.6);
+  border: 1px solid rgba(255, 255, 255, 0.8);
+  box-shadow: 0 10px 32px rgba(30, 58, 138, 0.14);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  backdrop-filter: blur(14px) saturate(140%);
+}
+/* On the dark page, keep the light glass bright so the light-only scenes don't turn grey. */
+html.dark .glass-frame-light {
+  background-color: rgba(241, 245, 252, 0.9);
+  border-color: rgba(255, 255, 255, 0.35);
+  box-shadow: 0 10px 32px rgba(0, 0, 0, 0.4);
+}
+
+html.lite .glass-frame,
+html.lite .glass-frame-light {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  background-color: rgba(255, 255, 255, 0.86);
+}
+html.lite.dark .glass-frame { background-color: rgba(30, 37, 52, 0.92); }
+@media (prefers-reduced-transparency: reduce) {
+  .glass-frame, .glass-frame-light {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background-color: rgba(255, 255, 255, 0.9);
+  }
+  html.dark .glass-frame { background-color: rgba(30, 37, 52, 0.95); }
+}
+
+/* Skip rendering work for sections far below the fold. */
+.cv-auto { content-visibility: auto; contain-intrinsic-size: auto 900px; }
+
+/* ── 3. Portal layer (.soft-ui) ───────────────────────────────
+   The portals were built from Tailwind utilities (bg-white cards, slate
+   borders, glass panels). These rules map those patterns onto the Soft UI
+   look. Anything inside .keep-dark (photo banners, terminals, the interview
+   video) keeps its own deliberate styling. */
+
+/* 3a. One uniform surface: page, sidebar, header and card fills. */
+.soft-ui,
+html.light .soft-ui :is(
+  .bg-white, .bg-slate-50, .bg-section-main, .bg-section-alt, .bg-surface-card,
+  .bg-white\/50, .bg-white\/60, .bg-white\/70, .bg-white\/80, .bg-white\/90, .bg-white\/95,
+  .bg-slate-50\/50, .bg-slate-50\/70,
+  .bg-\[rgb\(var\(--surface-page\)\)\]
+):not(.keep-dark, .keep-dark *),
+html.dark .soft-ui :is(
+  [class*="dark:bg-[#0"], [class*="dark:bg-slate-9"],
+  .bg-section-main, .bg-section-alt, .bg-surface-card,
+  .bg-\[rgb\(var\(--surface-page\)\)\]
+):not(.keep-dark, .keep-dark *) {
+  background-color: var(--neu-bg);
+}
+.soft-ui :is(header, aside).backdrop-blur-xl,
+.soft-ui :is(header, aside).backdrop-blur { -webkit-backdrop-filter: none; backdrop-filter: none; }
+
+/* 3b. Recessed fills (chips, wells) and progress tracks. */
+html.light .soft-ui :is(.bg-slate-100, .bg-slate-100\/80, .bg-slate-100\/50, .bg-surface-muted):not(.keep-dark, .keep-dark *) {
+  background-color: var(--neu-well);
+}
+html.light .soft-ui :is(.bg-slate-200, .bg-slate-200\/70, .bg-slate-200\/50):not(.keep-dark, .keep-dark *) {
+  background-color: var(--neu-track);
+}
+html.dark .soft-ui :is([class*="dark:bg-slate-800"], .bg-surface-muted):not(.keep-dark, .keep-dark *) {
+  background-color: var(--neu-well);
+}
+
+/* 3c. Borders become soft hairlines (cards drop them entirely, below). */
+html.light .soft-ui :is(.border-slate-100, .border-slate-200, .border-slate-300, .border-soft):not(.keep-dark, .keep-dark *),
+html.dark .soft-ui :is([class*="dark:border-white/"], [class*="dark:border-slate-"], .border-soft):not(.keep-dark, .keep-dark *) {
+  border-color: var(--neu-line);
+}
+
+/* 3d. Cards and panels: raised off the surface, no border. */
+.soft-ui :is(.glass-panel, .glass-card, .neon-card, .card-neon, .stat-box):not(.keep-dark, .keep-dark *),
+html.light .soft-ui :is(.bg-white, .bg-slate-50, .bg-white\/50, .bg-white\/60, .bg-slate-50\/50, .bg-slate-50\/70):is(.rounded-2xl, .rounded-3xl):not(.keep-dark, .keep-dark *),
+html.dark .soft-ui :is([class*="dark:bg-[#0"], [class*="dark:bg-slate-9"]):is(.rounded-2xl, .rounded-3xl):not(.keep-dark, .keep-dark *) {
+  background-color: var(--neu-bg);
+  border-color: transparent;
+  box-shadow: 7px 7px 16px var(--neu-dark), -7px -7px 16px var(--neu-light);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  color: inherit;
+}
+/* Small controls (header buttons, chips, compact tiles): a lower lift. */
+.soft-ui .glass-panel:is(.rounded-xl, .rounded-lg, .rounded-full):not(.keep-dark, .keep-dark *),
+html.light .soft-ui .bg-white:is(.rounded-xl, .rounded-lg):not(.keep-dark, .keep-dark *),
+.soft-ui .bg-gradient-brand-soft:is(.rounded-xl, .rounded-2xl) {
+  background-color: var(--neu-bg);
+  border-color: transparent;
+  box-shadow: 4px 4px 10px var(--neu-dark), -4px -4px 10px var(--neu-light);
+}
+/* Hover lift keeps the soft shadow instead of a hard drop shadow. */
+.soft-ui :is(.glass-panel-hover, .neon-card, .card-neon, .stat-box):not(.keep-dark, .keep-dark *):hover {
+  background-color: var(--neu-bg);
+  border-color: transparent;
+  box-shadow: 10px 10px 22px var(--neu-dark), -8px -8px 18px var(--neu-light);
+}
+/* Photo banners and dark showcase panels float like the landing's framed images. */
+.soft-ui .keep-dark:is(.rounded-2xl, .rounded-3xl) {
+  box-shadow: 9px 9px 20px var(--neu-dark), -9px -9px 20px var(--neu-light);
+}
+
+/* 3e. Text fields: pressed into the surface. */
+.soft-ui :is(
+  input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="color"], [type="hidden"]),
+  textarea, select, .input-hireme, .select-hireme
+):not(.bg-transparent, .keep-dark *) {
+  background-color: var(--neu-bg);
+  border-color: transparent;
+  box-shadow: inset 3px 3px 7px var(--neu-dark), inset -3px -3px 7px var(--neu-light);
+}
+.soft-ui :is(
+  input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="color"], [type="hidden"]),
+  textarea, select, .input-hireme, .select-hireme
+):not(.bg-transparent, .keep-dark *):focus {
+  background-color: var(--neu-bg);
+  border-color: transparent;
+  box-shadow: inset 3px 3px 7px var(--neu-dark), inset -3px -3px 7px var(--neu-light),
+              0 0 0 2px rgb(59 130 246 / 0.55);
+}
+.soft-ui :is(.input-hireme--error, .select-hireme--error) {
+  box-shadow: inset 3px 3px 7px var(--neu-dark), inset -3px -3px 7px var(--neu-light),
+              0 0 0 2px rgb(239 68 68 / 0.6);
+}
+
+/* 3f. Buttons: the landing's blue pill (primary) and soft pill (secondary). */
+.soft-ui :is(.btn-brand, .btn-neon) {
+  border-radius: 9999px;
+  background: var(--neu-accent);
+  color: #FFFFFF;
+  box-shadow: 6px 6px 14px var(--neu-dark), -5px -5px 12px var(--neu-light);
+}
+.soft-ui :is(.btn-brand, .btn-neon)::before { display: none; }
+.soft-ui :is(.btn-brand, .btn-neon):hover {
+  background: var(--neu-accent-hover);
+  color: #FFFFFF;
+  transform: translateY(-1px);
+  box-shadow: 6px 6px 14px var(--neu-dark), -5px -5px 12px var(--neu-light);
+}
+.soft-ui .btn-ghost {
+  border-radius: 9999px;
+  background: var(--neu-bg);
+  border-color: transparent;
+  box-shadow: 5px 5px 12px var(--neu-dark), -5px -5px 12px var(--neu-light);
+}
+.soft-ui .btn-ghost:hover {
+  color: var(--neu-accent);
+  border-color: transparent;
+  transform: translateY(-1px);
+  box-shadow: 5px 5px 12px var(--neu-dark), -5px -5px 12px var(--neu-light);
+}
+.soft-ui .btn-ghost:active {
+  transform: none;
+  box-shadow: inset 4px 4px 9px var(--neu-dark), inset -4px -4px 9px var(--neu-light);
+}
+/* Solid ink (black / white) action buttons become the landing's blue. */
+.soft-ui :is(button, a):is(.bg-slate-900, .bg-slate-950, .bg-black):not(.keep-dark *) {
+  background-color: var(--neu-accent);
+  color: #FFFFFF !important;
+  box-shadow: 5px 5px 12px var(--neu-dark), -4px -4px 10px var(--neu-light);
+}
+.soft-ui :is(button, a):is(.bg-slate-900, .bg-slate-950, .bg-black):not(.keep-dark *):hover {
+  background-color: var(--neu-accent-hover);
+}
+.soft-ui :is(button, a):is(.bg-indigo-600, .bg-indigo-500, .bg-violet-600, .bg-violet-500, .bg-purple-600, .bg-purple-500):not(.keep-dark *) {
+  background-color: var(--neu-accent);
+}
+.soft-ui :is(button, a):is(.bg-indigo-600, .bg-indigo-500, .bg-violet-600, .bg-violet-500, .bg-purple-600, .bg-purple-500):not(.keep-dark *):hover {
+  background-color: var(--neu-accent-hover);
+}
+.soft-ui :is(button, a):is(.bg-blue-600, .bg-blue-500, .bg-indigo-600, .bg-indigo-500, .bg-violet-600, .bg-violet-500, .bg-purple-600, .bg-purple-500):not(.keep-dark *) {
+  box-shadow: 5px 5px 12px var(--neu-dark), -4px -4px 10px var(--neu-light);
+}
+
+/* 3g. No rainbow: brand gradients become the landing's blue, and the faint
+       multi-colour tints on large panels give way to the one surface. */
+.soft-ui :is(.glass-card, .glass-panel, .rounded-2xl, .rounded-3xl)[class*="bg-gradient-to-"][class*="/10"]:not(.keep-dark, .keep-dark *) {
+  background-image: none;
+}
+.soft-ui .bg-gradient-brand {
+  background-image: none;
+  background-color: var(--neu-accent);
+}
+.soft-ui .bg-gradient-brand-soft {
+  background-image: none;
+  background-color: var(--neu-bg);
+}
+.soft-ui :is(.text-neon-gradient, .text-gradient-brand) {
+  background: none;
+  color: var(--neu-accent);
+  -webkit-text-fill-color: var(--neu-accent);
+}
+
+/* 3h. Sidebar: the active item is pressed in, with blue text. */
+.soft-ui [aria-current="page"] { color: var(--neu-accent) !important; }
+.soft-ui [aria-current="page"] > .inset-0 {
+  background-color: var(--neu-bg);
+  box-shadow: inset 4px 4px 9px var(--neu-dark), inset -4px -4px 9px var(--neu-light);
+}
+
+/* 3i. Type: the landing's weights (600 titles, 700 display) instead of 800/900. */
+.soft-ui :is(.font-black, .font-extrabold) { font-weight: 700; }
+
+/* ── 4. Scrollbar: plain black (light) / white (dark) ──────── */
+html { scrollbar-color: #000000 var(--neu-bg); }
+html.dark { scrollbar-color: #FFFFFF var(--neu-bg); }
+* { scrollbar-width: thin; }
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: var(--neu-bg); }
+::-webkit-scrollbar-thumb { background: #000000; border-radius: 99px; }
+html.dark ::-webkit-scrollbar-thumb { background: #FFFFFF; }

@@ -34,6 +34,7 @@ import {
   ProctorAlerts,
   ProctorTerminated,
 } from './skillAssessment/proctoring/ProctorUI';
+import { SOFT_UI } from '../../../styles/designMode';
 
 const DEFAULT_PRESETS = [
   'Artificial Intelligence / ML',
@@ -358,7 +359,7 @@ export default function SkillAssessment({ setCurrentPage }) {
   // While proctored, the test covers the whole viewport (above the dashboard
   // sidebar) so navigation cannot be used to leave it; bottom padding clears the HUD.
   return createPortal(
-    <div className="fixed inset-0 z-[60] overflow-y-auto bg-[rgb(var(--surface-page))] p-4 md:p-8 pb-48 md:pb-48">
+    <div className={`${SOFT_UI} fixed inset-0 z-[60] overflow-y-auto bg-[rgb(var(--surface-page))] p-4 md:p-8 pb-48 md:pb-48`}>
       {content}
       <ProctorHud proctor={proctor} />
       <ProctorAlerts proctor={proctor} />

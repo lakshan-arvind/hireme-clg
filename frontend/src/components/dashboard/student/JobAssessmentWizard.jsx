@@ -35,6 +35,7 @@ import {
   ProctorTerminated,
 } from './skillAssessment/proctoring/ProctorUI';
 import JobAssessmentReportView from './JobAssessmentReportView';
+import { SOFT_UI } from '../../../styles/designMode';
 
 /**
  * Job assessment studio — runs in the same format as the Skill Analysis Studio:
@@ -430,7 +431,7 @@ export default function JobAssessmentWizard({
   // sidebar and the opportunity modal) so navigation cannot be used to leave it.
   return createPortal(
     <div
-      className="fixed inset-0 z-[60] overflow-y-auto bg-[rgb(var(--surface-page))] p-4 md:p-8 pb-48 md:pb-48"
+      className={`${SOFT_UI} fixed inset-0 z-[60] overflow-y-auto bg-[rgb(var(--surface-page))] p-4 md:p-8 pb-48 md:pb-48`}
       data-testid="job-assessment-studio"
     >
       <div className="space-y-6 max-w-6xl mx-auto">

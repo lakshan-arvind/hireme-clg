@@ -8,6 +8,7 @@ import ThemeToggle from '../ui/ThemeToggle';
 import MotionAuthCard from '../ui/MotionAuthCard';
 import { completePasswordReset } from '../../services/authService';
 import { validatePassword } from '../../utils/validation';
+import { SOFT_UI } from '../../styles/designMode';
 
 /** Landing page for the Supabase password-recovery email link. */
 export default function ResetPasswordPage({ theme, onToggleTheme }) {
@@ -35,7 +36,7 @@ export default function ResetPasswordPage({ theme, onToggleTheme }) {
   };
 
   return (
-    <div className="min-h-screen bg-section-main flex flex-col">
+    <div className={`${SOFT_UI} min-h-screen bg-section-main flex flex-col`}>
       <header className="flex items-center justify-between px-6 py-5 max-w-6xl mx-auto w-full">
         <BrandLogo />
         {onToggleTheme && <ThemeToggle theme={theme} onToggle={onToggleTheme} />}

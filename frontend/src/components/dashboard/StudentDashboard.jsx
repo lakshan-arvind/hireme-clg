@@ -38,6 +38,7 @@ import NotificationsPage from './student/Notifications';
 import GlobalSearch from './student/GlobalSearch';
 import ActivityTimeline from './student/ActivityTimeline';
 import CareerEngine from './student/CareerEngine';
+import { SOFT_UI } from '../../styles/designMode';
 
 // ── Nav Config ────────────────────────────────────────────────────
 const NAV_GROUPS = [
@@ -225,7 +226,7 @@ export default function StudentDashboard({ theme, onToggleTheme }) {
   };
 
   return (
-    <div className="min-h-screen bg-section-main flex">
+    <div className={`${SOFT_UI} min-h-screen bg-section-main flex`}>
 
       {/* ── Mobile Overlay ────────────────────────────────────── */}
       {sidebarOpen && (

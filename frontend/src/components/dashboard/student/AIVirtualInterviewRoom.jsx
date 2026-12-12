@@ -9,6 +9,7 @@ import InterviewRoom from '../../interview/InterviewRoom';
 import useInterviewerVoice from '../../interview/useInterviewerVoice';
 import { INTERVIEWER } from '../../interview/interviewer';
 import AIInterviewReport from './AIInterviewReport';
+import { SOFT_UI } from '../../../styles/designMode';
 
 function formatTimer(totalSec) {
   const mins = Math.floor(totalSec / 60);
@@ -127,7 +128,7 @@ export default function AIVirtualInterviewRoom({ company = '', role = 'Software 
 
   if (report && !onCompleteInterview) {
     return createPortal(
-      <div className="fixed inset-0 z-[60] bg-black/80 backdrop-blur-md overflow-y-auto p-4">
+      <div className={`${SOFT_UI} fixed inset-0 z-[60] bg-black/80 backdrop-blur-md overflow-y-auto p-4`}>
         <div className="my-6">
           <AIInterviewReport evaluation={report} onClose={onClose} setCurrentPage={setCurrentPage} />
         </div>
@@ -137,7 +138,7 @@ export default function AIVirtualInterviewRoom({ company = '', role = 'Software 
   }
 
   return createPortal(
-    <div className="fixed inset-0 z-[60] flex flex-col bg-[rgb(var(--surface-page))]" data-testid="mock-interview-room">
+    <div className={`${SOFT_UI} fixed inset-0 z-[60] flex flex-col bg-[rgb(var(--surface-page))]`} data-testid="mock-interview-room">
       <header className="flex-shrink-0 flex flex-wrap items-center justify-between gap-3 px-4 sm:px-6 py-3 border-b border-slate-200 dark:border-white/10 bg-white/90 dark:bg-[#0C101D]/90 backdrop-blur">
         <div className="min-w-0">
           <p className="text-[10px] font-bold uppercase tracking-wider text-red-600 dark:text-red-400 flex items-center gap-1.5">

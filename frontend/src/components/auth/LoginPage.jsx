@@ -17,6 +17,7 @@ import { validateEmail, validatePassword } from '../../utils/validation';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { fadeUp, easeSmooth } from '../ui/motionPresets';
 import { StaggerReveal, StaggerItem } from '../ui/StaggerReveal';
+import { SOFT_UI } from '../../styles/designMode';
 
 const ROLE_ICONS = { student: GraduationCap, company: Building2 };
 
@@ -152,7 +153,7 @@ export default function LoginPage({ theme, onToggleTheme }) {
   const fieldIconClass = 'absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500 dark:text-slate-300 pointer-events-none z-10';
 
   return (
-    <div className="min-h-screen bg-section-main flex flex-col relative overflow-hidden">
+    <div className={`${SOFT_UI} min-h-screen bg-section-main flex flex-col relative overflow-hidden`}>
       {!reduced && (
         <>
           <motion.div
