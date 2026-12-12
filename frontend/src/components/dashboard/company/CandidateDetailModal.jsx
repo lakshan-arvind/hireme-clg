@@ -58,15 +58,17 @@ export default function CandidateDetailModal({ candidate, onClose, onUpdateStage
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <h2 className="text-xl font-black text-slate-900 dark:text-white break-words">{candidate.name}</h2>
-                <span className="px-3 py-0.5 rounded-full text-xs font-extrabold bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20">
-                  {candidate.aiMatchScore}% AI Match
-                </span>
+                {candidate.assessment_completed && (
+                  <span className="px-3 py-0.5 rounded-full text-xs font-extrabold bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20">
+                    {candidate.aiMatchScore}% AI score
+                  </span>
+                )}
               </div>
               <p className="text-xs text-slate-600 dark:text-slate-300 font-medium mt-0.5">{candidate.headline || candidate.appliedRole}</p>
               <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500 dark:text-slate-400 mt-1">
                 <span className="flex items-center gap-1 break-all"><Mail className="w-3.5 h-3.5 shrink-0" /> {candidate.email}</span>
-                <span className="flex items-center gap-1"><Phone className="w-3.5 h-3.5" /> {candidate.phone}</span>
-                <span className="flex items-center gap-1"><MapPin className="w-3.5 h-3.5" /> {candidate.location}</span>
+                {candidate.phone && <span className="flex items-center gap-1"><Phone className="w-3.5 h-3.5" /> {candidate.phone}</span>}
+                {candidate.location && <span className="flex items-center gap-1"><MapPin className="w-3.5 h-3.5" /> {candidate.location}</span>}
               </div>
             </div>
           </div>

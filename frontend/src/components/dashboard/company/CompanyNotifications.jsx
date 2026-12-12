@@ -1,18 +1,15 @@
 import React, { useState, useEffect } from 'react';
-import {
-  Bell, Sparkles, CheckCircle2, Clock, Trash2, Filter
-} from 'lucide-react';
-import { COMPANY_NOTIFICATIONS as INITIAL_NOTIFS } from '../../../data/companyMockData';
+import { Bell, CheckCircle2, Clock } from 'lucide-react';
 import { getNotifications, markNotificationRead, markAllNotificationsRead } from '../../../services/notificationService';
-import { isMockMode } from '../../../services/apiClient';
 
-export default function CompanyNotifications() {
-  const [notifications, setNotifications] = useState(isMockMode() ? INITIAL_NOTIFS : []);
+/** The company's notifications from the API (new applicants, AI assessment results, …). */
+export default function CompanyNotifications({ onUnreadChange }) {
+  const [notifications, setNotifications] = useState([]);
   const [filter, setFilter] = useState('All');
-  const [loading, setLoading] = useState(!isMockMode());
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
   useEffect(() => {
-    if (isMockMode()) return;
     (async () => {
       try {
         const data = await getNotifications();
@@ -20,37 +17,45 @@ export default function CompanyNotifications() {
           id: n.id,
           title: n.title,
           message: n.message,
-          time: n.created_at ? new Date(n.created_at).toLocaleString() : 'Just now',
+          time: n.created_at ? new Date(n.created_at).toLocaleString() : '',
           unread: n.unread,
           category: n.category,
           metadata: n.metadata,
         })));
-      } catch {
-        setNotifications([]);
+      } catch (err) {
+        setError(err.message || 'Could not load notifications');
       } finally {
         setLoading(false);
       }
     })();
   }, []);
 
+  useEffect(() => {
+    if (!loading) onUnreadChange?.(notifications.filter((n) => n.unread).length);
+  }, [notifications, loading, onUnreadChange]);
+
   const markAllRead = async () => {
-    if (!isMockMode()) await markAllNotificationsRead();
-    setNotifications((prev) => prev.map((n) => ({ ...n, unread: false })));
+    try {
+      await markAllNotificationsRead();
+      setNotifications((prev) => prev.map((n) => ({ ...n, unread: false })));
+    } catch (err) {
+      setError(err.message || 'Could not update notifications');
+    }
   };
 
-  const deleteNotif = (id) => {
-    setNotifications((prev) => prev.filter((n) => n.id !== id));
-  };
-
-  const handleRead = async (id) => {
-    if (!isMockMode()) await markNotificationRead(id);
-    setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, unread: false } : n)));
+  const handleRead = async (note) => {
+    if (!note.unread) return;
+    try {
+      await markNotificationRead(note.id);
+      setNotifications((prev) => prev.map((n) => (n.id === note.id ? { ...n, unread: false } : n)));
+    } catch {
+      /* stays unread; next click retries */
+    }
   };
 
   const filtered = notifications.filter((n) => {
     if (filter === 'All') return true;
-    if (filter === 'Unread') return n.unread;
-    return true;
+    return filter !== 'Unread' || n.unread;
   });
 
   if (loading) {
@@ -62,7 +67,7 @@ export default function CompanyNotifications() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
         <div>
           <h1 className="text-2xl font-black text-slate-900 dark:text-white flex items-center gap-2">
-            <Bell className="w-7 h-7 text-indigo-500" /> Company Recruitment Notifications
+            <Bell className="w-7 h-7 text-blue-500" /> Notifications
           </h1>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
             Eligible candidates, AI assessment reports, and application updates
@@ -76,6 +81,8 @@ export default function CompanyNotifications() {
           <CheckCircle2 className="w-4 h-4" /> Mark All as Read
         </button>
       </div>
+
+      {error && <p className="text-xs text-rose-600">{error}</p>}
 
       <div className="flex border-b border-slate-200 dark:border-slate-800 gap-2 pb-2">
         {['All', 'Unread'].map((f) => (
@@ -99,7 +106,7 @@ export default function CompanyNotifications() {
         ) : filtered.map((note) => (
           <div
             key={note.id}
-            onClick={() => handleRead(note.id)}
+            onClick={() => handleRead(note)}
             className={`p-5 rounded-2xl border transition-all flex items-start justify-between gap-4 cursor-pointer ${
               note.unread
                 ? 'bg-indigo-50/50 dark:bg-indigo-950/20 border-indigo-200 dark:border-indigo-800/60'
@@ -125,9 +132,6 @@ export default function CompanyNotifications() {
               </div>
             </div>
 
-            <button onClick={(e) => { e.stopPropagation(); deleteNotif(note.id); }} className="text-slate-400 hover:text-rose-500">
-              <Trash2 className="w-4 h-4" />
-            </button>
           </div>
         ))}
       </div>

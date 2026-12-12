@@ -9,14 +9,17 @@ import { logAuditEvent, AuditActions } from '../../../services/auditService';
 import { uploadResume, getResume, reanalyzeResume } from '../../../services/resumeService';
 import { useAuth } from '../../../context/AuthContext';
 
+const EMPTY_SECTIONS = { summary: '', education: [], experience: [], projects: [] };
+
 export default function Resume() {
   const { user } = useAuth();
   const student = mergeStudentDisplay(user);
   const studentId = student.id;
-  const targetRole = student.careerGoal?.role || 'Software Engineer';
+  // The career goal from My Profile steers the ATS analysis; the API has its own default.
+  const targetRole = student.careerGoal || undefined;
 
   const [activeTab, setActiveTab] = useState('preview');
-  const [atsScore, setAtsScore] = useState(84);
+  const [atsScore, setAtsScore] = useState(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
@@ -26,39 +29,19 @@ export default function Resume() {
   const [fileDownloadUrl, setFileDownloadUrl] = useState(null);
   const [showPdfPreview, setShowPdfPreview] = useState(false);
   const [uploadedFileName, setUploadedFileName] = useState('');
-  const [highlights, setHighlights] = useState([
-    'Action verbs density: 92%',
-    'Quantifiable achievements included',
-  ]);
-  const [improvements, setImprovements] = useState([
-    'Missing keyword: "Docker Containerization"',
-    'Add 1 more system design project',
-  ]);
-  const [suggestedKeywords, setSuggestedKeywords] = useState([
-    'Kubernetes', 'CI/CD Pipelines', 'REST APIs', 'PyTorch', 'System Architecture', 'Agile',
-  ]);
+  const [highlights, setHighlights] = useState([]);
+  const [improvements, setImprovements] = useState([]);
+  const [suggestedKeywords, setSuggestedKeywords] = useState([]);
   const [parsedSkills, setParsedSkills] = useState([]);
-  const [sections, setSections] = useState({
-    summary: 'Driven B.Tech Computer Science student specializing in AI/ML with hands-on experience in PyTorch, React, and FastAPI. Proven track record in hackathons and open-source contributions.',
-    education: [
-      { degree: 'B.Tech Computer Science & Engineering', institute: 'IIT Bombay', duration: '2022 - 2026', cgpa: '8.7/10.0' }
-    ],
-    experience: [
-      { role: 'AI Engineering Intern', company: 'TechCorp Labs', duration: 'May 2025 - Jul 2025', desc: 'Built real-time document extraction pipelines using PyTorch and FastAPI. Improved OCR accuracy by 14%.' }
-    ],
-    projects: [
-      { title: 'HireMe AI Career Agent', tech: 'React, Python, Tailwind', desc: 'Architected automated skill-matching engine for 10k+ candidates.' },
-      { title: 'MediScan AI', tech: 'PyTorch, OpenCV', desc: 'Deep learning model for x-ray anomaly detection with 96% accuracy.' }
-    ]
-  });
+  const [sections, setSections] = useState(EMPTY_SECTIONS);
 
   const applyAnalysis = useCallback((result) => {
-    if (result.sections) setSections(result.sections);
-    if (result.atsScore) setAtsScore(result.atsScore);
-    if (result.highlights?.length) setHighlights(result.highlights);
-    if (result.improvements?.length) setImprovements(result.improvements);
-    if (result.suggestedKeywords?.length) setSuggestedKeywords(result.suggestedKeywords);
-    if (result.skills?.length) setParsedSkills(result.skills);
+    setSections({ ...EMPTY_SECTIONS, ...(result.sections || {}) });
+    setAtsScore(result.atsScore ?? null);
+    setHighlights(result.highlights || []);
+    setImprovements(result.improvements || []);
+    setSuggestedKeywords(result.suggestedKeywords || []);
+    setParsedSkills(result.skills || []);
     if (result.fileMeta?.url) {
       setFilePreviewUrl(result.fileMeta.url);
       setShowPdfPreview(false);
@@ -77,7 +60,7 @@ export default function Resume() {
           applyAnalysis(existing);
         }
       } catch {
-        // keep default demo content
+        // No resume yet: the page shows the upload prompt.
       } finally {
         if (!cancelled) setIsLoading(false);
       }
@@ -121,7 +104,7 @@ export default function Resume() {
         entity: file.name,
         status: 'Success',
       });
-      setUploadSuccess(`${file.name} uploaded and analyzed by AI. ATS score: ${result.atsScore}%`);
+      setUploadSuccess(`${file.name} uploaded and analyzed. ATS score: ${result.atsScore ?? 0}%`);
       setActiveTab('preview');
     } catch (uploadErr) {
       setUploadError(uploadErr.message || 'Upload failed. Start the backend and try again.');
@@ -194,7 +177,7 @@ export default function Resume() {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2 space-y-6">
           <div className="flex items-center gap-2 p-1.5 glass-panel border border-slate-200 dark:border-white/10 rounded-xl w-fit">
-            {['preview', 'edit', 'upload'].map((tab) => (
+            {['preview', 'upload'].map((tab) => (
               <button
                 key={tab}
                 onClick={() => setActiveTab(tab)}
@@ -202,7 +185,7 @@ export default function Resume() {
                   activeTab === tab ? 'bg-blue-600 text-white shadow-md' : 'text-subtext hover:text-heading'
                 }`}
               >
-                {tab === 'preview' ? 'Resume Preview' : tab === 'edit' ? 'Edit Content' : 'Upload PDF'}
+                {tab === 'preview' ? 'Resume Preview' : 'Upload PDF'}
               </button>
             ))}
           </div>
@@ -228,23 +211,39 @@ export default function Resume() {
                 </div>
               )}
 
+              {!filePreviewUrl ? (
+                <div className="glass-card p-10 rounded-2xl border border-slate-200 dark:border-white/10 text-center space-y-3" data-testid="resume-empty">
+                  <FileUp className="w-10 h-10 text-blue-500 mx-auto" />
+                  <h3 className="text-base font-bold text-heading">No resume uploaded yet</h3>
+                  <p className="text-xs text-subtext max-w-sm mx-auto">
+                    Upload your resume (PDF, DOC or DOCX) and the AI parser will extract your sections and skills and score it for ATS.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('upload')}
+                    className="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold"
+                  >
+                    Upload resume
+                  </button>
+                </div>
+              ) : (
               <div className="glass-card p-8 rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0B0F19] text-slate-800 dark:text-slate-100 shadow-xl space-y-6">
                 <div className="text-center border-b border-slate-200 dark:border-white/10 pb-6">
                   <h1 className="text-2xl font-black text-heading tracking-tight">{student.name}</h1>
-                  <p className="text-sm font-medium text-blue-500 mt-1">{targetRole}</p>
-                  <div className="flex flex-wrap justify-center items-center gap-3 text-xs text-subtext mt-3">
-                    <span>{student.email}</span> •
-                    <span>{student.phone}</span> •
-                    <span>{student.location}</span>
-                  </div>
+                  {targetRole && <p className="text-sm font-medium text-blue-500 mt-1">{targetRole}</p>}
+                  <p className="text-xs text-subtext mt-3">
+                    {[student.email, student.phone, student.location].filter(Boolean).join(' • ')}
+                  </p>
                 </div>
 
+                {sections.summary && (
                 <div>
                   <h3 className="text-xs font-bold text-subtext uppercase tracking-widest border-b border-slate-200 dark:border-white/10 pb-1 mb-2">
                     Professional Summary
                   </h3>
                   <p className="text-xs leading-relaxed text-subtext">{sections.summary}</p>
                 </div>
+                )}
 
                 {parsedSkills.length > 0 && (
                   <div>
@@ -259,6 +258,7 @@ export default function Resume() {
                   </div>
                 )}
 
+                {sections.education.length > 0 && (
                 <div>
                   <h3 className="text-xs font-bold text-subtext uppercase tracking-widest border-b border-slate-200 dark:border-white/10 pb-1 mb-3">Education</h3>
                   {sections.education.map((edu, idx) => (
@@ -269,12 +269,14 @@ export default function Resume() {
                       </div>
                       <div className="text-right">
                         <p className="text-subtext">{edu.duration}</p>
-                        <p className="font-medium text-blue-500">CGPA: {edu.cgpa}</p>
+                        {edu.cgpa && <p className="font-medium text-blue-500">CGPA: {edu.cgpa}</p>}
                       </div>
                     </div>
                   ))}
                 </div>
+                )}
 
+                {sections.experience.length > 0 && (
                 <div>
                   <h3 className="text-xs font-bold text-subtext uppercase tracking-widest border-b border-slate-200 dark:border-white/10 pb-1 mb-3">Experience</h3>
                   {sections.experience.map((exp, idx) => (
@@ -287,7 +289,9 @@ export default function Resume() {
                     </div>
                   ))}
                 </div>
+                )}
 
+                {sections.projects.length > 0 && (
                 <div>
                   <h3 className="text-xs font-bold text-subtext uppercase tracking-widest border-b border-slate-200 dark:border-white/10 pb-1 mb-3">Projects</h3>
                   {sections.projects.map((proj, idx) => (
@@ -300,19 +304,9 @@ export default function Resume() {
                     </div>
                   ))}
                 </div>
+                )}
               </div>
-            </div>
-          )}
-
-          {activeTab === 'edit' && (
-            <div className="glass-card p-6 rounded-2xl border border-slate-200 dark:border-white/10 space-y-4">
-              <h3 className="text-sm font-bold text-heading">Edit Summary</h3>
-              <textarea
-                value={sections.summary}
-                onChange={(e) => setSections({ ...sections, summary: e.target.value })}
-                rows={4}
-                className="w-full text-xs p-3 rounded-xl bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 text-heading focus:outline-none focus:border-blue-500"
-              />
+              )}
             </div>
           )}
 
@@ -347,13 +341,13 @@ export default function Resume() {
             <div className="flex items-center gap-4">
               <div className="relative w-20 h-20 flex items-center justify-center rounded-full bg-gradient-to-tr from-blue-600 to-cyan-400 p-1 text-white">
                 <div className="w-full h-full rounded-full bg-slate-900 flex items-center justify-center">
-                  <span className="text-2xl font-black">{atsScore}</span>
-                  <span className="text-xs font-normal opacity-70">%</span>
+                  <span className="text-2xl font-black">{atsScore ?? '—'}</span>
+                  {atsScore != null && <span className="text-xs font-normal opacity-70">%</span>}
                 </div>
               </div>
               <div>
                 <p className="text-xs font-bold text-blue-500 flex items-center gap-1">
-                  <CheckCircle2 className="w-3.5 h-3.5" /> AI analysis for {targetRole}
+                  <CheckCircle2 className="w-3.5 h-3.5" /> AI analysis{targetRole ? ` for ${targetRole}` : ''}
                 </p>
                 <p className="text-xs text-subtext mt-1">
                   {filePreviewUrl ? 'Based on your uploaded resume.' : 'Upload a resume to run AI analysis.'}
@@ -361,6 +355,7 @@ export default function Resume() {
               </div>
             </div>
 
+            {(highlights.length > 0 || improvements.length > 0) && (
             <div className="border-t border-slate-200 dark:border-white/10 pt-4 space-y-3">
               <p className="text-xs font-bold text-heading uppercase tracking-wider">Analysis Highlights</p>
               <div className="space-y-2">
@@ -378,8 +373,10 @@ export default function Resume() {
                 ))}
               </div>
             </div>
+            )}
           </div>
 
+          {suggestedKeywords.length > 0 && (
           <div className="glass-card p-6 rounded-2xl border border-slate-200 dark:border-white/10 space-y-3">
             <h3 className="text-xs font-bold text-subtext uppercase tracking-widest flex items-center gap-1">
               <Award className="w-3.5 h-3.5" /> Suggested Keywords
@@ -392,6 +389,7 @@ export default function Resume() {
               ))}
             </div>
           </div>
+          )}
         </div>
       </div>
     </div>

@@ -1,10 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   User, Mail, Phone, MapPin, Linkedin, Github, Globe, Edit3, CheckCircle,
-  GraduationCap, Award, Languages, Heart, TrendingUp, Loader2, AlertCircle,
+  GraduationCap, Award, Languages, Heart, TrendingUp, Loader2, AlertCircle, Target, Code2,
 } from 'lucide-react';
 import { useAuth } from '../../../context/AuthContext';
-import { STUDENT } from '../../../data/studentMockData';
 
 function InfoRow({ icon: Icon, label, value, link }) {
   return (
@@ -44,27 +43,53 @@ function Field({ label, value, onChange, editing, type = 'text' }) {
   );
 }
 
+/** Comma-separated text <-> list, for the list fields (skills, languages, ...). */
+const toList = (text) => String(text || '').split(',').map((x) => x.trim()).filter(Boolean);
+
+function ListField({ label, value, onChange, placeholder }) {
+  return (
+    <div>
+      <label className="text-[11px] text-subtext uppercase tracking-wider mb-1 block">{label}</label>
+      <input
+        type="text"
+        value={value}
+        placeholder={placeholder}
+        onChange={(e) => onChange(e.target.value)}
+        className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 bg-white/50 dark:bg-slate-900/50 text-sm text-heading"
+      />
+      <p className="text-[10px] text-subtext mt-1">Separate items with commas.</p>
+    </div>
+  );
+}
+
+function EmptyNote({ children }) {
+  return <p className="text-xs text-subtext">{children}</p>;
+}
+
+/** The signed-in student's own profile. Nothing is filled with sample data. */
 function profileFromUser(user) {
-  if (!user) return {};
+  const u = user || {};
   return {
-    name: user.name || STUDENT.name,
-    email: user.email || STUDENT.email,
-    phone: user.phone || STUDENT.phone,
-    location: user.location || STUDENT.location,
-    linkedin: user.linkedin || STUDENT.linkedin,
-    github: user.github || STUDENT.github,
-    portfolio: user.portfolio || STUDENT.portfolio,
-    college: user.college || user.institution_name || STUDENT.college,
-    degree: user.degree || STUDENT.degree,
-    year: user.year || STUDENT.year,
-    semester: user.semester || STUDENT.semester,
-    cgpa: user.cgpa || STUDENT.cgpa,
-    branch: user.branch || STUDENT.branch,
-    roll_no: user.roll_no || STUDENT.rollNo,
-    languages: user.languages?.length ? user.languages : STUDENT.languages,
-    interests: user.interests?.length ? user.interests : STUDENT.interests,
-    achievements: user.achievements?.length ? user.achievements : STUDENT.achievements,
-    profileCompleteness: user.profileCompleteness ?? STUDENT.profileCompleteness,
+    name: u.name || '',
+    email: u.email || '',
+    phone: u.phone || '',
+    location: u.location || '',
+    linkedin: u.linkedin || '',
+    github: u.github || '',
+    portfolio: u.portfolio || '',
+    college: u.college || u.institution_name || '',
+    degree: u.degree || '',
+    year: u.year ? String(u.year) : '',
+    semester: u.semester ? String(u.semester) : '',
+    cgpa: u.cgpa ? String(u.cgpa) : '',
+    branch: u.branch || '',
+    roll_no: u.roll_no || '',
+    career_goal: u.career_goal || '',
+    skills: (u.skills || []).join(', '),
+    languages: (u.languages || []).join(', '),
+    interests: (u.interests || []).join(', '),
+    achievements: (u.achievements || []).join(', '),
+    profileCompleteness: Number(u.profileCompleteness) || 0,
   };
 }
 
@@ -80,7 +105,7 @@ export default function MyProfile() {
   }, [user]);
 
   const initials = useMemo(
-    () => (form.name || 'ST').split(' ').map((n) => n[0]).join('').slice(0, 2).toUpperCase(),
+    () => (form.name || '?').split(' ').map((n) => n[0]).join('').slice(0, 2).toUpperCase(),
     [form.name],
   );
 
@@ -103,9 +128,11 @@ export default function MyProfile() {
       cgpa: form.cgpa,
       branch: form.branch,
       roll_no: form.roll_no,
-      languages: form.languages,
-      interests: form.interests,
-      achievements: form.achievements,
+      career_goal: form.career_goal,
+      skills: toList(form.skills),
+      languages: toList(form.languages),
+      interests: toList(form.interests),
+      achievements: toList(form.achievements),
     };
     const result = await updateUser(payload);
     setSaving(false);
@@ -138,10 +165,17 @@ export default function MyProfile() {
                 ) : (
                   <>
                     <h2 className="text-2xl font-extrabold text-heading">{form.name}</h2>
-                    <p className="text-subtext text-sm">{form.degree} • {form.college}</p>
-                    <p className="text-subtext text-sm">
-                      {form.year} • Semester {form.semester} • CGPA: <strong className="text-heading">{form.cgpa}</strong>
-                    </p>
+                    {(form.degree || form.college) && (
+                      <p className="text-subtext text-sm">{[form.degree, form.college].filter(Boolean).join(' • ')}</p>
+                    )}
+                    {(form.year || form.semester || form.cgpa) && (
+                      <p className="text-subtext text-sm">
+                        {[form.year, form.semester && `Semester ${form.semester}`, form.cgpa && `CGPA: ${form.cgpa}`].filter(Boolean).join(' • ')}
+                      </p>
+                    )}
+                    {!form.degree && !form.college && (
+                      <p className="text-subtext text-sm">Add your academic details with Edit Profile.</p>
+                    )}
                   </>
                 )}
               </div>
@@ -212,8 +246,8 @@ export default function MyProfile() {
             <>
               <InfoRow icon={GraduationCap} label="College" value={form.college} />
               <InfoRow icon={User} label="Degree" value={form.degree} />
-              <InfoRow icon={User} label="Year / Semester" value={`${form.year} • Sem ${form.semester}`} />
-              <InfoRow icon={TrendingUp} label="CGPA" value={`${form.cgpa} / 10.0`} />
+              <InfoRow icon={User} label="Year / Semester" value={[form.year, form.semester && `Sem ${form.semester}`].filter(Boolean).join(' • ')} />
+              <InfoRow icon={TrendingUp} label="CGPA" value={form.cgpa ? `${form.cgpa} / 10.0` : ''} />
               <InfoRow icon={User} label="Roll Number" value={form.roll_no} />
               <InfoRow icon={User} label="Branch" value={form.branch} />
             </>
@@ -221,38 +255,73 @@ export default function MyProfile() {
         </div>
 
         <div className="space-y-4">
+          <div className="glass-panel rounded-2xl p-5 border border-slate-200 dark:border-white/8 space-y-3">
+            <h3 className="font-bold text-heading text-sm flex items-center gap-2"><Target className="w-4 h-4 text-blue-500" /> Career Goal & Skills</h3>
+            {editing ? (
+              <>
+                <Field label="Target role" value={form.career_goal} onChange={(v) => setField('career_goal', v)} editing />
+                <ListField label="Skills" value={form.skills} onChange={(v) => setField('skills', v)} placeholder="e.g. Python, React, SQL" />
+              </>
+            ) : (
+              <>
+                <InfoRow icon={Target} label="Target role" value={form.career_goal} />
+                <div>
+                  <p className="text-[11px] text-subtext uppercase tracking-wider mb-1.5 flex items-center gap-1"><Code2 className="w-3 h-3" /> Skills</p>
+                  {toList(form.skills).length ? (
+                    <div className="flex flex-wrap gap-1.5">
+                      {toList(form.skills).map((sk) => (
+                        <span key={sk} className="px-2.5 py-1 rounded-xl bg-blue-500/10 border border-blue-500/15 text-blue-600 dark:text-blue-300 text-xs font-semibold">{sk}</span>
+                      ))}
+                    </div>
+                  ) : <EmptyNote>No skills added yet. They are used to match you with jobs.</EmptyNote>}
+                </div>
+              </>
+            )}
+          </div>
           <div className="glass-panel rounded-2xl p-5 border border-slate-200 dark:border-white/8">
             <h3 className="font-bold text-heading text-sm mb-3 flex items-center gap-2"><Languages className="w-4 h-4 text-blue-500" /> Languages</h3>
-            <div className="space-y-1.5">
-              {(form.languages || []).map((l) => (
-                <div key={l} className="flex items-center gap-2 text-sm">
-                  <CheckCircle className="w-3.5 h-3.5 text-emerald-500" />
-                  <span className="text-subtext">{l}</span>
-                </div>
-              ))}
-            </div>
+            {editing ? (
+              <ListField label="Languages" value={form.languages} onChange={(v) => setField('languages', v)} placeholder="e.g. English, Hindi" />
+            ) : toList(form.languages).length ? (
+              <div className="space-y-1.5">
+                {toList(form.languages).map((l) => (
+                  <div key={l} className="flex items-center gap-2 text-sm">
+                    <CheckCircle className="w-3.5 h-3.5 text-emerald-500" />
+                    <span className="text-subtext">{l}</span>
+                  </div>
+                ))}
+              </div>
+            ) : <EmptyNote>No languages added yet.</EmptyNote>}
           </div>
           <div className="glass-panel rounded-2xl p-5 border border-slate-200 dark:border-white/8">
             <h3 className="font-bold text-heading text-sm mb-3 flex items-center gap-2"><Heart className="w-4 h-4 text-pink-500" /> Interests</h3>
-            <div className="flex flex-wrap gap-2">
-              {(form.interests || []).map((i) => (
-                <span key={i} className="px-2.5 py-1 rounded-xl bg-pink-500/10 border border-pink-500/15 text-pink-500 text-xs font-semibold">{i}</span>
-              ))}
-            </div>
+            {editing ? (
+              <ListField label="Interests" value={form.interests} onChange={(v) => setField('interests', v)} placeholder="e.g. Open source, Cloud" />
+            ) : toList(form.interests).length ? (
+              <div className="flex flex-wrap gap-2">
+                {toList(form.interests).map((i) => (
+                  <span key={i} className="px-2.5 py-1 rounded-xl bg-pink-500/10 border border-pink-500/15 text-pink-500 text-xs font-semibold">{i}</span>
+                ))}
+              </div>
+            ) : <EmptyNote>No interests added yet.</EmptyNote>}
           </div>
         </div>
       </div>
 
       <div className="glass-panel rounded-2xl p-5 border border-slate-200 dark:border-white/8">
         <h3 className="font-bold text-heading text-sm mb-4 flex items-center gap-2"><Award className="w-4 h-4 text-amber-500" /> Achievements</h3>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          {(form.achievements || []).map((a) => (
-            <div key={a} className="flex items-center gap-3 p-3 rounded-xl bg-amber-500/8 border border-amber-500/15">
-              <Award className="w-4 h-4 text-amber-500 flex-shrink-0" />
-              <span className="text-sm text-heading font-medium">{a}</span>
-            </div>
-          ))}
-        </div>
+        {editing ? (
+          <ListField label="Achievements" value={form.achievements} onChange={(v) => setField('achievements', v)} placeholder="e.g. Hackathon finalist 2025" />
+        ) : toList(form.achievements).length ? (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {toList(form.achievements).map((a) => (
+              <div key={a} className="flex items-center gap-3 p-3 rounded-xl bg-amber-500/8 border border-amber-500/15">
+                <Award className="w-4 h-4 text-amber-500 flex-shrink-0" />
+                <span className="text-sm text-heading font-medium">{a}</span>
+              </div>
+            ))}
+          </div>
+        ) : <EmptyNote>No achievements added yet.</EmptyNote>}
       </div>
     </div>
   );

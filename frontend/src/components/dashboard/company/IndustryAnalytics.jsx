@@ -1,102 +1,137 @@
-import React from 'react';
-import {
-  TrendingUp, BarChart3, Users, Briefcase, Award, Sparkles, CheckCircle2
-} from 'lucide-react';
-import { INDUSTRY_ANALYTICS } from '../../../data/companyMockData';
+import React, { useMemo } from 'react';
+import { TrendingUp, BarChart3 } from 'lucide-react';
+import { PageHeader, LoadingState, EmptyState, ErrorNote } from './HiringUI';
 
-export default function IndustryAnalytics() {
+function countBy(lists) {
+  const counts = new Map();
+  lists.flat().forEach((raw) => {
+    const name = String(raw || '').trim();
+    if (!name) return;
+    const key = name.toLowerCase();
+    const prev = counts.get(key);
+    counts.set(key, { name: prev?.name || name, count: (prev?.count || 0) + 1 });
+  });
+  return [...counts.values()].sort((a, b) => b.count - a.count).slice(0, 8);
+}
+
+function Bar({ label, value, max, suffix = '' }) {
+  const pct = max ? Math.round((value / max) * 100) : 0;
   return (
-    <div className="space-y-8 animate-fadeIn max-w-7xl mx-auto">
-      {/* Header Bar */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
-        <div>
-          <h1 className="text-2xl font-black text-slate-900 dark:text-white flex items-center gap-2">
-            <TrendingUp className="w-7 h-7 text-indigo-500" /> Industry Recruitment Analytics
-          </h1>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-            Real-time candidate pipeline conversion rates, top skills demanded & hiring trend metrics
-          </p>
-        </div>
+    <div className="space-y-1">
+      <div className="flex justify-between gap-2 text-xs">
+        <span className="text-slate-700 dark:text-slate-300 truncate">{label}</span>
+        <span className="font-bold text-slate-900 dark:text-white shrink-0">{value}{suffix}</span>
       </div>
+      <div className="h-2 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+        <div className="h-full rounded-full bg-blue-500" style={{ width: `${pct}%` }} />
+      </div>
+    </div>
+  );
+}
 
-      {/* Grid: Pipeline Distribution & Top Skills Demanded */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-        {/* Candidate Pipeline Distribution Bar Chart */}
-        <div className="p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-6">
-          <div className="border-b border-slate-100 dark:border-slate-800 pb-3">
-            <h2 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
-              <Users className="w-5 h-5 text-indigo-500" /> Recruitment Funnel Distribution
-            </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400">Total applicants progressing through hiring stages</p>
-          </div>
+function Panel({ title, children }) {
+  return (
+    <section className="p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4">
+      <h2 className="text-sm font-bold text-slate-900 dark:text-white">{title}</h2>
+      {children}
+    </section>
+  );
+}
 
-          <div className="space-y-4">
-            {INDUSTRY_ANALYTICS.pipelineDistribution.map((item) => {
-              const percentage = Math.round((item.count / 142) * 100);
-              return (
-                <div key={item.stage} className="space-y-1.5">
-                  <div className="flex justify-between text-xs font-bold">
-                    <span className="text-slate-800 dark:text-slate-200">{item.stage}</span>
-                    <span className="text-indigo-600 dark:text-indigo-400">{item.count} Candidates ({percentage}%)</span>
-                  </div>
-                  <div className="w-full h-3 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
-                    <div
-                      className="h-full rounded-full bg-gradient-to-r from-indigo-500 to-purple-600 transition-all duration-500"
-                      style={{ width: `${percentage}%` }}
-                    />
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
+/** Hiring analytics computed from the company's own postings and applicants. */
+export default function IndustryAnalytics({ hiring, setActiveTab }) {
+  const { candidates, postings, loading, error, refresh } = hiring;
 
-        {/* Top Skills Demanded */}
-        <div className="p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-6">
-          <div className="border-b border-slate-100 dark:border-slate-800 pb-3">
-            <h2 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
-              <Sparkles className="w-5 h-5 text-amber-500" /> Top Skills Demanded in Applicants
-            </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400">Skill frequency matched across job postings</p>
-          </div>
+  const stats = useMemo(() => {
+    const assessed = candidates.filter((c) => c.assessment_completed);
+    const reached = (stages) => candidates.filter((c) => stages.includes(c.stage)).length;
+    const funnel = [
+      ['Applied', candidates.length],
+      ['Completed assessment', assessed.length],
+      ['Shortlisted', candidates.filter((c) => c.ai_shortlisted || ['Shortlisted', 'Interview', 'Selected', 'Placed'].includes(c.stage)).length],
+      ['Interviewed', reached(['Interview', 'Selected', 'Placed'])],
+      ['Selected / placed', reached(['Selected', 'Placed'])],
+    ];
+    const perPosting = postings.map((p) => {
+      const apps = candidates.filter((c) => String(c.opportunity_id) === String(p.id));
+      const scored = apps.filter((c) => c.assessment_completed);
+      return {
+        id: p.id,
+        title: p.title,
+        applicants: apps.length,
+        avgScore: scored.length ? Math.round(scored.reduce((sum, c) => sum + c.assessmentScore, 0) / scored.length) : null,
+      };
+    }).sort((a, b) => b.applicants - a.applicants);
+    return {
+      funnel,
+      perPosting,
+      avgScore: assessed.length ? Math.round(assessed.reduce((s, c) => s + c.assessmentScore, 0) / assessed.length) : null,
+      topSkills: countBy(candidates.map((c) => c.skills || [])),
+      missing: countBy(candidates.map((c) => c.missing_skills || [])),
+    };
+  }, [candidates, postings]);
 
-          <div className="space-y-4">
-            {INDUSTRY_ANALYTICS.topSkillsDemanded.map((sk) => (
-              <div key={sk.skill} className="space-y-1.5">
-                <div className="flex justify-between text-xs font-bold">
-                  <span className="text-slate-800 dark:text-slate-200">{sk.skill}</span>
-                  <span className="text-emerald-600 dark:text-emerald-400">{sk.demand}% Demand Index</span>
-                </div>
-                <div className="w-full h-3 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
-                  <div
-                    className="h-full rounded-full bg-gradient-to-r from-blue-500 to-sky-600 transition-all duration-500"
-                    style={{ width: `${sk.demand}%` }}
-                  />
-                </div>
+  if (loading) return <LoadingState label="Crunching your hiring data…" />;
+
+  const maxApplicants = Math.max(1, ...stats.perPosting.map((p) => p.applicants));
+
+  return (
+    <div className="space-y-6 max-w-[1400px] mx-auto">
+      <PageHeader icon={TrendingUp} title="Hiring Analytics" subtitle="Computed live from your postings and applicants." onRefresh={refresh} />
+      <ErrorNote error={error} onRetry={refresh} />
+
+      {postings.length === 0 ? (
+        <EmptyState icon={BarChart3} title="Nothing to analyse yet" action="Post an opportunity" onAction={() => setActiveTab?.('opportunities')}>
+          Analytics appear once you have postings and applicants.
+        </EmptyState>
+      ) : (
+        <>
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            {[
+              ['Active postings', postings.filter((p) => p.status === 'Active').length],
+              ['Total applicants', candidates.length],
+              ['Avg. assessment score', stats.avgScore == null ? '—' : `${stats.avgScore}%`],
+              ['Selected / placed', stats.funnel[4][1]],
+            ].map(([label, value]) => (
+              <div key={label} className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+                <p className="text-2xl font-bold text-slate-900 dark:text-white">{value}</p>
+                <p className="text-xs text-slate-500">{label}</p>
               </div>
             ))}
           </div>
-        </div>
-      </div>
 
-      {/* Monthly Hiring Trends */}
-      <div className="p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-6">
-        <div className="border-b border-slate-100 dark:border-slate-800 pb-3">
-          <h2 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
-            <TrendingUp className="w-5 h-5 text-emerald-500" /> Monthly Placement & Hire Trends
-          </h2>
-          <p className="text-xs text-slate-500 dark:text-slate-400">Successful hires per month in 2026</p>
-        </div>
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <Panel title="Hiring funnel">
+              {stats.funnel.map(([label, value]) => (
+                <Bar key={label} label={label} value={value} max={Math.max(1, stats.funnel[0][1])} />
+              ))}
+            </Panel>
 
-        <div className="grid grid-cols-5 gap-4 text-center">
-          {INDUSTRY_ANALYTICS.hiringTrends.map((trend) => (
-            <div key={trend.month} className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 space-y-2">
-              <span className="text-xs font-extrabold uppercase text-slate-400">{trend.month} 2026</span>
-              <p className="text-2xl font-black text-indigo-600 dark:text-indigo-400">{trend.hires} Hires</p>
-            </div>
-          ))}
-        </div>
-      </div>
+            <Panel title="Applicants per posting">
+              {stats.perPosting.map((p) => (
+                <Bar
+                  key={p.id}
+                  label={`${p.title}${p.avgScore != null ? ` · avg ${p.avgScore}%` : ''}`}
+                  value={p.applicants}
+                  max={maxApplicants}
+                />
+              ))}
+            </Panel>
+
+            <Panel title="Most common applicant skills">
+              {stats.topSkills.length === 0
+                ? <p className="text-xs text-slate-500">No applicant skills recorded yet.</p>
+                : stats.topSkills.map((s) => <Bar key={s.name} label={s.name} value={s.count} max={stats.topSkills[0].count} />)}
+            </Panel>
+
+            <Panel title="Most common skill gaps">
+              {stats.missing.length === 0
+                ? <p className="text-xs text-slate-500">No skill gaps found in analysed resumes yet.</p>
+                : stats.missing.map((s) => <Bar key={s.name} label={s.name} value={s.count} max={stats.missing[0].count} />)}
+            </Panel>
+          </div>
+        </>
+      )}
     </div>
   );
 }

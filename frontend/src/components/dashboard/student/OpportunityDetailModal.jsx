@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import {
-  X, Building2, MapPin, Clock, Briefcase, Calendar, Star, ExternalLink,
-  CheckCircle2, AlertCircle, Brain, Sparkles, ShieldCheck, ArrowRight
+  X, Building2, ExternalLink, CheckCircle2, Brain, Sparkles, ArrowRight,
 } from 'lucide-react';
 import AssessmentPrepModal from './AssessmentPrepModal';
 import AnimatedModalShell from '../../ui/AnimatedModalShell';
@@ -12,6 +11,18 @@ export default function OpportunityDetailModal({ opportunity, onClose, onApply, 
   if (!opportunity) return null;
 
   const comp = opportunity.companyDetails || {};
+  const hasMatch = typeof opportunity.matchPercentage === 'number';
+  const websiteHref = comp.website && (/^https?:\/\//i.test(comp.website) ? comp.website : `https://${comp.website}`);
+  const metrics = [
+    { label: 'Package / Stipend', value: opportunity.package },
+    { label: 'Location & Mode', value: [opportunity.location, opportunity.workMode].filter(Boolean).join(' · ') },
+    { label: 'Experience Level', value: opportunity.experience },
+    { label: 'Deadline', value: opportunity.deadline },
+  ].filter((m) => m.value);
+  const companyFacts = [
+    comp.headquarters && ['Headquarters', comp.headquarters],
+    comp.employees && ['Company size', comp.employees],
+  ].filter(Boolean);
 
   return (
     <>
@@ -29,20 +40,23 @@ export default function OpportunityDetailModal({ opportunity, onClose, onApply, 
 
             <div className="flex items-start gap-4 pr-8">
               <div className="w-14 h-14 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-white/10 flex items-center justify-center text-3xl shadow-lg flex-shrink-0">
-                {opportunity.logo || '🏢'}
+                <span className="text-xl font-bold">{(opportunity.company || '?').charAt(0).toUpperCase()}</span>
               </div>
               <div className="min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
                   <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-blue-500/10 text-blue-500 border border-blue-500/20">
                     {opportunity.type}
                   </span>
-                  <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-blue-500/10 text-blue-400 border border-blue-500/20">
-                    {opportunity.matchPercentage}% AI Match
-                  </span>
+                  {hasMatch && (
+                    <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-blue-500/10 text-blue-600 dark:text-blue-300 border border-blue-500/20">
+                      {opportunity.matchPercentage}% skill match
+                    </span>
+                  )}
                 </div>
                 <h2 className="text-xl font-black text-heading mt-1.5 leading-tight">{opportunity.title}</h2>
                 <p className="text-xs text-subtext font-medium mt-0.5 flex items-center gap-2">
-                  <strong className="text-heading">{opportunity.company}</strong> • {opportunity.industry}
+                  <strong className="text-heading">{opportunity.company}</strong>
+                  {opportunity.industry && <> • {opportunity.industry}</>}
                 </p>
               </div>
             </div>
@@ -51,45 +65,38 @@ export default function OpportunityDetailModal({ opportunity, onClose, onApply, 
           {/* Modal Scrollable Body */}
           <div className="p-6 max-h-[70vh] overflow-y-auto space-y-6">
 
-            {/* Quick Metrics Bar */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              <div className="p-3 rounded-2xl bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10">
-                <p className="text-[10px] font-bold text-subtext uppercase tracking-wider">Package / Stipend</p>
-                <p className="text-xs font-black text-blue-400 mt-0.5">{opportunity.package}</p>
+            {metrics.length > 0 && (
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                {metrics.map((m) => (
+                  <div key={m.label} className="p-3 rounded-2xl bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10">
+                    <p className="text-[10px] font-bold text-subtext uppercase tracking-wider">{m.label}</p>
+                    <p className="text-xs font-bold text-heading mt-0.5">{m.value}</p>
+                  </div>
+                ))}
               </div>
-              <div className="p-3 rounded-2xl bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10">
-                <p className="text-[10px] font-bold text-subtext uppercase tracking-wider">Location & Mode</p>
-                <p className="text-xs font-black text-heading mt-0.5">{opportunity.location} ({opportunity.workMode})</p>
-              </div>
-              <div className="p-3 rounded-2xl bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10">
-                <p className="text-[10px] font-bold text-subtext uppercase tracking-wider">Experience Level</p>
-                <p className="text-xs font-black text-heading mt-0.5">{opportunity.experience}</p>
-              </div>
-              <div className="p-3 rounded-2xl bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10">
-                <p className="text-[10px] font-bold text-subtext uppercase tracking-wider">Deadline</p>
-                <p className="text-xs font-black text-rose-400 mt-0.5">{opportunity.deadline}</p>
-              </div>
-            </div>
+            )}
 
-            {/* Company Overview Section */}
-            <div className="space-y-2">
-              <h3 className="text-xs font-bold text-subtext uppercase tracking-widest flex items-center gap-1.5">
-                <Building2 className="w-4 h-4 text-blue-500" /> About {opportunity.company}
-              </h3>
-              <p className="text-xs text-subtext leading-relaxed">{comp.overview}</p>
-              <div className="flex flex-wrap gap-4 text-[11px] text-subtext pt-1">
-                <span><strong>Headquarters:</strong> {comp.headquarters}</span>
-                <span><strong>Workforce:</strong> {comp.employees}</span>
-                <a href={`https://${comp.website}`} target="_blank" rel="noreferrer" className="text-blue-500 font-bold hover:underline flex items-center gap-1">
-                  {comp.website} <ExternalLink className="w-3 h-3" />
-                </a>
+            {(comp.overview || companyFacts.length > 0 || websiteHref) && (
+              <div className="space-y-2">
+                <h3 className="text-xs font-bold text-subtext uppercase tracking-widest flex items-center gap-1.5">
+                  <Building2 className="w-4 h-4 text-blue-500" /> About {opportunity.company}
+                </h3>
+                {comp.overview && <p className="text-xs text-subtext leading-relaxed">{comp.overview}</p>}
+                <div className="flex flex-wrap gap-4 text-[11px] text-subtext pt-1">
+                  {companyFacts.map(([k, v]) => <span key={k}><strong>{k}:</strong> {v}</span>)}
+                  {websiteHref && (
+                    <a href={websiteHref} target="_blank" rel="noreferrer" className="text-blue-500 font-bold hover:underline flex items-center gap-1">
+                      {comp.website} <ExternalLink className="w-3 h-3" />
+                    </a>
+                  )}
+                </div>
               </div>
-            </div>
+            )}
 
             {/* Role Overview & Responsibilities */}
             <div className="space-y-3">
               <h3 className="text-xs font-bold text-subtext uppercase tracking-widest">Job Description & Responsibilities</h3>
-              <p className="text-xs text-subtext leading-relaxed">{opportunity.overview}</p>
+              <p className="text-xs text-subtext leading-relaxed">{opportunity.overview || 'No description provided.'}</p>
               <ul className="space-y-2 text-xs text-subtext">
                 {opportunity.responsibilities?.map((resp, i) => (
                   <li key={i} className="flex items-start gap-2">
@@ -100,30 +107,30 @@ export default function OpportunityDetailModal({ opportunity, onClose, onApply, 
               </ul>
             </div>
 
-            {/* Qualifications */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
-              <div className="p-4 rounded-2xl bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 space-y-2">
-                <h4 className="text-xs font-bold text-heading flex items-center gap-1.5">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" /> Required Qualifications
-                </h4>
-                <ul className="space-y-1.5 text-[11px] text-subtext">
-                  {opportunity.requiredQualifications?.map((rq, i) => (
-                    <li key={i}>• {rq}</li>
-                  ))}
-                </ul>
+            {(opportunity.requiredQualifications?.length > 0 || opportunity.preferredQualifications?.length > 0) && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
+                {opportunity.requiredQualifications?.length > 0 && (
+                  <div className="p-4 rounded-2xl bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 space-y-2">
+                    <h4 className="text-xs font-bold text-heading flex items-center gap-1.5">
+                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" /> Required Qualifications
+                    </h4>
+                    <ul className="space-y-1.5 text-[11px] text-subtext">
+                      {opportunity.requiredQualifications.map((rq) => <li key={rq}>• {rq}</li>)}
+                    </ul>
+                  </div>
+                )}
+                {opportunity.preferredQualifications?.length > 0 && (
+                  <div className="p-4 rounded-2xl bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 space-y-2">
+                    <h4 className="text-xs font-bold text-heading flex items-center gap-1.5">
+                      <Sparkles className="w-3.5 h-3.5 text-amber-500" /> Preferred Skills
+                    </h4>
+                    <ul className="space-y-1.5 text-[11px] text-subtext">
+                      {opportunity.preferredQualifications.map((pq) => <li key={pq}>• {pq}</li>)}
+                    </ul>
+                  </div>
+                )}
               </div>
-
-              <div className="p-4 rounded-2xl bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 space-y-2">
-                <h4 className="text-xs font-bold text-heading flex items-center gap-1.5">
-                  <Sparkles className="w-3.5 h-3.5 text-amber-400" /> Preferred Qualifications
-                </h4>
-                <ul className="space-y-1.5 text-[11px] text-subtext">
-                  {opportunity.preferredQualifications?.map((pq, i) => (
-                    <li key={i}>• {pq}</li>
-                  ))}
-                </ul>
-              </div>
-            </div>
+            )}
 
             {/* Skills Required */}
             <div className="space-y-2">
@@ -144,15 +151,15 @@ export default function OpportunityDetailModal({ opportunity, onClose, onApply, 
                   <Brain className="w-6 h-6 animate-pulse" />
                 </div>
                 <div>
-                  <h4 className="text-sm font-black text-heading">Ready to apply for {opportunity.company}?</h4>
-                  <p className="text-xs text-subtext">Run AI resume analysis & skill requirement mapping before assessment.</p>
+                  <h4 className="text-sm font-black text-heading">{isApplied ? `You've applied to ${opportunity.company}` : `Ready to apply to ${opportunity.company}?`}</h4>
+                  <p className="text-xs text-subtext">{isApplied ? 'Follow its progress in Track Applications.' : 'Upload your resume for AI analysis, then take the role assessment.'}</p>
                 </div>
               </div>
               <button
-                onClick={() => setShowAssessmentPrep(true)}
+                onClick={() => (isApplied ? setCurrentPage?.('applications') : setShowAssessmentPrep(true))}
                 className="w-full sm:w-auto px-5 py-3 rounded-2xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white font-black text-xs flex items-center justify-center gap-2 transition-all shadow-lg shadow-purple-500/25 whitespace-nowrap"
               >
-                <Sparkles className="w-4 h-4 text-amber-300" /> Start AI Assessment Prep
+                <Sparkles className="w-4 h-4 text-amber-300" /> {isApplied ? 'Track application' : 'Start application'}
               </button>
             </div>
           </div>
@@ -160,7 +167,7 @@ export default function OpportunityDetailModal({ opportunity, onClose, onApply, 
           {/* Modal Footer Actions */}
           <div className="p-4 sm:p-6 border-t border-slate-200 dark:border-white/10 flex items-center justify-between bg-slate-50 dark:bg-[#080C16]">
             <div className="text-xs text-subtext hidden sm:block">
-              Posted {opportunity.postedDaysAgo} days ago • {opportunity.applicantsCount} applicants
+              {opportunity.postedLabel || ''}
             </div>
 
             <div className="flex items-center gap-3 w-full sm:w-auto justify-end">
@@ -169,12 +176,6 @@ export default function OpportunityDetailModal({ opportunity, onClose, onApply, 
                 className="px-5 py-2.5 rounded-xl bg-slate-200 dark:bg-white/10 text-subtext font-bold text-xs hover:text-heading"
               >
                 Close
-              </button>
-              <button
-                onClick={() => setShowAssessmentPrep(true)}
-                className="px-6 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs transition-all flex items-center gap-2"
-              >
-                Check My Eligibility
               </button>
               <button
                 onClick={() => !isApplied && setShowAssessmentPrep(true)}
@@ -186,7 +187,7 @@ export default function OpportunityDetailModal({ opportunity, onClose, onApply, 
                 }`}
               >
                 {isApplied ? (
-                  <><CheckCircle2 className="w-4 h-4" /> Shortlisted & Submitted</>
+                  <><CheckCircle2 className="w-4 h-4" /> Applied</>
                 ) : (
                   <>Apply Now <ArrowRight className="w-4 h-4" /></>
                 )}

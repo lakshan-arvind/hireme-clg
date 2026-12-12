@@ -25,12 +25,6 @@ test.describe('Student profile & resume UX', () => {
     }
   });
 
-  test('portfolio header shows student account name', async ({ page }) => {
-    await page.goto('/student/portfolio');
-    await expect(page.getByRole('heading', { name: 'Rahul Sharma' })).toBeVisible();
-    await expect(page.getByRole('button', { name: /Edit Portfolio/i })).toBeVisible();
-  });
-
   test('my profile page is editable', async ({ page }) => {
     await page.goto('/student/profile');
     await expect(page.getByRole('button', { name: /Edit Profile/i })).toBeVisible();

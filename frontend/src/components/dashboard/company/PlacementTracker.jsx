@@ -1,110 +1,101 @@
 import React, { useState } from 'react';
-import {
-  Award, CheckCircle2, Calendar, FileText, Sparkles, Building2, User,
-  Clock, ArrowUpRight
-} from 'lucide-react';
-import { CANDIDATES_PIPELINE } from '../../../data/companyMockData';
+import { Award, Trophy, Loader2 } from 'lucide-react';
+import { PageHeader, LoadingState, EmptyState, ErrorNote, StageBadge, ScorePill, Avatar } from './HiringUI';
 
-export default function PlacementTracker({ setSelectedCandidate }) {
-  const [candidates, setCandidates] = useState(CANDIDATES_PIPELINE);
+/** Selected candidates and confirmed placements. Confirming a placement notifies the student. */
+export default function PlacementTracker({ hiring, setSelectedCandidate }) {
+  const { candidates, loading, error, refresh, moveStage } = hiring;
+  const [busy, setBusy] = useState('');
+  const [actionError, setActionError] = useState('');
 
-  const placedCandidates = candidates.filter(
-    c => c.stage === 'Selected' || c.stage === 'Placed' || c.offerDetails
-  );
+  const selected = candidates.filter((c) => c.stage === 'Selected');
+  const placed = candidates.filter((c) => c.stage === 'Placed');
+  const decided = candidates.filter((c) => ['Selected', 'Placed', 'Rejected', 'Not Shortlisted'].includes(c.stage)).length;
+  const offerRate = decided ? Math.round(((selected.length + placed.length) / decided) * 100) : null;
 
-  const updateOfferDetails = (id, newOfferStatus, newJoiningDate, newPlacementStatus) => {
-    setCandidates(prev =>
-      prev.map(c => {
-        if (c.id === id) {
-          return {
-            ...c,
-            stage: newPlacementStatus === 'Placed' ? 'Placed' : c.stage,
-            offerDetails: {
-              ...c.offerDetails,
-              offerStatus: newOfferStatus,
-              joiningDate: newJoiningDate,
-              placementStatus: newPlacementStatus
-            }
-          };
-        }
-        return c;
-      })
-    );
+  const confirm = async (c) => {
+    setBusy(c.id);
+    setActionError('');
+    try {
+      await moveStage(c.id, 'Placed', 'Offer accepted · placement confirmed');
+    } catch (err) {
+      setActionError(err.message || 'Could not confirm the placement');
+    } finally {
+      setBusy('');
+    }
   };
 
-  return (
-    <div className="space-y-8 animate-fadeIn max-w-7xl mx-auto">
-      {/* Header Bar */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
-        <div>
-          <h1 className="text-2xl font-black text-slate-900 dark:text-white flex items-center gap-2">
-            <Award className="w-7 h-7 text-emerald-500" /> Placement & Offer Management
-          </h1>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-            Track selected candidates, offer letters and joining dates
-          </p>
-        </div>
+  if (loading) return <LoadingState label="Loading placements…" />;
 
-        <div className="flex items-center gap-2 text-xs font-bold text-slate-500">
-          Total Placements Recorded: <strong>{placedCandidates.filter(c => c.offerDetails?.placementStatus === 'Placed').length}</strong>
+  const Row = ({ c, action }) => (
+    <div className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="flex items-center gap-3 min-w-0">
+        <Avatar name={c.name} />
+        <div className="min-w-0">
+          <p className="text-sm font-bold text-slate-900 dark:text-white truncate">{c.name}</p>
+          <p className="text-[11px] text-slate-500 truncate">{[c.appliedRole, c.college].filter(Boolean).join(' · ')}</p>
         </div>
       </div>
+      <div className="flex items-center gap-2">
+        <ScorePill candidate={c} />
+        <StageBadge stage={c.stage} />
+        {action}
+        <button type="button" onClick={() => setSelectedCandidate(c)} className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-[11px] font-bold">
+          Details
+        </button>
+      </div>
+    </div>
+  );
 
-      {/* Placements Cards Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        {placedCandidates.map((cand) => (
-          <div
-            key={cand.id}
-            className="p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm hover:shadow-xl hover:border-blue-500/40 transition-all flex flex-col justify-between space-y-4"
-          >
-            <div className="space-y-3">
-              <div className="flex items-start justify-between">
-                <div>
-                  <h3 className="text-base font-bold text-slate-900 dark:text-white">{cand.name}</h3>
-                  <p className="text-xs font-semibold text-indigo-600 dark:text-indigo-400 mt-0.5">{cand.appliedRole}</p>
-                </div>
-                <span className={`px-3 py-1 rounded-full text-xs font-extrabold ${
-                  cand.offerDetails?.placementStatus === 'Placed'
-                    ? 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20'
-                    : 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20'
-                }`}>
-                  {cand.offerDetails?.placementStatus || 'In Pipeline'}
-                </span>
-              </div>
+  return (
+    <div className="space-y-6 max-w-[1400px] mx-auto">
+      <PageHeader icon={Award} title="Placements & Offers" subtitle="Candidates you selected and placements you confirmed." onRefresh={refresh} />
+      <ErrorNote error={error || actionError} onRetry={error ? refresh : undefined} />
 
-              <div className="space-y-2 text-xs text-slate-600 dark:text-slate-300 pt-2 border-t border-slate-100 dark:border-slate-800">
-                <p><strong>Offer Status:</strong> {cand.offerDetails?.offerStatus || 'Issued'}</p>
-                <p><strong>Joining Date:</strong> {cand.offerDetails?.joiningDate || 'TBD'}</p>
-                <p><strong>Education:</strong> {cand.education}</p>
-              </div>
-            </div>
-
-            <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between">
-              <button
-                onClick={() => setSelectedCandidate(cand)}
-                className="text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:underline"
-              >
-                View Full Profile
-              </button>
-
-              <div className="flex items-center gap-2">
-                {cand.offerDetails?.placementStatus !== 'Placed' ? (
-                  <button
-                    onClick={() => updateOfferDetails(cand.id, 'Accepted', cand.offerDetails?.joiningDate || 'Jul 01, 2027', 'Placed')}
-                    className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold transition-all shadow-md shadow-blue-600/20"
-                  >
-                    Confirm Final Placement
-                  </button>
-                ) : (
-                  <span className="text-xs font-bold text-blue-600 flex items-center gap-1">
-                    <CheckCircle2 className="w-4 h-4" /> Placement Record Verified
-                  </span>
-                )}
-              </div>
-            </div>
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        {[
+          ['Offers made', selected.length + placed.length],
+          ['Placements confirmed', placed.length],
+          ['Offer rate', offerRate == null ? '—' : `${offerRate}%`],
+        ].map(([label, value]) => (
+          <div key={label} className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+            <p className="text-2xl font-bold text-slate-900 dark:text-white">{value}</p>
+            <p className="text-xs text-slate-500">{label}</p>
           </div>
         ))}
       </div>
+
+      <section className="space-y-3">
+        <h2 className="text-sm font-bold text-slate-900 dark:text-white">Selected · awaiting confirmation ({selected.length})</h2>
+        {selected.length === 0 ? (
+          <EmptyState icon={Award} title="No pending offers">Candidates you mark as Selected after an interview appear here.</EmptyState>
+        ) : (
+          <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800">
+            {selected.map((c) => (
+              <Row
+                key={c.id}
+                c={c}
+                action={(
+                  <button type="button" disabled={busy === c.id} onClick={() => confirm(c)} className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 disabled:opacity-60 text-white text-[11px] font-bold flex items-center gap-1">
+                    {busy === c.id && <Loader2 className="w-3 h-3 animate-spin" />} Confirm placement
+                  </button>
+                )}
+              />
+            ))}
+          </div>
+        )}
+      </section>
+
+      <section className="space-y-3">
+        <h2 className="text-sm font-bold text-slate-900 dark:text-white">Placed ({placed.length})</h2>
+        {placed.length === 0 ? (
+          <EmptyState icon={Trophy} title="No placements yet" />
+        ) : (
+          <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800">
+            {placed.map((c) => <Row key={c.id} c={c} />)}
+          </div>
+        )}
+      </section>
     </div>
   );
 }

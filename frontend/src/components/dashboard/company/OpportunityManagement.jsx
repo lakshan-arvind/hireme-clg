@@ -3,9 +3,7 @@ import {
   Briefcase, Plus, Search, Filter, Calendar, MapPin, Award, CheckCircle2,
   X, Layers, Sparkles, Send, Trash2, Code2, Tag, BookOpen, Loader2
 } from 'lucide-react';
-import { POSTED_OPPORTUNITIES as INITIAL_OPPORTUNITIES } from '../../../data/companyMockData';
 import { createJob, getMyPostings, deleteJob, normalizePostedJob } from '../../../services/opportunityService';
-import { isMockMode } from '../../../services/apiClient';
 
 const CLASSIFICATIONS = [
   'All Classifications',
@@ -17,15 +15,34 @@ const CLASSIFICATIONS = [
   'Training opportunity'
 ];
 
+const EMPTY_FORM = {
+  title: '',
+  classification: 'Entry-level job',
+  category: '',
+  workMode: 'Hybrid',
+  location: '',
+  salaryOrStipend: '',
+  duration: 'Full Time',
+  deadline: '',
+  description: '',
+  responsibilities: '',
+  mandatorySkills: '',
+  preferredSkills: '',
+  proficiencyLevel: 'Intermediate',
+  qualification: '',
+  certifications: '',
+  experience: '',
+  softSkills: '',
+};
+
 export default function OpportunityManagement() {
-  const [opportunities, setOpportunities] = useState(isMockMode() ? INITIAL_OPPORTUNITIES : []);
-  const [loading, setLoading] = useState(!isMockMode());
+  const [opportunities, setOpportunities] = useState([]);
+  const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedClassification, setSelectedClassification] = useState('All Classifications');
   const [isPostModalOpen, setIsPostModalOpen] = useState(false);
 
   useEffect(() => {
-    if (isMockMode()) return;
     (async () => {
       try {
         const data = await getMyPostings();
@@ -39,26 +56,7 @@ export default function OpportunityManagement() {
   }, []);
 
   // Form State for Structured Posting Form
-  const [formData, setFormData] = useState({
-    title: '',
-    classification: 'Entry-level job',
-    category: 'Full-time Software Engineering',
-    workMode: 'Hybrid',
-    location: 'Bangalore, KA',
-    salaryOrStipend: '₹15 - 20 LPA',
-    duration: 'Full Time',
-    deadline: 'Dec 31, 2026',
-    description: '',
-    responsibilities: '',
-    // Skill Requirement Builder fields
-    mandatorySkills: 'Python, Data Structures',
-    preferredSkills: 'Docker, AWS',
-    proficiencyLevel: 'Intermediate',
-    qualification: 'B.Tech / M.Tech in CS or related',
-    certifications: 'Google Cloud Certified',
-    experience: '0 - 2 Years',
-    softSkills: 'Communication, Teamwork'
-  });
+  const [formData, setFormData] = useState(EMPTY_FORM);
 
   const [postSuccess, setPostSuccess] = useState(false);
   const [postError, setPostError] = useState('');
@@ -76,9 +74,8 @@ export default function OpportunityManagement() {
     e.preventDefault();
     if (!formData.title.trim()) return;
 
-    if (!isMockMode()) {
-      setPostError('');
-      try {
+    setPostError('');
+    try {
         const result = await createJob(formData);
         const newOpp = normalizePostedJob(result.job || {
           id: result.job_id,
@@ -106,62 +103,18 @@ export default function OpportunityManagement() {
         setTimeout(() => {
           setPostSuccess(false);
           setIsPostModalOpen(false);
-          setFormData({
-            title: '', classification: 'Entry-level job', category: 'Full-time Software Engineering',
-            workMode: 'Hybrid', location: 'Bangalore, KA', salaryOrStipend: '', duration: 'Full Time',
-            deadline: '', description: '', responsibilities: '', mandatorySkills: 'Python',
-            preferredSkills: 'Docker', proficiencyLevel: 'Intermediate',
-            qualification: 'B.Tech / M.Tech in CS or related', certifications: '',
-            experience: '0 - 2 Years', softSkills: 'Communication, Teamwork',
-          });
+          setFormData(EMPTY_FORM);
         }, 1800);
-        return;
-      } catch (err) {
-        setPostError(err.message || 'Failed to post job. Ensure you are logged in as Company.');
-        return;
-      }
+    } catch (err) {
+      setPostError(err.message || 'Failed to post job. Ensure you are logged in as Company.');
     }
-
-    const newOpp = {
-      id: `opp_${Date.now()}`,
-      title: formData.title,
-      classification: formData.classification,
-      category: formData.category,
-      workMode: formData.workMode,
-      location: formData.location,
-      salary: formData.salaryOrStipend,
-      duration: formData.duration,
-      deadline: formData.deadline,
-      status: 'Active',
-      applicantsCount: 0,
-      description: formData.description || 'Newly posted industry opportunity on HireMe platform.',
-      responsibilities: formData.responsibilities ? formData.responsibilities.split('\n') : ['Execute core engineering deliverables'],
-      skillRequirements: {
-        mandatorySkills: formData.mandatorySkills.split(',').map(s => s.trim()),
-        preferredSkills: formData.preferredSkills.split(',').map(s => s.trim()),
-        proficiencyLevel: formData.proficiencyLevel,
-        qualification: formData.qualification,
-        certifications: [formData.certifications],
-        experience: formData.experience,
-        softSkills: formData.softSkills.split(',').map(s => s.trim())
-      }
-    };
-
-    setOpportunities([newOpp, ...opportunities]);
-    setPostSuccess(true);
-    setTimeout(() => {
-      setPostSuccess(false);
-      setIsPostModalOpen(false);
-    }, 1800);
   };
 
   const deletePosting = async (id) => {
-    if (!isMockMode()) {
-      try {
-        await deleteJob(id);
-      } catch {
-        return;
-      }
+    try {
+      await deleteJob(id);
+    } catch {
+      return;
     }
     setOpportunities((prev) => prev.filter((o) => o.id !== id));
   };
@@ -420,6 +373,7 @@ export default function OpportunityManagement() {
                     <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase mb-1">Deadline</label>
                     <input
                       type="text"
+                      placeholder="e.g. Dec 31, 2026"
                       value={formData.deadline}
                       onChange={(e) => setFormData({ ...formData, deadline: e.target.value })}
                       className="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-medium"
@@ -449,6 +403,7 @@ export default function OpportunityManagement() {
                       <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 uppercase mb-1">Mandatory Skills (Comma separated)</label>
                       <input
                         type="text"
+                        placeholder="e.g. Python, SQL, React"
                         value={formData.mandatorySkills}
                         onChange={(e) => setFormData({ ...formData, mandatorySkills: e.target.value })}
                         className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-medium"
@@ -459,6 +414,7 @@ export default function OpportunityManagement() {
                       <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 uppercase mb-1">Preferred Skills (Comma separated)</label>
                       <input
                         type="text"
+                        placeholder="e.g. Docker, AWS"
                         value={formData.preferredSkills}
                         onChange={(e) => setFormData({ ...formData, preferredSkills: e.target.value })}
                         className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-medium"
@@ -483,6 +439,7 @@ export default function OpportunityManagement() {
                       <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 uppercase mb-1">Required Qualification</label>
                       <input
                         type="text"
+                        placeholder="e.g. B.Tech in CS or related"
                         value={formData.qualification}
                         onChange={(e) => setFormData({ ...formData, qualification: e.target.value })}
                         className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-medium"
@@ -493,6 +450,7 @@ export default function OpportunityManagement() {
                       <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 uppercase mb-1">Target Experience</label>
                       <input
                         type="text"
+                        placeholder="e.g. 0-2 years"
                         value={formData.experience}
                         onChange={(e) => setFormData({ ...formData, experience: e.target.value })}
                         className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-medium"
@@ -503,6 +461,7 @@ export default function OpportunityManagement() {
                       <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 uppercase mb-1">Soft Skills</label>
                       <input
                         type="text"
+                        placeholder="e.g. Communication, Teamwork"
                         value={formData.softSkills}
                         onChange={(e) => setFormData({ ...formData, softSkills: e.target.value })}
                         className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-medium"

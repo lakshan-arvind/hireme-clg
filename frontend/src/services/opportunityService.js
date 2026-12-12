@@ -40,7 +40,7 @@ export async function createJob(jobData) {
     required_skills: jobData.required_skills?.length
       ? jobData.required_skills
       : mandatoryFromForm,
-    location: jobData.location || 'Remote',
+    location: jobData.location || '',
     salary: jobData.salary || jobData.salaryOrStipend || '',
     opportunity_type: mapClassificationToType(jobData.classification),
     classification: jobData.classification || 'Entry-level job',
@@ -95,10 +95,10 @@ export function normalizePostedJob(job) {
   return {
     ...job,
     id: job.id || job.job_id,
-    category: job.category || 'General',
+    category: job.category || '',
     description: job.description || job.overview || '',
     deadline: job.deadline || 'Open',
-    location: job.location || 'Remote',
+    location: job.location || '',
     workMode: job.work_mode || job.workMode || 'Hybrid',
     salary: job.salary || job.package || '',
     applicantsCount: job.applicants_count ?? job.applicantsCount ?? 0,
@@ -108,44 +108,54 @@ export function normalizePostedJob(job) {
       preferredSkills: Array.isArray(preferred) ? preferred : [],
       proficiencyLevel: sr.proficiency_level || sr.proficiencyLevel || 'Intermediate',
       qualification: sr.qualification || '',
-      experience: sr.experience || '0-2 Years',
+      experience: sr.experience || '',
       softSkills: sr.soft_skills || sr.softSkills || [],
     },
   };
 }
 
+function postedLabel(days) {
+  if (days == null) return '';
+  if (days === 0) return 'Posted today';
+  if (days === 1) return 'Posted yesterday';
+  return `Posted ${days} days ago`;
+}
+
+/** An API job in the shape the student pages use. Missing facts stay empty, never invented. */
 export function mapJobToOpportunity(job) {
   const normalized = normalizePostedJob(job);
   const sr = normalized.skillRequirements;
+  const company = job.company_details || {};
+  const match = job.match_score ?? job.matchPercentage;
   return {
     id: normalized.id,
     title: normalized.title,
-    company: job.company || job.company_name,
+    company: job.company || job.company_name || '',
     type: job.type || 'Full-time Job',
     classification: job.classification,
-    category: normalized.category,
-    workMode: normalized.workMode,
-    location: normalized.location,
+    category: job.category || '',
+    workMode: job.work_mode || job.workMode || '',
+    location: job.location || '',
     package: normalized.salary,
-    deadline: normalized.deadline,
+    deadline: job.deadline || '',
     skills: job.required_skills || job.skills || sr.mandatorySkills || [],
-    matchPercentage: job.match_score || job.matchPercentage || 75,
+    matchPercentage: typeof match === 'number' ? match : null,
     overview: normalized.description,
     responsibilities: job.responsibilities || [],
-    experience: sr.experience || '0-2 Years',
-    industry: job.industry || 'Technology',
-    logo: job.logo || '🏢',
+    experience: (job.skill_requirements || {}).experience || job.experience || '',
+    industry: job.industry || company.industry || '',
     applicantsCount: normalized.applicantsCount,
     status: normalized.status,
     companyDetails: {
-      overview: normalized.description || `Opportunity at ${job.company || job.company_name}`,
-      headquarters: normalized.location,
-      employees: '500+',
-      website: 'company.hireme.ai',
+      overview: company.overview || '',
+      headquarters: company.headquarters || '',
+      employees: company.employees || '',
+      website: company.website || '',
     },
-    requiredQualifications: sr.qualification ? [sr.qualification] : ['Relevant degree'],
+    requiredQualifications: sr.qualification ? [sr.qualification] : [],
     preferredQualifications: sr.preferredSkills || [],
     postedDaysAgo: job.posted_days_ago ?? 0,
+    postedLabel: postedLabel(job.posted_days_ago),
     _raw: job,
   };
 }

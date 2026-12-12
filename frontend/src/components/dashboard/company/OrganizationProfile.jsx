@@ -1,245 +1,101 @@
 import React, { useEffect, useState } from 'react';
+import { Building2, CheckCircle2, Save, Loader2, Globe, MapPin, Users, Phone, Mail, Linkedin } from 'lucide-react';
 import { useAuth } from '../../../context/AuthContext';
-import {
-  Building2, Globe, MapPin, Users, Phone, Mail, CheckCircle2, Save,
-  Sparkles, Code2, ShieldCheck, Tag, Plus, Trash2
-} from 'lucide-react';
-import { COMPANY_PROFILE as INITIAL_PROFILE } from '../../../data/companyMockData';
+import { PageHeader } from './HiringUI';
 
+const FIELDS = [
+  { key: 'organization', label: 'Company name', icon: Building2, required: true },
+  { key: 'industry', label: 'Industry', icon: Building2, placeholder: 'e.g. Software, FinTech' },
+  { key: 'company_size', label: 'Company size', icon: Users, placeholder: 'e.g. 51-200 employees' },
+  { key: 'headquarters', label: 'Headquarters', icon: MapPin, placeholder: 'City, Country' },
+  { key: 'website', label: 'Website', icon: Globe, placeholder: 'https://…' },
+  { key: 'linkedin', label: 'LinkedIn', icon: Linkedin, placeholder: 'https://linkedin.com/company/…' },
+  { key: 'phone', label: 'Contact phone', icon: Phone },
+];
+
+function fromUser(user) {
+  const u = user || {};
+  return {
+    organization: u.organization || '',
+    industry: u.industry || '',
+    company_size: u.company_size || '',
+    headquarters: u.headquarters || '',
+    website: u.website || '',
+    linkedin: u.linkedin || '',
+    phone: u.phone || '',
+    company_description: u.company_description || '',
+  };
+}
+
+/** The company's public profile. Students see it on every posting. */
 export default function OrganizationProfile() {
   const { user, updateUser } = useAuth();
-  const [profile, setProfile] = useState(INITIAL_PROFILE);
-  const [savedSuccess, setSavedSuccess] = useState(false);
-  const [saveError, setSaveError] = useState('');
+  const [form, setForm] = useState(() => fromUser(user));
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const [error, setError] = useState('');
 
-  useEffect(() => {
-    if (!user) return;
-    setProfile((prev) => ({
-      ...prev,
-      name: user.organization || user.name || prev.name,
-      industry: user.industry || prev.industry,
-      phone: user.phone || prev.contactInfo?.phone,
-      contactInfo: {
-        ...prev.contactInfo,
-        email: user.email || prev.contactInfo?.email,
-        phone: user.phone || prev.contactInfo?.phone,
-      },
-    }));
-  }, [user]);
-  const [newDomain, setNewDomain] = useState('');
-  const [newTech, setNewTech] = useState('');
-  const [newBenefit, setNewBenefit] = useState('');
+  useEffect(() => { setForm(fromUser(user)); }, [user]);
 
   const handleSave = async (e) => {
     e.preventDefault();
-    setSaveError('');
-    const result = await updateUser({
-      organization: profile.name,
-      industry: profile.industry,
-      phone: profile.contactInfo?.phone || profile.phone,
-      location: profile.headquarters,
-    });
+    setSaving(true);
+    setError('');
+    const result = await updateUser(form);
+    setSaving(false);
     if (!result.success) {
-      setSaveError(result.error || 'Could not save profile');
+      setError(result.error || 'Could not save the profile');
       return;
     }
-    setSavedSuccess(true);
-    setTimeout(() => setSavedSuccess(false), 3000);
-  };
-
-  const addItem = (key, val, setVal) => {
-    if (!val.trim()) return;
-    setProfile(prev => ({ ...prev, [key]: [...(prev[key] || []), val.trim()] }));
-    setVal('');
-  };
-
-  const removeItem = (key, index) => {
-    setProfile(prev => ({ ...prev, [key]: prev[key].filter((_, i) => i !== index) }));
+    setSaved(true);
+    setTimeout(() => setSaved(false), 3000);
   };
 
   return (
-    <div className="space-y-8 animate-fadeIn max-w-5xl mx-auto">
-      {/* Top Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
-        <div>
-          <h1 className="text-2xl font-black text-slate-900 dark:text-white flex items-center gap-2">
-            <Building2 className="w-7 h-7 text-indigo-500" /> Organization Profile Manager
-          </h1>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-            Manage your company branding, tech stack, hiring benefits, locations & contact details
-          </p>
-        </div>
+    <form onSubmit={handleSave} className="space-y-6 max-w-4xl mx-auto">
+      <PageHeader icon={Building2} title="Company Profile" subtitle="Shown to students on each of your postings.">
+        {error && <span className="text-xs text-rose-600">{error}</span>}
+        {saved && (
+          <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-300 flex items-center gap-1">
+            <CheckCircle2 className="w-4 h-4" /> Saved
+          </span>
+        )}
+        <button type="submit" disabled={saving} className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 disabled:opacity-60 text-white text-xs font-bold">
+          {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />} Save changes
+        </button>
+      </PageHeader>
 
-        <div className="flex items-center gap-3 flex-wrap justify-end">
-          {saveError && <span className="text-xs text-rose-600">{saveError}</span>}
-          {savedSuccess && (
-            <span className="text-xs font-semibold text-blue-600 dark:text-blue-400 flex items-center gap-1 bg-blue-500/10 px-3 py-1.5 rounded-xl border border-blue-500/20">
-              <CheckCircle2 className="w-4 h-4" /> Profile Updated!
-            </span>
-          )}
-          <button
-            onClick={handleSave}
-            className="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-sm shadow-lg shadow-indigo-600/30 transition-all flex items-center gap-2"
-          >
-            <Save className="w-4 h-4" /> Save Changes
-          </button>
-        </div>
-      </div>
-
-      <form onSubmit={handleSave} className="space-y-8">
-        {/* Core Information */}
-        <div className="p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-6">
-          <h2 className="text-base font-bold text-slate-900 dark:text-white border-b border-slate-100 dark:border-slate-800 pb-3 flex items-center gap-2">
-            <Building2 className="w-5 h-5 text-indigo-500" /> Corporate Details & Identity
-          </h2>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div>
-              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase mb-1.5">Company Name</label>
+      <section className="p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          {FIELDS.map(({ key, label, icon: Icon, placeholder, required }) => (
+            <label key={key} className="block space-y-1">
+              <span className="text-[11px] font-semibold text-slate-500 flex items-center gap-1"><Icon className="w-3.5 h-3.5" /> {label}</span>
               <input
                 type="text"
-                value={profile.name}
-                onChange={(e) => setProfile({ ...profile, name: e.target.value })}
-                className="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500"
+                required={required}
+                value={form[key]}
+                placeholder={placeholder}
+                onChange={(e) => setForm({ ...form, [key]: e.target.value })}
+                className="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm text-slate-900 dark:text-white"
               />
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase mb-1.5">Industry Domain</label>
-              <input
-                type="text"
-                value={profile.industry}
-                onChange={(e) => setProfile({ ...profile, industry: e.target.value })}
-                className="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase mb-1.5">Careers Website URL</label>
-              <input
-                type="text"
-                value={profile.website}
-                onChange={(e) => setProfile({ ...profile, website: e.target.value })}
-                className="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase mb-1.5">Company Headcount / Size</label>
-              <input
-                type="text"
-                value={profile.companySize}
-                onChange={(e) => setProfile({ ...profile, companySize: e.target.value })}
-                className="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase mb-1.5">Headquarters</label>
-              <input
-                type="text"
-                value={profile.headquarters}
-                onChange={(e) => setProfile({ ...profile, headquarters: e.target.value })}
-                className="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase mb-1.5">Recruitment Lead</label>
-              <input
-                type="text"
-                value={profile.contactInfo.recruitmentLead}
-                onChange={(e) => setProfile({
-                  ...profile,
-                  contactInfo: { ...profile.contactInfo, recruitmentLead: e.target.value }
-                })}
-                className="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500"
-              />
-            </div>
-
-            <div className="md:col-span-2">
-              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase mb-1.5">About Organization</label>
-              <textarea
-                rows={3}
-                value={profile.about}
-                onChange={(e) => setProfile({ ...profile, about: e.target.value })}
-                className="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500"
-              />
-            </div>
+            </label>
+          ))}
+          <div className="space-y-1">
+            <span className="text-[11px] font-semibold text-slate-500 flex items-center gap-1"><Mail className="w-3.5 h-3.5" /> Account email</span>
+            <p className="px-3 py-2.5 text-sm text-slate-600 dark:text-slate-300">{user?.email}</p>
           </div>
         </div>
-
-        {/* Domains & Technologies */}
-        <div className="p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-6">
-          <h2 className="text-base font-bold text-slate-900 dark:text-white border-b border-slate-100 dark:border-slate-800 pb-3 flex items-center gap-2">
-            <Code2 className="w-5 h-5 text-indigo-500" /> Technical Stack & Core Domains
-          </h2>
-
-          {/* Technologies */}
-          <div className="space-y-3">
-            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase">Primary Engineering Technologies</label>
-            <div className="flex flex-wrap gap-2">
-              {profile.technologies.map((tech, i) => (
-                <span key={i} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800">
-                  {tech}
-                  <button type="button" onClick={() => removeItem('technologies', i)} className="hover:text-red-500">
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
-                </span>
-              ))}
-            </div>
-
-            <div className="flex items-center gap-3 pt-1">
-              <input
-                type="text"
-                placeholder="Add technology (e.g. PyTorch, Rust, Kubernetes)..."
-                value={newTech}
-                onChange={(e) => setNewTech(e.target.value)}
-                className="flex-1 px-4 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500"
-              />
-              <button
-                type="button"
-                onClick={() => addItem('technologies', newTech, setNewTech)}
-                className="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-500 transition-colors flex items-center gap-1"
-              >
-                <Plus className="w-4 h-4" /> Add Tech
-              </button>
-            </div>
-          </div>
-
-          {/* Benefits */}
-          <div className="space-y-3 pt-4 border-t border-slate-100 dark:border-slate-800">
-            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase">Employee Benefits & Perks</label>
-            <div className="space-y-2">
-              {profile.benefits.map((ben, i) => (
-                <div key={i} className="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-800 dark:text-slate-200">
-                  <span className="flex items-center gap-2"><Sparkles className="w-4 h-4 text-amber-500" /> {ben}</span>
-                  <button type="button" onClick={() => removeItem('benefits', i)} className="text-slate-400 hover:text-red-500">
-                    <Trash2 className="w-4 h-4" />
-                  </button>
-                </div>
-              ))}
-            </div>
-
-            <div className="flex items-center gap-3 pt-1">
-              <input
-                type="text"
-                placeholder="Add employee benefit..."
-                value={newBenefit}
-                onChange={(e) => setNewBenefit(e.target.value)}
-                className="flex-1 px-4 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500"
-              />
-              <button
-                type="button"
-                onClick={() => addItem('benefits', newBenefit, setNewBenefit)}
-                className="px-4 py-2 rounded-xl bg-blue-600 text-white text-xs font-bold hover:bg-blue-500 transition-colors flex items-center gap-1"
-              >
-                <Plus className="w-4 h-4" /> Add Perk
-              </button>
-            </div>
-          </div>
-        </div>
-      </form>
-    </div>
+        <label className="block space-y-1">
+          <span className="text-[11px] font-semibold text-slate-500">About the company</span>
+          <textarea
+            rows={5}
+            value={form.company_description}
+            onChange={(e) => setForm({ ...form, company_description: e.target.value })}
+            placeholder="What you do, your culture, and what new hires work on."
+            className="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm text-slate-900 dark:text-white"
+          />
+        </label>
+      </section>
+    </form>
   );
 }

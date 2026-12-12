@@ -4,85 +4,72 @@ import {
   TrendingUp, Sparkles, ArrowUpRight, Clock, MapPin, Globe, Star,
   ChevronRight, Award, FileText, Loader2
 } from 'lucide-react';
-import {
-  COMPANY_PROFILE,
-  COMPANY_STATS,
-  POSTED_OPPORTUNITIES,
-  CANDIDATES_PIPELINE,
-  COMPANY_NOTIFICATIONS
-} from '../../../data/companyMockData';
-import { getMyPostings, normalizePostedJob } from '../../../services/opportunityService';
-import { getCompanyApplications, mapApplicationToCandidate } from '../../../services/applicationService';
-import { isMockMode } from '../../../services/apiClient';
+import { useAuth } from '../../../context/AuthContext';
+import { getNotifications } from '../../../services/notificationService';
+import { LoadingState, ErrorNote, initialsOf } from './HiringUI';
 
-export default function CompanyHome({ setActiveTab, setSelectedCandidate }) {
-  const [postedJobs, setPostedJobs] = useState(isMockMode() ? POSTED_OPPORTUNITIES : []);
-  const [candidates, setCandidates] = useState(isMockMode() ? CANDIDATES_PIPELINE : []);
-  const [loading, setLoading] = useState(!isMockMode());
+export default function CompanyHome({ hiring, setActiveTab, setSelectedCandidate }) {
+  const { user } = useAuth();
+  const { postings: postedJobs, candidates, loading, error, refresh } = hiring;
+  const [notes, setNotes] = useState(null);
 
   useEffect(() => {
-    if (isMockMode()) return;
-    (async () => {
-      try {
-        const [jobsRes, appsRes] = await Promise.all([getMyPostings(), getCompanyApplications()]);
-        setPostedJobs((jobsRes.opportunities || []).map(normalizePostedJob));
-        const apps = appsRes.applications || appsRes.candidates || [];
-        setCandidates(apps.map(mapApplicationToCandidate));
-      } catch {
-        setPostedJobs([]);
-        setCandidates([]);
-      } finally {
-        setLoading(false);
-      }
-    })();
+    getNotifications()
+      .then((data) => setNotes((data.notifications || []).slice(0, 3)))
+      .catch(() => setNotes([]));
   }, []);
 
   const activeOpportunities = postedJobs.filter((j) => j.status === 'Active').length;
   const totalApplications = candidates.length;
-  const shortlistedCount = candidates.filter((c) => c.stage === 'Shortlisted').length;
+  const shortlistedCount = candidates.filter((c) => c.ai_shortlisted || c.stage === 'Shortlisted').length;
   const interviewCount = candidates.filter((c) => c.stage === 'Interview').length;
+  const placedCount = candidates.filter((c) => c.stage === 'Placed' || c.stage === 'Selected').length;
 
   const stats = [
     { label: 'Jobs Posted', value: loading ? '—' : postedJobs.length, icon: FileText, color: 'from-blue-500 to-indigo-600', targetTab: 'jobs-posted' },
     { label: 'Active Opportunities', value: loading ? '—' : activeOpportunities, icon: Briefcase, color: 'from-blue-500 to-indigo-600', targetTab: 'opportunities' },
     { label: 'Total Applications', value: loading ? '—' : totalApplications, icon: Users, color: 'from-purple-500 to-pink-600', targetTab: 'jobs-posted' },
-    { label: 'Shortlisted', value: loading ? '—' : shortlistedCount, icon: UserCheck, color: 'from-emerald-500 to-teal-600', targetTab: 'jobs-posted' },
-    { label: 'Interviews Scheduled', value: loading ? '—' : (isMockMode() ? COMPANY_STATS.interviews : interviewCount), icon: Calendar, color: 'from-cyan-500 to-blue-600', targetTab: 'interviews' },
-    { label: 'Placement Rate', value: isMockMode() ? COMPANY_STATS.placementRate : `${shortlistedCount > 0 ? Math.round((shortlistedCount / Math.max(totalApplications, 1)) * 100) : 0}%`, icon: TrendingUp, color: 'from-rose-500 to-red-600', targetTab: 'placements' },
+    { label: 'Shortlisted', value: loading ? '—' : shortlistedCount, icon: UserCheck, color: 'from-emerald-500 to-teal-600', targetTab: 'ai-recommendations' },
+    { label: 'Interviews Scheduled', value: loading ? '—' : interviewCount, icon: Calendar, color: 'from-cyan-500 to-blue-600', targetTab: 'interviews' },
+    { label: 'Offers / Placed', value: loading ? '—' : placedCount, icon: TrendingUp, color: 'from-rose-500 to-red-600', targetTab: 'placements' },
   ];
 
-  const topRecommended = [...candidates].sort((a, b) => b.aiMatchScore - a.aiMatchScore).slice(0, 3);
-  const upcomingInterviews = candidates.filter((c) => c.interviewDetails && c.stage === 'Interview');
+  const topRecommended = candidates
+    .filter((c) => c.assessment_completed)
+    .sort((a, b) => b.assessmentScore - a.assessmentScore)
+    .slice(0, 3);
+  const upcomingInterviews = candidates.filter((c) => c.stage === 'Interview');
+  const interviewNote = (c) => [...(c.timeline || [])].reverse().find((t) => t.status === 'Interview')?.note;
+  const companyName = user?.organization || user?.name || 'Your company';
+  const companyMeta = [user?.industry, user?.headquarters || user?.location, user?.company_size].filter(Boolean);
   const recentPostings = postedJobs.slice(0, 4);
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center p-20">
-        <Loader2 className="w-8 h-8 text-indigo-500 animate-spin" />
-        <span className="ml-3 text-sm text-slate-500">Loading company dashboard...</span>
-      </div>
-    );
-  }
+  if (loading) return <LoadingState label="Loading company dashboard…" />;
 
   return (
     <div className="space-y-8 animate-fadeIn">
+      <ErrorNote error={error} onRetry={refresh} />
       <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 p-8 text-white border border-indigo-500/20 shadow-xl">
         <div className="absolute right-0 top-0 -mr-16 -mt-16 w-96 h-96 rounded-full bg-indigo-500/10 blur-3xl pointer-events-none" />
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div className="flex items-start gap-4">
-            <span className="text-4xl p-3.5 rounded-2xl bg-white/10 backdrop-blur-md border border-white/10 shadow-inner">
-              {COMPANY_PROFILE.logo}
+            <span className="w-16 h-16 flex items-center justify-center text-2xl font-bold rounded-2xl bg-white/10 border border-white/10 shrink-0">
+              {initialsOf(companyName)}
             </span>
             <div className="space-y-1">
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-500/20 border border-indigo-400/30 text-indigo-300 text-xs font-semibold uppercase tracking-wider">
                 <Building2 className="w-3.5 h-3.5" /> Industry Portal
               </div>
               <h1 className="text-3xl font-extrabold tracking-tight">
-                {COMPANY_PROFILE.name}
+                {companyName}
               </h1>
-              <p className="text-slate-300 text-xs max-w-xl">
-                {COMPANY_PROFILE.industry} • <span className="text-indigo-300 font-medium">{COMPANY_PROFILE.headquarters}</span> ({COMPANY_PROFILE.companySize})
-              </p>
+              {companyMeta.length > 0 ? (
+                <p className="text-slate-300 text-xs max-w-xl">{companyMeta.join(' • ')}</p>
+              ) : (
+                <button type="button" onClick={() => setActiveTab('profile')} className="text-indigo-300 text-xs font-semibold hover:underline">
+                  Complete your company profile →
+                </button>
+              )}
             </div>
           </div>
 
@@ -138,7 +125,7 @@ export default function CompanyHome({ setActiveTab, setSelectedCandidate }) {
                 <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Candidates ranked by AI assessment performance</p>
               </div>
               <button
-                onClick={() => setActiveTab('jobs-posted')}
+                onClick={() => setActiveTab('ai-recommendations')}
                 className="text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline flex items-center gap-1"
               >
                 View All <ChevronRight className="w-3.5 h-3.5" />
@@ -146,7 +133,9 @@ export default function CompanyHome({ setActiveTab, setSelectedCandidate }) {
             </div>
 
             {topRecommended.length === 0 ? (
-              <p className="text-sm text-slate-500 py-6 text-center">No applications yet. Post a job to start receiving candidates.</p>
+              <p className="text-sm text-slate-500 py-6 text-center">
+                {candidates.length ? 'No applicant has finished the AI assessment yet.' : 'No applications yet. Post a job to start receiving candidates.'}
+              </p>
             ) : (
               <div className="space-y-3">
                 {topRecommended.map((cand) => (
@@ -158,7 +147,7 @@ export default function CompanyHome({ setActiveTab, setSelectedCandidate }) {
                       <div className="flex items-center gap-2 flex-wrap">
                         <h3 className="text-sm font-bold text-slate-900 dark:text-white">{cand.name}</h3>
                         <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20">
-                          {cand.aiMatchScore}% AI Score
+                          {cand.assessmentScore}% AI Score
                         </span>
                         <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-500/10 text-indigo-600 border border-indigo-500/20">
                           {cand.stage}
@@ -218,7 +207,7 @@ export default function CompanyHome({ setActiveTab, setSelectedCandidate }) {
                         <span className="text-[11px] text-emerald-600 dark:text-emerald-400 font-bold">{opp.status}</span>
                       </div>
                       <h3 className="text-sm font-bold text-slate-900 dark:text-white line-clamp-1">{opp.title}</h3>
-                      <p className="text-xs text-slate-500 dark:text-slate-400 font-medium mt-0.5">{opp.location} ({opp.workMode})</p>
+                      <p className="text-xs text-slate-500 dark:text-slate-400 font-medium mt-0.5">{[opp.location, opp.workMode].filter(Boolean).join(' · ')}</p>
                       <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 line-clamp-2">{opp.description}</p>
                     </div>
                     <div className="pt-2 border-t border-slate-200/60 dark:border-slate-700/60 flex items-center justify-between text-xs">
@@ -244,7 +233,7 @@ export default function CompanyHome({ setActiveTab, setSelectedCandidate }) {
                 <Calendar className="w-4 h-4 text-cyan-500" /> Scheduled Interviews
               </h3>
               <button onClick={() => setActiveTab('interviews')} className="text-xs text-indigo-500 hover:underline">
-                View Calendar
+                View all
               </button>
             </div>
             <div className="space-y-3">
@@ -255,11 +244,9 @@ export default function CompanyHome({ setActiveTab, setSelectedCandidate }) {
                   <div key={cand.id} className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/70 dark:border-slate-700/50 space-y-1.5">
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-bold text-slate-800 dark:text-slate-200">{cand.name}</span>
-                      <span className="text-[10px] font-semibold text-cyan-600 dark:text-cyan-400 px-2 py-0.5 rounded-full bg-cyan-500/10">
-                        {cand.interviewDetails?.type || 'Technical'}
-                      </span>
                     </div>
                     <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-1">{cand.appliedRole}</p>
+                    {interviewNote(cand) && <p className="text-[11px] text-slate-500 line-clamp-2">{interviewNote(cand)}</p>}
                   </div>
                 ))
               )}
@@ -276,18 +263,19 @@ export default function CompanyHome({ setActiveTab, setSelectedCandidate }) {
               </button>
             </div>
             <div className="space-y-3">
-              {(isMockMode() ? COMPANY_NOTIFICATIONS : []).slice(0, 3).map((note) => (
+              {notes === null ? (
+                <p className="text-xs text-slate-500 text-center py-2">Loading…</p>
+              ) : notes.length === 0 ? (
+                <p className="text-xs text-slate-500 text-center py-2">No notifications yet.</p>
+              ) : notes.map((note) => (
                 <div key={note.id} className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/40 text-xs space-y-1">
-                  <div className="flex items-center justify-between font-semibold text-slate-800 dark:text-slate-200">
-                    <span>{note.title}</span>
-                    <span className="text-[10px] text-slate-400 font-normal">{note.time}</span>
+                  <div className="flex items-center justify-between gap-2 font-semibold text-slate-800 dark:text-slate-200">
+                    <span className="truncate">{note.title}</span>
+                    {note.created_at && <span className="text-[10px] text-slate-400 font-normal shrink-0">{new Date(note.created_at).toLocaleDateString()}</span>}
                   </div>
                   <p className="text-slate-500 dark:text-slate-400 line-clamp-2">{note.message}</p>
                 </div>
               ))}
-              {!isMockMode() && (
-                <p className="text-xs text-slate-500 text-center py-2">Check Notifications tab for shortlist alerts.</p>
-              )}
             </div>
           </div>
         </div>

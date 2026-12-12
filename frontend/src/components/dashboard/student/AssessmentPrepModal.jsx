@@ -22,17 +22,17 @@ export default function AssessmentPrepModal({ opportunity, onClose, onApplicatio
   const [apiError, setApiError] = useState(null);
 
   const [profile, setProfile] = useState({
-    name: user?.name || 'Student',
+    name: user?.name || '',
     email: user?.email || '',
-    phone: '',
+    phone: user?.phone || '',
     institutionName: user?.institution_name || user?.college || user?.institution || '',
     college: user?.college || user?.institution_name || user?.institution || '',
     degree: user?.degree || '',
     cgpa: user?.cgpa || '',
-    careerGoal: 'Software Engineer',
-    technicalSkills: user?.skills || ['Python', 'React.js', 'FastAPI'],
-    softSkills: ['Problem Solving', 'Communication'],
-    achievements: [],
+    careerGoal: user?.career_goal || '',
+    technicalSkills: Array.isArray(user?.skills) ? user.skills : [],
+    softSkills: (user?.skill_profile?.soft || []).map((sk) => sk?.name || sk).filter(Boolean),
+    achievements: Array.isArray(user?.achievements) ? user.achievements : [],
     projects: [],
   });
 
@@ -131,7 +131,8 @@ export default function AssessmentPrepModal({ opportunity, onClose, onApplicatio
     if (!parsedData.extractedTechnicalSkills.includes(skill)) {
       const updatedSkills = [...parsedData.extractedTechnicalSkills, skill];
       const userSkillSet = new Set(updatedSkills.map(s => s.toLowerCase()));
-      const reqSkills = opportunity?.skills || ['Python', 'Machine Learning', 'PyTorch'];
+      const reqSkills = opportunity?.skills || [];
+      if (!reqSkills.length) return;
 
       const matchedSkills = reqSkills.filter(req =>
         Array.from(userSkillSet).some(us => us.includes(req.toLowerCase()) || req.toLowerCase().includes(us))
@@ -534,11 +535,11 @@ export default function AssessmentPrepModal({ opportunity, onClose, onApplicatio
             <div className="p-4 rounded-2xl bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 max-w-md mx-auto text-left text-xs space-y-1.5">
               <div className="flex justify-between">
                 <span className="text-subtext">Verified Skill Coverage:</span>
-                <span className="font-bold text-emerald-400">{parsedData?.skillMapping?.matchPercentage || 88}%</span>
+                <span className="font-bold text-emerald-500">{parsedData?.skillMapping?.matchPercentage ?? 0}%</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-subtext">Resume File Parsed:</span>
-                <span className="font-bold text-heading">{selectedFile?.name || 'Rahul_Sharma_Resume.pdf'}</span>
+                <span className="font-bold text-heading">{selectedFile?.name || '—'}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-subtext">Candidate Status:</span>

@@ -61,8 +61,7 @@ async function postOpportunity(page, { title, type, skills }) {
   await page.getByRole('radio', { name: type }).click();
   await page.getByPlaceholder('e.g. Software Engineer — AI Systems').fill(title);
   await page.locator('textarea').first().fill(`${title}: build and ship production features with the platform team.`);
-  const skillsInput = page.locator('input[value="Python, Data Structures"], input[value="Python"]').first();
-  if (await skillsInput.count()) await skillsInput.fill(skills);
+  await page.getByPlaceholder('e.g. Python, SQL, React').fill(skills);
   await page.getByRole('button', { name: /Publish Posting/i }).click();
   await expect(page.getByText(/Opportunity Published Successfully/i)).toBeVisible({ timeout: 15_000 });
   // The form closes itself ~2s after the success message.
@@ -226,11 +225,11 @@ test.describe('Company → student → AI assessment → reports', () => {
 
   test('W06 students see their reports and can download the PDF', async ({ page }) => {
     await signIn(page, USERS.rahul);
-    await page.goto('/student/jobs');
+    await page.goto('/student/applications');
     const mine = page.getByTestId('my-application-reports');
     const entry = mine.getByTestId('my-application').filter({ hasText: INTERN_TITLE });
     await expect(entry).toBeVisible({ timeout: 30_000 });
-    await expect(entry).toContainText('Ended early');
+    await expect(entry).toContainText(/ended early/i);
     await expect(entry).toContainText('switched tabs');
 
     const [download] = await Promise.all([

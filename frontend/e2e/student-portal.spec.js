@@ -5,28 +5,15 @@ import { attachErrorListeners, assertNoErrors } from './helpers/assertions.js';
 /** Matches PAGE_TITLES in StudentDashboard.jsx */
 const STUDENT_ROUTES = [
   { path: '/student/dashboard', title: 'Dashboard' },
-  { path: '/student/search', title: 'Global Search' },
-  { path: '/student/activity', title: 'Activity Timeline' },
-  { path: '/student/notifications', title: 'Notifications' },
   { path: '/student/profile', title: 'My Profile' },
   { path: '/student/resume', title: 'Resume' },
-  { path: '/student/portfolio', title: 'Digital Portfolio' },
-  { path: '/student/documents', title: 'Secure Document Center' },
-  { path: '/student/skill-assessment', title: 'Skill Assessment' },
+  { path: '/student/skill-assessment', title: 'Skill Analyser' },
   { path: '/student/skill-profile', title: 'Skill Profile' },
-  { path: '/student/skill-gaps', title: 'Skill Gaps' },
-  { path: '/student/career-engine', title: 'AI Career Engine' },
-  { path: '/student/career-goals', title: 'Career Goals' },
-  { path: '/student/learning', title: 'Personalized Learning' },
-  { path: '/student/jobs', title: 'Jobs & Matching' },
-  { path: '/student/internships', title: 'My Internships' },
-  { path: '/student/apprenticeships', title: 'Apprenticeships' },
-  { path: '/student/industry-projects', title: 'Industry Projects' },
-  { path: '/student/training', title: 'Training & Workshops' },
-  { path: '/student/mentorship', title: 'Mentorship' },
-  { path: '/student/ai-interview', title: 'AI Interview' },
-  { path: '/student/applications', title: 'Applications' },
+  { path: '/student/jobs', title: 'Jobs & Internships' },
+  { path: '/student/applications', title: 'Track Applications' },
 ];
+
+const REMOVED_PAGES = ['search', 'notifications', 'activity', 'portfolio', 'documents', 'skill-gaps', 'career-engine', 'learning', 'internships', 'mentorship', 'ai-interview'];
 
 test.describe('Student Portal', () => {
   test.beforeEach(async ({ page }) => {
@@ -44,17 +31,19 @@ test.describe('Student Portal', () => {
     });
   }
 
-  test('global search accepts input and shows results area', async ({ page }) => {
-    await page.goto('/student/search');
-    const input = page.getByPlaceholder(/Search/i);
-    await input.fill('python');
-    await page.waitForTimeout(400);
-    await expect(page.locator('body')).toContainText(/result|match|search|python|No/i);
+  test('sidebar lists only the seven student pages', async ({ page }) => {
+    await page.goto('/student/dashboard');
+    const nav = page.locator('aside nav');
+    for (const route of STUDENT_ROUTES) {
+      await expect(nav.getByRole('button', { name: route.title, exact: true })).toBeVisible();
+    }
+    await expect(nav.getByRole('button')).toHaveCount(STUDENT_ROUTES.length);
   });
 
-  test('document center shows owner access banner', async ({ page }) => {
-    await page.goto('/student/documents');
-    await expect(page.getByText(/Secure Document Center/i).first()).toBeVisible();
-    await expect(page.getByText(/Full Access|Owner|accessible/i).first()).toBeVisible();
+  test('removed pages fall back to the dashboard', async ({ page }) => {
+    for (const slug of REMOVED_PAGES) {
+      await page.goto(`/student/${slug}`);
+      await expect(page.getByRole('heading', { name: /Welcome back/i })).toBeVisible({ timeout: 15_000 });
+    }
   });
 });

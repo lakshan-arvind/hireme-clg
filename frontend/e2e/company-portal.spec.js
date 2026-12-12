@@ -12,7 +12,7 @@ const COMPANY_TABS = [
   'Recruitment Pipeline',
   'Interviews & Scheduling',
   'Placements & Offers',
-  'Industry Analytics',
+  'Hiring Analytics',
 ];
 
 test.describe('Company / Industry Portal', () => {

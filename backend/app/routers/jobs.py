@@ -89,16 +89,16 @@ def _serialize_job(doc: dict) -> dict:
             "preferredSkills": doc.get("skill_requirements", {}).get("preferred_skills", []),
             "proficiencyLevel": doc.get("skill_requirements", {}).get("proficiency_level", "Intermediate"),
             "qualification": doc.get("skill_requirements", {}).get("qualification", ""),
-            "experience": doc.get("skill_requirements", {}).get("experience", "0-2 Years"),
+            "experience": doc.get("skill_requirements", {}).get("experience", ""),
             "softSkills": doc.get("skill_requirements", {}).get("soft_skills", []),
         },
         "created_at": doc.get("created_at", ""),
         "posted_days_ago": _days_since(doc.get("created_at", "")),
-        "industry": doc.get("industry", "Technology"),
-        "experience": doc.get("skill_requirements", {}).get("experience", "0-2 Years") if doc.get("skill_requirements") else "0-2 Years",
-        "logo": "🏢",
-        "match_score": 85,
-        "matchPercentage": 85,
+        "industry": doc.get("industry", ""),
+        "experience": (doc.get("skill_requirements") or {}).get("experience", ""),
+        # Filled in per student by _attach_match; None means "not computable".
+        "match_score": None,
+        "matchPercentage": None,
     }
 
 
@@ -122,12 +122,52 @@ def _map_type(opp_type: str) -> str:
     return mapping.get(opp_type, "Full-time Job")
 
 
-def _calc_match(job_skills: list, student_skills: list) -> int:
-    if not job_skills:
-        return 75
-    student_set = {s.lower() for s in student_skills}
+def _calc_match(job_skills: list, student_skills: list) -> Optional[int]:
+    """Share of the job's required skills the student has; None when either list is empty."""
+    job_skills = [s for s in job_skills or [] if str(s).strip()]
+    student_set = {str(s).strip().lower() for s in student_skills or [] if str(s).strip()}
+    if not job_skills or not student_set:
+        return None
     matched = sum(1 for s in job_skills if any(s.lower() in us or us in s.lower() for us in student_set))
     return round((matched / len(job_skills)) * 100)
+
+
+def _student_skills(user: Optional[dict]) -> list:
+    """Skills a student declared on their profile plus those verified by the Skill Analyser."""
+    if not user or user.get("role") != "student":
+        return []
+    skills = list(user.get("skills") or [])
+    profile = user.get("skill_profile") or {}
+    if isinstance(profile, dict):
+        for category in ("technical", "domain", "soft"):
+            for entry in profile.get(category) or []:
+                name = entry.get("name") if isinstance(entry, dict) else entry
+                if name:
+                    skills.append(name)
+    return list(dict.fromkeys(skills))
+
+
+def _attach_match(job: dict, student_skills: list) -> dict:
+    score = _calc_match(job["required_skills"], student_skills)
+    job["match_score"] = score
+    job["matchPercentage"] = score
+    return job
+
+
+async def _company_details(db, company_id: str, cache: dict) -> dict:
+    """Public facts from the posting company's own profile (nothing invented)."""
+    if not company_id:
+        return {}
+    if company_id not in cache:
+        doc = await db.users.find_one({"_id": str(company_id)}) or {}
+        cache[company_id] = {
+            "overview": doc.get("company_description", ""),
+            "headquarters": doc.get("headquarters", "") or doc.get("location", ""),
+            "employees": doc.get("company_size", ""),
+            "website": doc.get("website", ""),
+            "industry": doc.get("industry", ""),
+        }
+    return cache[company_id]
 
 
 @router.get("/jobs")
@@ -145,7 +185,8 @@ async def list_jobs(
 
     cursor = db.jobs.find(query).sort("created_at", -1).skip(skip).limit(limit)
     opportunities = []
-    student_skills = user.get("skills", []) if user and user.get("role") == "student" else []
+    student_skills = _student_skills(user)
+    companies: dict = {}
 
     async for doc in cursor:
         job = _serialize_job(doc)
@@ -153,10 +194,9 @@ async def list_jobs(
             hay = f"{job['title']} {job['company']} {' '.join(job['required_skills'])}".lower()
             if search.lower() not in hay:
                 continue
-        if student_skills:
-            score = _calc_match(job["required_skills"], student_skills)
-            job["match_score"] = score
-            job["matchPercentage"] = score
+        _attach_match(job, student_skills)
+        job["company_details"] = await _company_details(db, job["company_id"], companies)
+        job["industry"] = job["industry"] or job["company_details"].get("industry", "")
         opportunities.append(job)
 
     total = len(opportunities) if search else await db.jobs.count_documents(query)
@@ -170,10 +210,9 @@ async def get_job(job_id: str, user=Depends(get_optional_user)):
     if not doc or (doc.get("status") != "Active" and not (user and user.get("id") == doc.get("company_id"))):
         raise HTTPException(status_code=404, detail="Job not found")
     job = _serialize_job(doc)
-    if user and user.get("role") == "student":
-        score = _calc_match(job["required_skills"], user.get("skills", []))
-        job["match_score"] = score
-        job["matchPercentage"] = score
+    _attach_match(job, _student_skills(user))
+    job["company_details"] = await _company_details(db, job["company_id"], {})
+    job["industry"] = job["industry"] or job["company_details"].get("industry", "")
     return job
 
 
@@ -202,7 +241,7 @@ async def create_job(job: JobPost, user=Depends(require_roles("company"))):
         "skill_requirements": skill_req,
         "company_id": user["id"],
         "company_name": user.get("organization", user.get("name", "Company")),
-        "industry": user.get("industry", "Technology"),
+        "industry": user.get("industry", ""),
         "status": "Active",
         "applicants_count": 0,
         "created_at": datetime.now(timezone.utc).isoformat(),

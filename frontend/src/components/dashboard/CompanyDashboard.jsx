@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import AnimatedTabPanel from '../ui/AnimatedTabPanel';
 import BrandLogo from '../ui/BrandLogo';
 import ThemeToggle from '../ui/ThemeToggle';
@@ -10,7 +10,8 @@ import {
   ChevronDown, FileText
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
-import { COMPANY_PROFILE, COMPANY_NOTIFICATIONS } from '../../data/companyMockData';
+import useCompanyHiring from '../../hooks/useCompanyHiring';
+import { getNotifications } from '../../services/notificationService';
 
 // ── Pages ────────────────────────────────────────────────────────
 import CompanyHome from './company/CompanyHome';
@@ -25,8 +26,6 @@ import PlacementTracker from './company/PlacementTracker';
 import IndustryAnalytics from './company/IndustryAnalytics';
 import CompanyNotifications from './company/CompanyNotifications';
 import CandidateDetailModal from './company/CandidateDetailModal';
-import { updateApplicationStage } from '../../services/applicationService';
-import { isMockMode } from '../../services/apiClient';
 import { PORTAL_SWITCH_OPTIONS } from '../../utils/portalSwitchRoles';
 import { SOFT_UI } from '../../styles/designMode';
 
@@ -61,23 +60,23 @@ const NAV_GROUPS = [
       { id: 'pipeline', label: 'Recruitment Pipeline', icon: UserCheck },
       { id: 'interviews', label: 'Interviews & Scheduling', icon: Calendar },
       { id: 'placements', label: 'Placements & Offers', icon: Award },
-      { id: 'analytics', label: 'Industry Analytics', icon: TrendingUp },
+      { id: 'analytics', label: 'Hiring Analytics', icon: TrendingUp },
     ],
   },
 ];
 
 const PAGE_TITLES = {
-  dashboard: 'Industry Dashboard',
-  'jobs-posted': 'Jobs Posted & Applicant Tracking',
-  notifications: 'Company Notifications',
-  profile: 'Organization Profile Manager',
-  opportunities: 'Opportunity Management & Posting',
-  candidates: 'Talent Discovery & Candidate Search',
-  'ai-recommendations': 'AI Recommended Candidate Rankings',
-  pipeline: 'Kanban Recruitment Pipeline',
-  interviews: 'Interview Management & Evaluation',
-  placements: 'Placement & Offer Management',
-  analytics: 'Industry Recruitment Analytics',
+  dashboard: 'Dashboard',
+  'jobs-posted': 'Jobs Posted',
+  notifications: 'Notifications',
+  profile: 'Company Profile',
+  opportunities: 'Opportunity Management',
+  candidates: 'Candidate Search',
+  'ai-recommendations': 'AI Match Engine',
+  pipeline: 'Recruitment Pipeline',
+  interviews: 'Interviews',
+  placements: 'Placements & Offers',
+  analytics: 'Hiring Analytics',
 };
 
 export default function CompanyDashboard({ theme, onToggleTheme }) {
@@ -89,7 +88,21 @@ export default function CompanyDashboard({ theme, onToggleTheme }) {
   const [roleMenuOpen, setRoleMenuOpen] = useState(false);
   const [selectedCandidateModal, setSelectedCandidateModal] = useState(null);
 
-  const unreadCount = COMPANY_NOTIFICATIONS.filter((n) => n.unread).length;
+  const hiring = useCompanyHiring();
+  const [unreadCount, setUnreadCount] = useState(0);
+  const companyName = user?.organization || user?.name || '';
+  const companyInitials = companyName.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || '?';
+
+  // Unread badge from the notifications API, refreshed every minute.
+  useEffect(() => {
+    const load = () => getNotifications()
+      .then((data) => setUnreadCount((data.notifications || []).filter((n) => n.unread).length))
+      .catch(() => {});
+    load();
+    const timer = window.setInterval(load, 60000);
+    return () => window.clearInterval(timer);
+  }, []);
+  const onUnreadChange = useCallback((n) => setUnreadCount(n), []);
 
   const handleRoleSwitch = (newRole) => {
     prepareRoleSwitch();
@@ -139,11 +152,11 @@ export default function CompanyDashboard({ theme, onToggleTheme }) {
         <div className="p-4 border-t border-slate-200 dark:border-slate-800 space-y-3">
           <div className="flex items-center gap-3 p-2 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/60 dark:border-slate-700/60">
             <div className="w-9 h-9 rounded-xl bg-gradient-brand flex items-center justify-center text-white font-bold text-xs shadow-md">
-              {COMPANY_PROFILE.logo}
+              {companyInitials}
             </div>
             <div className="flex-1 min-w-0">
-              <p className="text-xs font-bold text-slate-900 dark:text-white truncate">{user?.organization || user?.name || COMPANY_PROFILE.name}</p>
-              <p className="text-[10px] text-slate-500 dark:text-slate-400 truncate">{user?.industry || COMPANY_PROFILE.industry}</p>
+              <p className="text-xs font-bold text-slate-900 dark:text-white truncate">{companyName}</p>
+              {user?.industry && <p className="text-[10px] text-slate-500 dark:text-slate-400 truncate">{user.industry}</p>}
             </div>
           </div>
 
@@ -260,6 +273,7 @@ export default function CompanyDashboard({ theme, onToggleTheme }) {
           <AnimatedTabPanel activeKey={activeTab}>
             {activeTab === 'dashboard' && (
               <CompanyHome
+                hiring={hiring}
                 setActiveTab={setActiveTab}
                 setSelectedCandidate={setSelectedCandidateModal}
               />
@@ -273,25 +287,26 @@ export default function CompanyDashboard({ theme, onToggleTheme }) {
             {activeTab === 'profile' && <OrganizationProfile />}
             {activeTab === 'opportunities' && <OpportunityManagement />}
             {activeTab === 'candidates' && (
-              <CandidateSearch setSelectedCandidate={setSelectedCandidateModal} />
+              <CandidateSearch hiring={hiring} setSelectedCandidate={setSelectedCandidateModal} setActiveTab={setActiveTab} />
             )}
             {activeTab === 'ai-recommendations' && (
               <AiCandidateRecommendation
+                hiring={hiring}
                 setSelectedCandidate={setSelectedCandidateModal}
                 setActiveTab={setActiveTab}
               />
             )}
             {activeTab === 'pipeline' && (
-              <RecruitmentPipelineKanban setSelectedCandidate={setSelectedCandidateModal} />
+              <RecruitmentPipelineKanban hiring={hiring} setSelectedCandidate={setSelectedCandidateModal} setActiveTab={setActiveTab} />
             )}
             {activeTab === 'interviews' && (
-              <InterviewManagement setSelectedCandidate={setSelectedCandidateModal} />
+              <InterviewManagement hiring={hiring} setSelectedCandidate={setSelectedCandidateModal} setActiveTab={setActiveTab} />
             )}
             {activeTab === 'placements' && (
-              <PlacementTracker setSelectedCandidate={setSelectedCandidateModal} />
+              <PlacementTracker hiring={hiring} setSelectedCandidate={setSelectedCandidateModal} setActiveTab={setActiveTab} />
             )}
-            {activeTab === 'analytics' && <IndustryAnalytics />}
-            {activeTab === 'notifications' && <CompanyNotifications />}
+            {activeTab === 'analytics' && <IndustryAnalytics hiring={hiring} setActiveTab={setActiveTab} />}
+            {activeTab === 'notifications' && <CompanyNotifications onUnreadChange={onUnreadChange} />}
           </AnimatedTabPanel>
         </main>
 
@@ -301,12 +316,10 @@ export default function CompanyDashboard({ theme, onToggleTheme }) {
             candidate={selectedCandidateModal}
             onClose={() => setSelectedCandidateModal(null)}
             onUpdateStage={async (id, newStage) => {
-              if (!isMockMode()) {
-                try {
-                  await updateApplicationStage(id, newStage);
-                } catch {
-                  return;
-                }
+              try {
+                await hiring.moveStage(id, newStage);
+              } catch {
+                return;
               }
               setSelectedCandidateModal((prev) => (prev ? { ...prev, stage: newStage } : null));
             }}

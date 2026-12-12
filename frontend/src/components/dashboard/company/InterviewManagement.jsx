@@ -1,324 +1,218 @@
 import React, { useState } from 'react';
-import {
-  Calendar, Clock, User, Video, Plus, CheckCircle2, MessageSquare,
-  Award, Sparkles, Send, X, FileText
-} from 'lucide-react';
-import { CANDIDATES_PIPELINE } from '../../../data/companyMockData';
+import { Calendar, Video, X, CheckCircle2, XCircle, Loader2 } from 'lucide-react';
+import { PageHeader, LoadingState, EmptyState, ErrorNote, StageBadge, ScorePill, Avatar } from './HiringUI';
 
-export default function InterviewManagement({ setSelectedCandidate }) {
-  const [candidates, setCandidates] = useState(CANDIDATES_PIPELINE);
-  const [scheduleModalCand, setScheduleModalCand] = useState(null);
-  const [feedbackModalCand, setFeedbackModalCand] = useState(null);
+const lastEntry = (cand, status) => [...(cand.timeline || [])].reverse().find((t) => t.status === status);
 
-  // Schedule modal form state
-  const [scheduleForm, setScheduleForm] = useState({
-    type: 'Technical Deep Dive & Coding',
-    interviewer: 'Priya Sundaram (Head of Campus Talent)',
-    date: '2026-09-18',
-    time: '14:00',
-    meetingLink: 'https://meet.google.com/hiring-session'
-  });
-  const [scheduleSuccess, setScheduleSuccess] = useState(false);
+const inputCls = 'w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white';
 
-  // Feedback form state
-  const [feedbackForm, setFeedbackForm] = useState({
-    score: 90,
-    notes: 'Strong analytical skills on data structures and system architecture.',
-    decision: 'Proceeding to Next Round'
-  });
-  const [feedbackSuccess, setFeedbackSuccess] = useState(false);
+/**
+ * Interviews: invite shortlisted applicants and record the outcome. Each step is saved
+ * as a stage change with a note, so the student is notified and sees the details
+ * (date, time, link) in Track Applications.
+ */
+export default function InterviewManagement({ hiring, setSelectedCandidate }) {
+  const { candidates, loading, error, refresh, moveStage } = hiring;
+  const [scheduling, setScheduling] = useState(null);
+  const [deciding, setDeciding] = useState(null);
+  const [form, setForm] = useState({ date: '', time: '', mode: 'Online', link: '', interviewer: '' });
+  const [decision, setDecision] = useState({ outcome: 'Selected', notes: '' });
+  const [saving, setSaving] = useState(false);
+  const [actionError, setActionError] = useState('');
 
-  const interviewCandidates = candidates.filter(c => c.stage === 'Interview' || c.interviewDetails);
+  const ready = candidates.filter((c) => c.stage === 'Shortlisted' || (c.ai_shortlisted && ['Applied', 'Screening', 'Assessment Passed'].includes(c.stage)));
+  const interviewing = candidates.filter((c) => c.stage === 'Interview');
 
-  const handleScheduleSubmit = (e) => {
-    e.preventDefault();
-    setCandidates(prev =>
-      prev.map(c => {
-        if (c.id === scheduleModalCand.id) {
-          return {
-            ...c,
-            stage: 'Interview',
-            interviewDetails: {
-              type: scheduleForm.type,
-              interviewer: scheduleForm.interviewer,
-              scheduledTime: `${scheduleForm.date} at ${scheduleForm.time}`,
-              meetingLink: scheduleForm.meetingLink,
-              score: 0,
-              notes: 'Pending feedback',
-              decision: 'Scheduled'
-            }
-          };
-        }
-        return c;
-      })
-    );
-    setScheduleSuccess(true);
-    setTimeout(() => {
-      setScheduleSuccess(false);
-      setScheduleModalCand(null);
-    }, 1800);
+  const openSchedule = (c) => {
+    setForm({ date: '', time: '', mode: 'Online', link: '', interviewer: '' });
+    setActionError('');
+    setScheduling(c);
   };
 
-  const handleFeedbackSubmit = (e) => {
+  const submitSchedule = async (e) => {
     e.preventDefault();
-    setCandidates(prev =>
-      prev.map(c => {
-        if (c.id === feedbackModalCand.id) {
-          return {
-            ...c,
-            interviewDetails: {
-              ...c.interviewDetails,
-              score: parseInt(feedbackForm.score),
-              notes: feedbackForm.notes,
-              decision: feedbackForm.decision
-            }
-          };
-        }
-        return c;
-      })
-    );
-    setFeedbackSuccess(true);
-    setTimeout(() => {
-      setFeedbackSuccess(false);
-      setFeedbackModalCand(null);
-    }, 1800);
+    setSaving(true);
+    setActionError('');
+    const parts = [
+      `Interview scheduled for ${form.date} at ${form.time}`,
+      form.mode,
+      form.link && `Link/venue: ${form.link}`,
+      form.interviewer && `Interviewer: ${form.interviewer}`,
+    ].filter(Boolean);
+    try {
+      await moveStage(scheduling.id, 'Interview', parts.join(' · '));
+      setScheduling(null);
+    } catch (err) {
+      setActionError(err.message || 'Could not schedule the interview');
+    } finally {
+      setSaving(false);
+    }
   };
+
+  const submitDecision = async (e) => {
+    e.preventDefault();
+    setSaving(true);
+    setActionError('');
+    const note = `Interview outcome: ${decision.outcome === 'Selected' ? 'selected' : 'not selected'}${decision.notes ? ` · ${decision.notes}` : ''}`;
+    try {
+      await moveStage(deciding.id, decision.outcome, note);
+      setDeciding(null);
+    } catch (err) {
+      setActionError(err.message || 'Could not save the decision');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (loading) return <LoadingState label="Loading interviews…" />;
 
   return (
-    <div className="space-y-8 animate-fadeIn max-w-7xl mx-auto">
-      {/* Header Bar */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
-        <div>
-          <h1 className="text-2xl font-black text-slate-900 dark:text-white flex items-center gap-2">
-            <Calendar className="w-7 h-7 text-cyan-500" /> Interview Management & Evaluation
-          </h1>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-            Schedule technical rounds, video interviews, manage candidate scorecards & hiring decisions
-          </p>
-        </div>
+    <div className="space-y-6 max-w-[1400px] mx-auto">
+      <PageHeader
+        icon={Calendar}
+        title="Interviews"
+        subtitle="Invite shortlisted applicants and record outcomes. Students are notified of every step."
+        onRefresh={refresh}
+      />
+      <ErrorNote error={error || (!scheduling && !deciding ? actionError : '')} onRetry={error ? refresh : undefined} />
 
-        <div className="flex items-center gap-2 text-xs font-bold text-slate-500">
-          Scheduled Interviews: <strong>{interviewCandidates.length}</strong>
-        </div>
-      </div>
-
-      {/* Scheduled Interviews Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        {interviewCandidates.map((cand) => (
-          <div
-            key={cand.id}
-            className="p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm hover:shadow-xl hover:border-cyan-500/40 transition-all flex flex-col justify-between space-y-4"
-          >
-            <div className="space-y-3">
-              <div className="flex items-start justify-between">
-                <div>
-                  <span className="text-xs font-bold text-cyan-600 dark:text-cyan-400 uppercase tracking-wider">
-                    {cand.interviewDetails?.type || 'Technical Round'}
-                  </span>
-                  <h3 className="text-base font-bold text-slate-900 dark:text-white mt-0.5">{cand.name}</h3>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">Applied: {cand.appliedRole}</p>
+      <section className="space-y-3">
+        <h2 className="text-sm font-bold text-slate-900 dark:text-white">Scheduled interviews ({interviewing.length})</h2>
+        {interviewing.length === 0 ? (
+          <EmptyState icon={Video} title="No interviews scheduled">Invite a shortlisted applicant below.</EmptyState>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {interviewing.map((c) => {
+              const entry = lastEntry(c, 'Interview');
+              return (
+                <div key={c.id} className="p-5 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <Avatar name={c.name} />
+                      <div className="min-w-0">
+                        <h3 className="text-sm font-bold text-slate-900 dark:text-white truncate">{c.name}</h3>
+                        <p className="text-[11px] text-slate-500 truncate">{c.appliedRole}</p>
+                      </div>
+                    </div>
+                    <ScorePill candidate={c} />
+                  </div>
+                  <p className="text-xs text-slate-600 dark:text-slate-300 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60">
+                    {entry?.note || 'Interview stage (no details recorded).'}
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    <button type="button" onClick={() => { setDecision({ outcome: 'Selected', notes: '' }); setActionError(''); setDeciding(c); }} className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-[11px] font-bold">
+                      Record outcome
+                    </button>
+                    <button type="button" onClick={() => openSchedule(c)} className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-[11px] font-bold">
+                      Reschedule
+                    </button>
+                    <button type="button" onClick={() => setSelectedCandidate(c)} className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-[11px] font-bold">
+                      Details
+                    </button>
+                  </div>
                 </div>
-                <span className="px-3 py-1 rounded-full text-xs font-extrabold bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 border border-cyan-500/20">
-                  Score: {cand.interviewDetails?.score || 0}/100
-                </span>
-              </div>
-
-              <div className="space-y-1.5 text-xs text-slate-600 dark:text-slate-300 pt-2 border-t border-slate-100 dark:border-slate-800">
-                <p className="flex items-center gap-2">
-                  <User className="w-3.5 h-3.5 text-slate-400" />
-                  <span>Interviewer: <strong>{cand.interviewDetails?.interviewer}</strong></span>
-                </p>
-                <p className="flex items-center gap-2">
-                  <Clock className="w-3.5 h-3.5 text-slate-400" />
-                  <span>Time: <strong>{cand.interviewDetails?.scheduledTime}</strong></span>
-                </p>
-                <p className="flex items-center gap-2">
-                  <Video className="w-3.5 h-3.5 text-cyan-500" />
-                  <a
-                    href={cand.interviewDetails?.meetingLink}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="text-cyan-600 dark:text-cyan-400 font-bold hover:underline"
-                  >
-                    Google Meet Room →
-                  </a>
-                </p>
-              </div>
-
-              {cand.interviewDetails?.notes && (
-                <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/40 text-xs text-slate-700 dark:text-slate-300 space-y-1">
-                  <strong className="font-bold block text-slate-900 dark:text-white">Interviewer Feedback & Notes:</strong>
-                  <p className="italic">"{cand.interviewDetails.notes}"</p>
-                </div>
-              )}
-            </div>
-
-            <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between">
-              <button
-                onClick={() => setSelectedCandidate(cand)}
-                className="text-xs font-bold text-slate-600 dark:text-slate-400 hover:underline"
-              >
-                View Resume
-              </button>
-
-              <div className="flex items-center gap-2">
-                <button
-                  onClick={() => setScheduleModalCand(cand)}
-                  className="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-bold hover:bg-slate-200"
-                >
-                  Reschedule
-                </button>
-                <button
-                  onClick={() => setFeedbackModalCand(cand)}
-                  className="px-3 py-1.5 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold transition-all shadow-md shadow-cyan-600/20"
-                >
-                  Score & Decision
-                </button>
-              </div>
-            </div>
+              );
+            })}
           </div>
-        ))}
-      </div>
+        )}
+      </section>
 
-      {/* Schedule Interview Modal */}
-      {scheduleModalCand && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm animate-fadeIn">
-          <div className="w-full max-w-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-2xl space-y-6 relative">
-            <button onClick={() => setScheduleModalCand(null)} className="absolute right-5 top-5 text-slate-400 hover:text-white">
-              <X className="w-5 h-5" />
+      <section className="space-y-3">
+        <h2 className="text-sm font-bold text-slate-900 dark:text-white">Ready to interview ({ready.length})</h2>
+        {ready.length === 0 ? (
+          <EmptyState icon={Calendar} title="Nobody waiting">Shortlisted applicants (by you or the AI assessment) appear here.</EmptyState>
+        ) : (
+          <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800">
+            {ready.map((c) => (
+              <div key={c.id} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <Avatar name={c.name} />
+                  <div className="min-w-0">
+                    <p className="text-sm font-bold text-slate-900 dark:text-white truncate">{c.name}</p>
+                    <p className="text-[11px] text-slate-500 truncate">{c.appliedRole}</p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  <ScorePill candidate={c} />
+                  <StageBadge stage={c.stage} />
+                  <button type="button" onClick={() => openSchedule(c)} className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-[11px] font-bold">
+                    Schedule interview
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+
+      {scheduling && (
+        <div className="fixed inset-0 z-50 bg-slate-950/70 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Schedule interview">
+          <form onSubmit={submitSchedule} className="w-full max-w-md p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3">
+            <div className="flex items-center justify-between">
+              <h2 className="text-base font-bold text-slate-900 dark:text-white">Schedule interview · {scheduling.name}</h2>
+              <button type="button" onClick={() => setScheduling(null)} aria-label="Close"><X className="w-5 h-5 text-slate-400" /></button>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <label className="text-[11px] font-semibold text-slate-500 space-y-1">Date
+                <input type="date" required value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} className={inputCls} />
+              </label>
+              <label className="text-[11px] font-semibold text-slate-500 space-y-1">Time
+                <input type="time" required value={form.time} onChange={(e) => setForm({ ...form, time: e.target.value })} className={inputCls} />
+              </label>
+            </div>
+            <label className="block text-[11px] font-semibold text-slate-500 space-y-1">Mode
+              <select value={form.mode} onChange={(e) => setForm({ ...form, mode: e.target.value })} className={inputCls}>
+                <option>Online</option>
+                <option>In person</option>
+                <option>Phone</option>
+              </select>
+            </label>
+            <label className="block text-[11px] font-semibold text-slate-500 space-y-1">Meeting link or venue
+              <input type="text" value={form.link} onChange={(e) => setForm({ ...form, link: e.target.value })} className={inputCls} />
+            </label>
+            <label className="block text-[11px] font-semibold text-slate-500 space-y-1">Interviewer (optional)
+              <input type="text" value={form.interviewer} onChange={(e) => setForm({ ...form, interviewer: e.target.value })} className={inputCls} />
+            </label>
+            {actionError && <p className="text-xs text-rose-600">{actionError}</p>}
+            <button type="submit" disabled={saving} className="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 disabled:opacity-60 text-white text-xs font-bold flex items-center justify-center gap-2">
+              {saving && <Loader2 className="w-4 h-4 animate-spin" />} Send invitation
             </button>
-
-            <div>
-              <h2 className="text-lg font-bold text-slate-900 dark:text-white">Schedule Interview</h2>
-              <p className="text-xs text-slate-500 mt-1">Candidate: {scheduleModalCand.name} ({scheduleModalCand.appliedRole})</p>
-            </div>
-
-            {scheduleSuccess ? (
-              <div className="p-4 rounded-xl bg-blue-500/10 text-center space-y-1">
-                <CheckCircle2 className="w-6 h-6 text-emerald-500 mx-auto" />
-                <p className="text-xs font-bold text-blue-600">Interview Scheduled & Candidate Notified!</p>
-              </div>
-            ) : (
-              <form onSubmit={handleScheduleSubmit} className="space-y-4">
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase mb-1">Interview Round Type</label>
-                  <input
-                    type="text"
-                    value={scheduleForm.type}
-                    onChange={(e) => setScheduleForm({ ...scheduleForm, type: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border text-xs font-medium"
-                    required
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase mb-1">Interviewer Name</label>
-                  <input
-                    type="text"
-                    value={scheduleForm.interviewer}
-                    onChange={(e) => setScheduleForm({ ...scheduleForm, interviewer: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border text-xs font-medium"
-                    required
-                  />
-                </div>
-
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase mb-1">Date</label>
-                    <input
-                      type="date"
-                      value={scheduleForm.date}
-                      onChange={(e) => setScheduleForm({ ...scheduleForm, date: e.target.value })}
-                      className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border text-xs font-medium"
-                      required
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase mb-1">Time</label>
-                    <input
-                      type="time"
-                      value={scheduleForm.time}
-                      onChange={(e) => setScheduleForm({ ...scheduleForm, time: e.target.value })}
-                      className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border text-xs font-medium"
-                      required
-                    />
-                  </div>
-                </div>
-
-                <div className="flex justify-end gap-3 pt-2">
-                  <button type="button" onClick={() => setScheduleModalCand(null)} className="px-4 py-2 text-xs font-semibold">Cancel</button>
-                  <button type="submit" className="px-5 py-2 rounded-xl bg-cyan-600 text-white font-bold text-xs shadow-md">Confirm Schedule</button>
-                </div>
-              </form>
-            )}
-          </div>
+          </form>
         </div>
       )}
 
-      {/* Score & Feedback Modal */}
-      {feedbackModalCand && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm animate-fadeIn">
-          <div className="w-full max-w-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-2xl space-y-6 relative">
-            <button onClick={() => setFeedbackModalCand(null)} className="absolute right-5 top-5 text-slate-400 hover:text-white">
-              <X className="w-5 h-5" />
-            </button>
-
-            <div>
-              <h2 className="text-lg font-bold text-slate-900 dark:text-white">Interview Evaluation & Score</h2>
-              <p className="text-xs text-slate-500 mt-1">Candidate: {feedbackModalCand.name}</p>
+      {deciding && (
+        <div className="fixed inset-0 z-50 bg-slate-950/70 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Record interview outcome">
+          <form onSubmit={submitDecision} className="w-full max-w-md p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3">
+            <div className="flex items-center justify-between">
+              <h2 className="text-base font-bold text-slate-900 dark:text-white">Interview outcome · {deciding.name}</h2>
+              <button type="button" onClick={() => setDeciding(null)} aria-label="Close"><X className="w-5 h-5 text-slate-400" /></button>
             </div>
-
-            {feedbackSuccess ? (
-              <div className="p-4 rounded-xl bg-blue-500/10 text-center space-y-1">
-                <CheckCircle2 className="w-6 h-6 text-emerald-500 mx-auto" />
-                <p className="text-xs font-bold text-blue-600">Evaluation Saved & Candidate Record Updated!</p>
-              </div>
-            ) : (
-              <form onSubmit={handleFeedbackSubmit} className="space-y-4">
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase mb-1">Interview Score (0 - 100)</label>
-                  <input
-                    type="number"
-                    min="0"
-                    max="100"
-                    value={feedbackForm.score}
-                    onChange={(e) => setFeedbackForm({ ...feedbackForm, score: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border text-xs font-bold text-indigo-500"
-                    required
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase mb-1">Interviewer Feedback Notes</label>
-                  <textarea
-                    rows={3}
-                    value={feedbackForm.notes}
-                    onChange={(e) => setFeedbackForm({ ...feedbackForm, notes: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border text-xs font-medium"
-                    required
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase mb-1">Hiring Decision</label>
-                  <select
-                    value={feedbackForm.decision}
-                    onChange={(e) => setFeedbackForm({ ...feedbackForm, decision: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border text-xs font-semibold"
-                  >
-                    <option value="Proceeding to Next Round">Proceeding to Next Round</option>
-                    <option value="Recommend Hire / Issue Offer">Recommend Hire / Issue Offer</option>
-                    <option value="Reject">Reject</option>
-                  </select>
-                </div>
-
-                <div className="flex justify-end gap-3 pt-2">
-                  <button type="button" onClick={() => setFeedbackModalCand(null)} className="px-4 py-2 text-xs font-semibold">Cancel</button>
-                  <button type="submit" className="px-5 py-2 rounded-xl bg-indigo-600 text-white font-bold text-xs shadow-md">Save Evaluation</button>
-                </div>
-              </form>
-            )}
-          </div>
+            <div className="grid grid-cols-2 gap-2">
+              {[['Selected', CheckCircle2, 'Select'], ['Rejected', XCircle, 'Reject']].map(([value, Icon, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  onClick={() => setDecision({ ...decision, outcome: value })}
+                  aria-pressed={decision.outcome === value}
+                  className={`py-2.5 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 ${
+                    decision.outcome === value
+                      ? value === 'Selected' ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-700 dark:text-emerald-300' : 'bg-rose-500/15 border-rose-500/40 text-rose-700 dark:text-rose-300'
+                      : 'border-slate-200 dark:border-slate-700 text-slate-500'
+                  }`}
+                >
+                  <Icon className="w-4 h-4" /> {label}
+                </button>
+              ))}
+            </div>
+            <label className="block text-[11px] font-semibold text-slate-500 space-y-1">Feedback for the candidate (optional)
+              <textarea rows={3} value={decision.notes} onChange={(e) => setDecision({ ...decision, notes: e.target.value })} className={inputCls} />
+            </label>
+            {actionError && <p className="text-xs text-rose-600">{actionError}</p>}
+            <button type="submit" disabled={saving} className="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 disabled:opacity-60 text-white text-xs font-bold flex items-center justify-center gap-2">
+              {saving && <Loader2 className="w-4 h-4 animate-spin" />} Save outcome
+            </button>
+          </form>
         </div>
       )}
     </div>

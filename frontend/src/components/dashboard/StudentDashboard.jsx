@@ -6,14 +6,10 @@ import ThemeToggle from '../ui/ThemeToggle';
 import SidebarNavItem from '../ui/SidebarNavItem';
 import { usePathname, useRouter } from 'next/navigation';
 import {
-  LayoutDashboard, User, FileText, Brain, BarChart3, TrendingDown,
-  Target, Briefcase, Layers, Code2, BookOpen, Users, MessageSquare,
-  GraduationCap, FolderOpen, ClipboardList, Bell, LogOut,
-  Menu, X, ChevronDown, Settings, ChevronRight, FileLock,
-  Search, Activity, Cpu
+  LayoutDashboard, User, FileText, Brain, BarChart3, Briefcase, ClipboardList,
+  LogOut, Menu, X, ChevronDown, ChevronRight,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
-import { getUnreadCount } from '../../services/activityService';
 
 // ── Pages ────────────────────────────────────────────────────────
 import DashboardHome from './student/DashboardHome';
@@ -21,23 +17,8 @@ import MyProfile from './student/MyProfile';
 import Resume from './student/Resume';
 import SkillAssessment from './student/SkillAssessment';
 import SkillProfile from './student/SkillProfile';
-import SkillGaps from './student/SkillGaps';
-import CareerGoals from './student/CareerGoals';
 import JobsInternships from './student/JobsInternships';
-import MyInternships from './student/MyInternships';
-import Apprenticeships from './student/Apprenticeships';
-import IndustryProjects from './student/IndustryProjects';
-import TrainingWorkshops from './student/TrainingWorkshops';
-import Mentorship from './student/Mentorship';
-import AIInterview from './student/AIInterview';
-import PersonalizedLearning from './student/PersonalizedLearning';
-import DigitalPortfolio from './student/DigitalPortfolio';
-import DocumentCenter from './student/DocumentCenter';
-import Applications from './student/Applications';
-import NotificationsPage from './student/Notifications';
-import GlobalSearch from './student/GlobalSearch';
-import ActivityTimeline from './student/ActivityTimeline';
-import CareerEngine from './student/CareerEngine';
+import TrackApplications from './student/TrackApplications';
 import { SOFT_UI } from '../../styles/designMode';
 
 // ── Nav Config ────────────────────────────────────────────────────
@@ -47,145 +28,53 @@ const NAV_GROUPS = [
     accent: 'blue',
     items: [
       { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
-      { id: 'search', label: 'Global Search', icon: Search, highlight: true, accent: 'blue' },
-      { id: 'notifications', label: 'Notifications', icon: Bell, badge: true },
-      { id: 'activity', label: 'Activity', icon: Activity },
-    ],
-  },
-  {
-    label: 'My Journey',
-    accent: 'red',
-    items: [
       { id: 'profile', label: 'My Profile', icon: User },
       { id: 'resume', label: 'Resume', icon: FileText },
-      { id: 'portfolio', label: 'Digital Portfolio', icon: FolderOpen },
-      { id: 'documents', label: 'Document Center', icon: FileLock },
     ],
   },
   {
     label: 'Skills',
     accent: 'green',
     items: [
-      { id: 'skill-assessment', label: 'Skill Assessment', icon: Brain },
+      { id: 'skill-assessment', label: 'Skill Analyser', icon: Brain },
       { id: 'skill-profile', label: 'Skill Profile', icon: BarChart3 },
-      { id: 'skill-gaps', label: 'Skill Gaps', icon: TrendingDown },
-    ],
-  },
-  {
-    label: 'Career',
-    accent: 'amber',
-    items: [
-      { id: 'career-engine', label: 'AI Career Engine', icon: Cpu, highlight: true, accent: 'red' },
-      { id: 'career-goals', label: 'Career Goals', icon: Target },
-      { id: 'learning', label: 'Personalized Learning', icon: GraduationCap },
     ],
   },
   {
     label: 'Opportunities',
-    accent: 'blue',
+    accent: 'amber',
     items: [
-      { id: 'jobs', label: 'Jobs & Matching', icon: Briefcase, highlight: true, accent: 'green' },
-      { id: 'internships', label: 'My Internships', icon: Layers },
-      { id: 'apprenticeships', label: 'Apprenticeships', icon: Layers },
-      { id: 'industry-projects', label: 'Industry Projects', icon: Code2 },
-    ],
-  },
-  {
-    label: 'Growth',
-    accent: 'red',
-    items: [
-      { id: 'training', label: 'Training & Workshops', icon: BookOpen },
-      { id: 'mentorship', label: 'Mentorship', icon: Users },
-      { id: 'ai-interview', label: 'AI Interview', icon: MessageSquare },
-    ],
-  },
-  {
-    label: 'Track',
-    accent: 'green',
-    items: [
-      { id: 'applications', label: 'Applications', icon: ClipboardList },
+      { id: 'jobs', label: 'Jobs & Internships', icon: Briefcase },
+      { id: 'applications', label: 'Track Applications', icon: ClipboardList },
     ],
   },
 ];
 
 const PAGE_TITLES = {
   dashboard: 'Dashboard',
-  search: 'Global Search',
-  activity: 'Activity Timeline',
-  notifications: 'Notifications',
   profile: 'My Profile',
   resume: 'Resume',
-  portfolio: 'Digital Portfolio',
-  documents: 'Secure Document Center',
-  'skill-assessment': 'Skill Assessment',
+  'skill-assessment': 'Skill Analyser',
   'skill-profile': 'Skill Profile',
-  'skill-gaps': 'Skill Gaps',
-  'career-engine': 'AI Career Engine',
-  'career-goals': 'Career Goals',
-  learning: 'Personalized Learning',
-  jobs: 'Jobs & Matching',
-  internships: 'My Internships',
-  apprenticeships: 'Apprenticeships',
-  'industry-projects': 'Industry Projects',
-  training: 'Training & Workshops',
-  mentorship: 'Mentorship',
-  'ai-interview': 'AI Interview',
-  applications: 'Applications',
+  jobs: 'Jobs & Internships',
+  applications: 'Track Applications',
 };
 
 function renderPage(currentPage, handleNav) {
   const props = { setCurrentPage: handleNav };
   switch (currentPage) {
-    case 'dashboard':      return <DashboardHome {...props} />;
-    case 'search':         return <GlobalSearch {...props} />;
-    case 'activity':       return <ActivityTimeline {...props} />;
-    case 'notifications':  return <NotificationsPage {...props} />;
-    case 'profile':        return <MyProfile {...props} />;
-    case 'resume':         return <Resume {...props} />;
-    case 'portfolio':      return <DigitalPortfolio {...props} />;
-    case 'documents':      return <DocumentCenter {...props} />;
+    case 'profile':          return <MyProfile {...props} />;
+    case 'resume':           return <Resume {...props} />;
     case 'skill-assessment': return <SkillAssessment {...props} />;
-    case 'skill-profile':  return <SkillProfile {...props} />;
-    case 'skill-gaps':     return <SkillGaps {...props} />;
-    case 'career-engine':  return <CareerEngine {...props} />;
-    case 'career-goals':   return <CareerGoals {...props} />;
-    case 'learning':       return <PersonalizedLearning {...props} />;
-    case 'jobs':           return <JobsInternships {...props} />;
-    case 'internships':    return <MyInternships {...props} />;
-    case 'apprenticeships':return <Apprenticeships {...props} />;
-    case 'industry-projects': return <IndustryProjects {...props} />;
-    case 'training':       return <TrainingWorkshops {...props} />;
-    case 'mentorship':     return <Mentorship {...props} />;
-    case 'ai-interview':   return <AIInterview {...props} />;
-    case 'applications':   return <Applications {...props} />;
-    default:               return <DashboardHome {...props} />;
+    case 'skill-profile':    return <SkillProfile {...props} />;
+    case 'jobs':             return <JobsInternships {...props} />;
+    case 'applications':     return <TrackApplications {...props} />;
+    default:                 return <DashboardHome {...props} />;
   }
 }
 
-const PAGE_TO_PATH = {
-  dashboard: 'dashboard',
-  search: 'search',
-  activity: 'activity',
-  notifications: 'notifications',
-  profile: 'profile',
-  resume: 'resume',
-  portfolio: 'portfolio',
-  documents: 'documents',
-  'skill-assessment': 'skill-assessment',
-  'skill-profile': 'skill-profile',
-  'skill-gaps': 'skill-gaps',
-  'career-engine': 'career-engine',
-  'career-goals': 'career-goals',
-  learning: 'learning',
-  jobs: 'jobs',
-  internships: 'internships',
-  apprenticeships: 'apprenticeships',
-  'industry-projects': 'industry-projects',
-  training: 'training',
-  mentorship: 'mentorship',
-  'ai-interview': 'ai-interview',
-  applications: 'applications',
-};
+// Page id === URL segment (/student/<id>); anything else falls back to the dashboard.
+const PAGE_TO_PATH = Object.fromEntries(Object.keys(PAGE_TITLES).map((id) => [id, id]));
 
 const PATH_TO_PAGE = Object.fromEntries(
   Object.entries(PAGE_TO_PATH).map(([page, path]) => [path, page])
@@ -210,8 +99,7 @@ export default function StudentDashboard({ theme, onToggleTheme }) {
     refreshUser?.();
   }, [refreshUser]);
 
-  const unreadCount = getUnreadCount('student');
-  const initials = user?.name?.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase() || 'ST';
+  const initials = user?.name?.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase() || '?';
 
   const handleLogout = () => {
     logout();
@@ -281,8 +169,6 @@ export default function StudentDashboard({ theme, onToggleTheme }) {
                     label={item.label}
                     active={currentPage === item.id}
                     onClick={() => handleNav(item.id)}
-                    badge={item.badge && unreadCount > 0 ? unreadCount : null}
-                    highlight={item.highlight}
                     accent={item.accent || group.accent}
                     layoutId="student-nav-active"
                   />
@@ -332,32 +218,10 @@ export default function StudentDashboard({ theme, onToggleTheme }) {
           </div>
 
           <div className="flex items-center gap-2">
-            {/* Quick search */}
-            <button
-              onClick={() => handleNav('search')}
-              className="hidden sm:flex items-center gap-2 px-3 py-2 rounded-xl glass-panel border border-slate-200 dark:border-white/10 text-subtext hover:text-heading transition-all text-xs"
-            >
-              <Search className="w-3.5 h-3.5" />
-              <span>Search...</span>
-            </button>
-
             {/* Theme */}
             {onToggleTheme && (
               <ThemeToggle theme={theme} onToggle={onToggleTheme} className="!p-2" />
             )}
-
-            {/* Notifications bell */}
-            <button
-              onClick={() => handleNav('notifications')}
-              className="relative p-2 rounded-xl glass-panel border border-slate-200 dark:border-white/10 text-subtext hover:text-heading transition-all"
-            >
-              <Bell className="w-4 h-4" />
-              {unreadCount > 0 && (
-                <span className="absolute top-1 right-1 w-4 h-4 bg-red-500 rounded-full text-white text-[9px] font-bold flex items-center justify-center">
-                  {unreadCount}
-                </span>
-              )}
-            </button>
 
             {/* User menu */}
             <div className="relative">
@@ -381,12 +245,6 @@ export default function StudentDashboard({ theme, onToggleTheme }) {
                     className="w-full flex items-center gap-2 px-4 py-2.5 text-sm text-subtext hover:text-heading hover:bg-slate-100 dark:hover:bg-white/5 transition-all"
                   >
                     <User className="w-4 h-4" /> My Profile
-                  </button>
-                  <button
-                    onClick={() => handleNav('dashboard')}
-                    className="w-full flex items-center gap-2 px-4 py-2.5 text-sm text-subtext hover:text-heading hover:bg-slate-100 dark:hover:bg-white/5 transition-all"
-                  >
-                    <Settings className="w-4 h-4" /> Settings
                   </button>
                   <div className="border-t border-slate-200 dark:border-white/10" />
                   <button

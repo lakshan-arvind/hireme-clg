@@ -143,10 +143,11 @@ export function mapApplicationToCandidate(app) {
     id: app.id,
     name: app.student_name || 'Candidate',
     email: app.student_email || '',
-    phone: app.phone || 'N/A',
+    phone: app.phone || '',
     cgpa: app.cgpa || '',
-    location: app.college || 'N/A',
-    headline: `${app.degree || 'Student'} • ${app.job_title || 'Role'}`,
+    college: app.college || '',
+    location: app.college || '',
+    headline: [app.degree, app.job_title].filter(Boolean).join(' • '),
     appliedRole: app.job_title || '',
     stage: app.stage || 'Applied',
     aiMatchScore: app.overall_score || app.match_score || 0,
@@ -155,11 +156,11 @@ export function mapApplicationToCandidate(app) {
     readinessStatus: app.ai_shortlisted || app.eligible
       ? 'AI Shortlisted'
       : app.assessment_completed ? 'Below AI threshold' : 'Assessment pending',
-    education: `${app.degree || 'N/A'} @ ${app.college || 'N/A'}`,
+    education: [app.degree, app.college].filter(Boolean).join(' @ '),
     experience: app.assessment_completed ? 'AI assessment completed' : 'Resume submitted',
+    skills: Array.isArray(skills) ? skills : [],
     projects: Array.isArray(skills) ? skills : [],
     certifications: [],
-    resumeUrl: '#',
     resume_filename: app.resume_filename || '',
     has_resume: Boolean(app.has_resume),
     application_id: app.id,
@@ -173,5 +174,6 @@ export function mapApplicationToCandidate(app) {
     performance_report: perf,
     opportunity_id: app.opportunity_id,
     applied_date: app.applied_date || '',
+    timeline: app.timeline || [],
   };
 }
