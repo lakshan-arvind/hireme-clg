@@ -1,7 +1,7 @@
 """Rubric-based evaluation with evidence extraction and LLM narrative."""
 from typing import Any, Dict, List
 
-from app.services.llm_service import call_llm_json, call_llm
+from app.agents.report_agent import build_insights, fallback_summary, write_summary
 
 
 RUBRIC = {
@@ -147,24 +147,12 @@ async def build_detailed_report(
         for k in RUBRIC
     ]
 
-    llm_summary = await call_llm(
-        f"Write a student PERFORMANCE REPORT (not a job list) for {student_name}.\n"
-        f"Interests: {', '.join(interests)}\n"
-        f"Skills: {', '.join(skills)}\n"
-        f"Scores — MCQ {section_scores.get('mcq')}%, Coding {section_scores.get('coding')}%, "
-        f"Interview {section_scores.get('interview')}%, Overall {overall}%.\n"
-        f"Strengths: {', '.join(strengths)}. Improvements: {', '.join(improvements)}.\n"
-        f"They are currently eligible for {len(eligible)} companies based on assessment; "
-        f"{len(stretch)} more roles need improvement.\n"
-        "Structure: (1) performance summary (2) section analysis (3) what to improve to access more companies. "
-        "Do not invent company names.",
-        max_tokens=900,
-    )
-
-    structured = await call_llm_json(
-        "Return JSON with keys: readiness_level (string), top_3_actions (array of strings), "
-        f"skill_focus (array). Context: overall {overall}%, skills {skills}, interests {interests}."
-    )
+    # Report Agent: specific findings by rules, one short LLM call for the summary paragraph.
+    insights = build_insights(section_scores, section_details, overall)
+    strengths = list(dict.fromkeys(insights["strengths"] + list(strengths)))[:6]
+    improvements = list(dict.fromkeys(insights["improvements"] + list(improvements)))[:8]
+    summary = await write_summary(overall=overall, section_scores=section_scores, insights=insights,
+                                  eligible_count=len(eligible), stretch_count=len(stretch))
 
     performance_report = {
         "student_name": student_name,
@@ -187,12 +175,10 @@ async def build_detailed_report(
         "evidence": evidence,
         "strengths": strengths,
         "improvements": improvements,
-        "narrative": llm_summary or _fallback_narrative(overall, strengths, improvements, len(eligible), len(stretch)),
-        "structured_insights": structured or {
-            "readiness_level": "Developing" if overall < 65 else "Interview-ready",
-            "top_3_actions": improvements[:3] or ["Practice coding daily", "Complete mock interviews"],
-            "skill_focus": improvements[:2],
-        },
+        "narrative": summary or fallback_summary(overall, insights, len(eligible), len(stretch)),
+        "narrative_source": "ai" if summary else "rules",
+        "structured_insights": insights["structured_insights"],
+        "skill_results": insights["skill_results"],
         "eligible_companies": eligible,
         "companies_unlock_with_improvement": stretch,
         "improvement_areas_for_opportunities": improvement_areas,
@@ -202,17 +188,3 @@ async def build_detailed_report(
             "This report is advisory for your career development."
         ),
     }
-
-
-def _fallback_narrative(
-    overall: int, strengths: List[str], improvements: List[str], eligible_count: int, stretch_count: int
-) -> str:
-    return (
-        f"Your overall assessment score is {overall}% ({_performance_verdict(overall)}). "
-        f"Strengths: {', '.join(strengths[:2]) or 'steady progress across sections'}. "
-        f"Based on this performance, you currently align with screening criteria for {eligible_count} "
-        f"company role(s) on the platform. "
-        f"Another {stretch_count} role(s) are within reach if you address: "
-        f"{', '.join(improvements[:3]) or 'coding depth, interview storytelling, and core MCQ topics'}. "
-        "Use the improvement plan below before applying broadly to other employers."
-    )

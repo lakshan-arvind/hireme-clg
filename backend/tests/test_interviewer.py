@@ -9,13 +9,6 @@ from app.database import db
 from app.services import interviewer
 
 
-@pytest.fixture(autouse=True)
-def no_llm(monkeypatch):
-    async def none(*_args, **_kwargs):
-        return None
-    monkeypatch.setattr("app.services.interviewer.call_llm_json", none)
-
-
 @pytest.fixture
 def client(tmp_path, monkeypatch):
     data_dir = tmp_path / "data_store"

@@ -4,12 +4,16 @@ from typing import Dict, List, Optional
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File
 from fastapi.responses import Response
 from pydantic import BaseModel
+from app.agents.report_agent import build_insights, fallback_summary, write_summary
+from app.services.proctoring_policy import integrity
+from app.services.llm_usage import usage_report
+from app.routers.usage_tracking import track_usage
+
+track_job_usage = track_usage("applications", "application_id")
 from app.database import get_database
 from app.dependencies import get_current_user, require_roles
 from app.services.ai_assessment_service import (
     analyze_resume_vs_job,
-    generate_ai_performance_narrative,
-    generate_ai_learning_summary,
     enhance_resume_analysis_with_llm,
 )
 from app.services.skill_profile_service import (
@@ -272,7 +276,7 @@ async def upload_application_resume(
     return {"status": "uploaded", "filename": file.filename, "analysis": analysis}
 
 
-@router.post("/{application_id}/analyze")
+@router.post("/{application_id}/analyze", dependencies=[Depends(track_job_usage, scope="function")])
 async def analyze_application(application_id: str, user=Depends(require_roles("student"))):
     db = await get_database()
     app = await _find_student_application(db, application_id, user["id"])
@@ -306,7 +310,7 @@ async def analyze_application(application_id: str, user=Depends(require_roles("s
     return analysis
 
 
-@router.post("/{application_id}/assessment/generate")
+@router.post("/{application_id}/assessment/generate", dependencies=[Depends(track_job_usage, scope="function")])
 async def generate_application_assessment(application_id: str, user=Depends(require_roles("student"))):
     db = await get_database()
     app = await _find_student_application(db, application_id, user["id"])
@@ -362,7 +366,7 @@ async def submit_assessment_mcq(application_id: str, body: StepAnswers, user=Dep
     return {"application_id": application_id, "step": "coding"}
 
 
-@router.post("/{application_id}/assessment/submit/coding")
+@router.post("/{application_id}/assessment/submit/coding", dependencies=[Depends(track_job_usage, scope="function")])
 async def submit_assessment_coding(application_id: str, body: StepAnswers, user=Depends(require_roles("student"))):
     db = await get_database()
     app = await _load_assessment_app(db, application_id, user["id"])
@@ -382,7 +386,7 @@ async def submit_assessment_coding(application_id: str, body: StepAnswers, user=
     return {"application_id": application_id, "step": "interview", "interview": first}
 
 
-@router.post("/{application_id}/assessment/interview/respond")
+@router.post("/{application_id}/assessment/interview/respond", dependencies=[Depends(track_job_usage, scope="function")])
 async def assessment_interview_respond(
     application_id: str,
     body: InterviewAnswer,
@@ -463,6 +467,7 @@ async def terminate_assessment(
     report = await score_job_assessment(app["assessment"], answers, app.get("interview_transcript"))
     job = await _get_job(db, app["opportunity_id"])
     report = enrich_application_assessment_report(report, app, job)
+    report["integrity"] = integrity(app.get("proctoring"), termination)
 
     quit_by_choice = body.type == "quit"
     rule_tip = (
@@ -529,7 +534,7 @@ async def terminate_assessment(
     return report
 
 
-@router.post("/{application_id}/assessment/submit")
+@router.post("/{application_id}/assessment/submit", dependencies=[Depends(track_job_usage, scope="function")])
 async def submit_assessment(
     application_id: str,
     answers: AssessmentAnswers,
@@ -547,15 +552,23 @@ async def _complete_assessment(db, app: dict, application_id: str, user: dict, r
     profile = app.get("profile", {})
     job = await _get_job(db, app["opportunity_id"])
     report = enrich_application_assessment_report(report, app, job)
-    narrative = await generate_ai_performance_narrative(
-        report, app.get("job_title", ""), profile.get("name", "Candidate")
-    )
-    learning_summary = await generate_ai_learning_summary(
-        report, app.get("job_title", ""), profile.get("name", "Candidate")
-    )
-    report["ai_narrative"] = narrative
-    report["ai_learning_summary"] = learning_summary
-    report["narrative"] = learning_summary
+    report["integrity"] = integrity(app.get("proctoring"))
+    # Report Agent: one short LLM call for the summary (was two long ones), the rest from the results.
+    insights = build_insights(report["section_scores"], report.get("details") or {}, report["overall_score"])
+    report["strengths"] = list(dict.fromkeys(insights["strengths"] + report.get("strengths", [])))[:6]
+    report["improvements"] = list(dict.fromkeys(insights["improvements"] + report.get("improvements", [])))[:8]
+    report["structured_insights"] = insights["structured_insights"]
+    report["skill_results"] = insights["skill_results"]
+    eligible_now = 1 if report["eligible"] else 0
+    summary = await write_summary(overall=report["overall_score"], section_scores=report["section_scores"],
+                                  insights=insights, eligible_count=eligible_now, stretch_count=1 - eligible_now)
+    report["narrative_source"] = "ai" if summary else "rules"
+    summary = summary or fallback_summary(report["overall_score"], insights, eligible_now, 1 - eligible_now)
+    plan = "\n".join(f"- {a}" for a in insights["structured_insights"]["top_3_actions"])
+    report["ai_narrative"] = summary
+    report["ai_learning_summary"] = f"{summary}\n\nWhat to do next:\n{plan}"
+    report["narrative"] = report["ai_learning_summary"]
+    report["ai_usage"] = usage_report(app.get("llm_usage"), (app.get("assessment") or {}).get("quiz_stats"))
     now = datetime.now(timezone.utc).isoformat()
     update_fields = {
         "assessment_answers": answers,
@@ -612,7 +625,7 @@ async def get_performance_report(application_id: str, user=Depends(get_current_u
     }
 
 
-@router.post("/{application_id}/finalize")
+@router.post("/{application_id}/finalize", dependencies=[Depends(track_job_usage, scope="function")])
 async def finalize_application(application_id: str, user=Depends(require_roles("student"))):
     db = await get_database()
     app = await _find_student_application(db, application_id, user["id"])

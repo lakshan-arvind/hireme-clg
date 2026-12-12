@@ -1,0 +1,31 @@
+<!doctype html><html><head>
+<script type="importmap">{"imports": {
+  "@mediapipe/tasks-vision": "/nm/@mediapipe/tasks-vision/vision_bundle.mjs",
+  "@vladmandic/face-api": "/nm/@vladmandic/face-api/dist/face-api.esm.js"
+}}</script></head><body>
+<script type="module">
+// Runs the studio's own vision.js + identity.js on LFW pairs.
+import { analyzeFaces } from '/src/components/dashboard/student/skillAssessment/proctoring/vision.js';
+import { faceDescriptor, distance } from '/src/components/dashboard/student/skillAssessment/proctoring/identity.js';
+const pairs = await (await fetch('/data/pairs.json')).json();
+const load = (src) => new Promise((ok, bad) => { const im = new Image(); im.onload = () => ok(im); im.onerror = bad; im.src = src; });
+const cache = new Map();
+let failed = 0;
+const t0 = performance.now();
+async function describe(path) {
+  if (!cache.has(path)) {
+    const img = await load(`/data/${path}`);
+    const face = await analyzeFaces(img);
+    const d = face?.faces ? await faceDescriptor(img, face.landmarks) : null;
+    if (!d) failed += 1;
+    cache.set(path, d);
+  }
+  return cache.get(path);
+}
+const out = [];
+for (const [a, b, same] of pairs) {
+  const [da, db] = [await describe(a), await describe(b)];
+  out.push([da && db ? distance(da, db) : null, same]);
+}
+window.__result = { pairs: out, failed, images: cache.size, msPerImage: (performance.now() - t0) / cache.size };
+</script></body></html>

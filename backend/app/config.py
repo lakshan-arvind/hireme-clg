@@ -45,6 +45,8 @@ class Settings(BaseSettings):
     RESUME_UPLOAD_DIR: str = "./uploads/resumes"
     MAX_UPLOAD_SIZE_MB: int = 10
     ELIGIBILITY_THRESHOLD: int = 65
+    # Proctoring evidence (violation snapshots) is deleted this many days after the test (M9).
+    PROCTORING_RETENTION_DAYS: int = 30
     CORS_ORIGINS: str = "http://localhost:3000,http://127.0.0.1:3000"
 
     @property

@@ -27,7 +27,7 @@ import {
   CodingStudio,
   InterviewStudio,
 } from './skillAssessment/AssessmentFlowUI';
-import useProctoring, { enterFullscreen } from './skillAssessment/proctoring/useProctoring';
+import useProctoring from './skillAssessment/proctoring/useProctoring';
 import {
   ProctorGate,
   ProctorHud,
@@ -69,7 +69,11 @@ export default function JobAssessmentWizard({
   const [terminationReport, setTerminationReport] = useState(null);
   const [terminationSync, setTerminationSync] = useState('idle'); // idle | saving | saved | failed
   const [confirmQuit, setConfirmQuit] = useState(false);
-  const proctor = useProctoring();
+  const proctor = useProctoring({
+    round: step,
+    context: 'job',
+    assessmentId: isDemo ? null : applicationId,
+  });
   const voice = useInterviewerVoice({ onTranscript: setAnswerDraft });
   const { speak } = voice;
 
@@ -139,8 +143,7 @@ export default function JobAssessmentWizard({
   }, [terminated]);
 
   const enterStudio = () => {
-    // Must run inside the click handler so the browser allows full screen.
-    enterFullscreen();
+    // Full screen starts with the test itself (proctor.begin on "Begin test"), not here.
     setError(null);
     setStep('proctor');
   };
@@ -234,6 +237,8 @@ export default function JobAssessmentWizard({
     try {
       const res = await respondAssessmentInterview(applicationId, text, interview?.question || '');
       const iv = res.interview;
+      // Attach what the Answer Agent picked up to the answer just sent.
+      setInterviewHistory((prev) => prev.map((h, i) => (i === prev.length - 1 ? { ...h, heard: iv.heard } : h)));
       if (iv.completed) {
         speak(iv.tts_text);
         completeWithReport(res.report);
@@ -391,6 +396,7 @@ export default function JobAssessmentWizard({
       <InterviewStudio
         acknowledgement={interview.acknowledgement}
         question={interview.question}
+        groundedOn={interview.grounded_on}
         stageId={interview.stage}
         turn={interview.turn}
         total={interview.total_turns}

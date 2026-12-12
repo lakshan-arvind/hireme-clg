@@ -74,3 +74,7 @@ frontend/.vite/
 # Lock / local tooling (optional — package-lock.json SHOULD be committed)
 # Uncomment if you don't want lock files in repo:
 # package-lock.json
+
+# Benchmark image datasets (downloaded locally; see the benchmark scripts)
+frontend/scripts/face-benchmark/data/lfw_funneled/
+frontend/scripts/phone-benchmark/data/**/*.jpg

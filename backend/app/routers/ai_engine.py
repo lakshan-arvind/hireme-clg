@@ -97,7 +97,6 @@ async def respond_interview_session(session_id: str, body: InterviewSessionAnswe
         role=doc.get("role", ""),
         company=doc.get("company", ""),
         skills=doc.get("skills", []),
-        evaluate=evaluate_llm_interview_response,
     )
     updates = {"transcript": transcript, "updated_at": datetime.now(timezone.utc).isoformat()}
     report = None

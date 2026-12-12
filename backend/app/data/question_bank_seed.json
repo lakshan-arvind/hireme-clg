@@ -1,0 +1,1622 @@
+[
+ {
+  "id": "seed-python-easy-1",
+  "skill": "Python",
+  "difficulty": "easy",
+  "question": "What does `len([1, 2, 3])` return?",
+  "options": [
+   "2",
+   "3",
+   "4",
+   "An error"
+  ],
+  "correct_index": 1,
+  "explanation": "len counts the items in the list.",
+  "source": "seed"
+ },
+ {
+  "id": "seed-python-easy-2",
+  "skill": "Python",
+  "difficulty": "easy",
+  "question": "Which of these is an immutable built-in type in Python?",
+  "options": [
+   "list",
+   "dict",
+   "tuple",
+   "set"
+  ],
+  "correct_index": 2,
+  "explanation": "Tuples cannot be changed after creation.",
+  "source": "seed"
+ },
+ {
+  "id": "seed-python-medium-3",
+  "skill": "Python",
+  "difficulty": "medium",
+  "question": "What is the output of `[x * 2 for x in range(3)]`?",
+  "options": [
+   "[0, 2, 4]",
+   "[2, 4, 6]",
+   "[0, 1, 2]",
+   "[1, 2, 3]"
+  ],
+  "correct_index": 0,
+  "explanation": "range(3) yields 0, 1, 2.",
+  "source": "seed"
+ },
+ {
+  "id": "seed-python-medium-4",
+  "skill": "Python",
+  "difficulty": "medium",
+  "question": "What does a function containing `yield` return when called?",
+  "options": [
+   "The first yielded value",
+   "A list of values",
+   "A generator object",
+   "None"
+  ],
+  "correct_index": 2,
+  "explanation": "Calling a generator function returns a generator.",
+  "source": "seed"
+ },
+ {
+  "id": "seed-python-hard-5",
+  "skill": "Python",
+  "difficulty": "hard",
+  "question": "Why is `def f(items=[])` considered a bug-prone default argument?",
+  "options": [
+   "Lists are not allowed as defaults",
+   "The same list object is shared across calls",
+   "It raises a SyntaxError",
+   "The list is copied on every call, wasting memory"
+  ],
+  "correct_index": 1,
+  "explanation": "Default values are evaluated once at definition time.",
+  "source": "seed"
+ },
+ {
+  "id": "seed-python-hard-6",
+  "skill": "Python",
+  "difficulty": "hard",
+  "question": "In CPython, what does the Global Interpreter Lock (GIL) mainly limit?",
+  "options": [
+   "Running Python bytecode in parallel threads",
+   "Using more than one process",
+   "Asynchronous I/O with asyncio",
+   "Importing C extensions"
+  ],
+  "correct_index": 0,
+  "explanation": "Only one thread executes Python bytecode at a time.",
+  "source": "seed"
+ },
+ {
+  "id": "seed-javascript-easy-1",
+  "skill": "JavaScript",
+  "difficulty": "easy",
+  "question": "Which keyword declares a block-scoped variable that cannot be reassigned?",
+  "options": [
+   "var",
+   "let",
+   "const",
+   "static"
+  ],
+  "correct_index": 2,
+  "explanation": "const bindings cannot be reassigned.",
+  "source": "seed"
+ },
+ {
+  "id": "seed-javascript-easy-2",
+  "skill": "JavaScript",
+  "difficulty": "easy",
+  "question": "What does `typeof 42` return?",
+  "options": [
+   "\"integer\"",
+   "\"number\"",
+   "\"float\"",
+   "\"int\""
+  ],
+  "correct_index": 1,
+  "explanation": "JavaScript has a single number type.",
+  "source": "seed"
+ },
+ {
+  "id": "seed-javascript-medium-3",
+  "skill": "JavaScript",
+  "difficulty": "medium",
+  "question": "What is the result of `0.1 + 0.2 === 0.3`?",
+  "options": [
+   "true",
+   "false",
+   "TypeError",
+   "undefined"
+  ],
+  "correct_index": 1,
+  "explanation": "Floating-point rounding makes the sum 0.30000000000000004.",
+  "source": "seed"
+ },
+ {
+  "id": "seed-javascript-medium-4",
+  "skill": "JavaScript",
+  "difficulty": "medium",
+  "question": "What does `await` do inside an async function?",
+  "options": [
+   "Blocks every function in the program",
+   "Pauses that function until the promise settles",
+   "Runs the function in a new thread",
+   "Converts the function's result to a string"
+  ],
+  "correct_index": 1,
+  "explanation": "Other code keeps running on the event loop.",
+  "source": "seed"
+ },
+ {
+  "id": "seed-javascript-hard-5",
+  "skill": "JavaScript",
+  "difficulty": "hard",
+  "question": "In what order are these logged? `console.log(1); setTimeout(() => console.log(2), 0); Promise.resolve().then(() => console.log(3));`",
+  "options": [
+   "1, 2, 3",
+   "1, 3, 2",
+   "3, 1, 2",
+   "2, 1, 3"
+  ],
+  "correct_index": 1,
+  "explanation": "Promise callbacks (microtasks) run before timers (macrotasks).",
+  "source": "seed"
+ },
+ {
+  "id": "seed-javascript-hard-6",
+  "skill": "JavaScript",
+  "difficulty": "hard",
+  "question": "What does a closure allow a function to do?",
+  "options": [
+   "Run in a separate thread",
+   "Access variables from the scope where it was defined",
+   "Be called before it is declared",
+   "Modify its own source code"
+  ],
+  "correct_index": 1,
+  "explanation": "The function keeps a reference to its defining scope.",
+  "source": "seed"
+ },
+ {
+  "id": "seed-sql-easy-1",
+  "skill": "SQL",
+  "difficulty": "easy",
+  "question": "Which SQL statement retrieves rows from a table?",
+  "options": [
+   "GET",
+   "SELECT",
+   "FETCH",
+   "READ"
+  ],
+  "correct_index": 1,
+  "explanation": "SELECT queries data.",
+  "source": "seed"
+ },
+ {
+  "id": "seed-sql-easy-2",
+  "skill": "SQL",
+  "difficulty": "easy",
+  "question": "Which clause filters rows before grouping?",
+  "options": [
+   "WHERE",
+   "HAVING",
+   "ORDER BY",
+   "LIMIT"
+  ],
+  "correct_index": 0,
+  "explanation": "WHERE filters rows; HAVING filters groups.",
+  "source": "seed"
+ },
+ {
+  "id": "seed-sql-medium-3",
+  "skill": "SQL",
+  "difficulty": "medium",
+  "question": "What does a LEFT JOIN return?",
+  "options": [
+   "Only rows that match in both the left and right tables",
+   "All rows from the left table, with matches from the right or NULL",
+   "All rows from the right table, plus only matching left rows",
+   "The Cartesian product of the left and right tables"
+  ],
+  "correct_index": 1,
+  "explanation": "Unmatched left rows get NULLs for right columns.",
+  "source": "seed"
+ },
+ {
+  "id": "seed-sql-medium-4",
+  "skill": "SQL",
+  "difficulty": "medium",
+  "question": "Which query counts employees per department?",
+  "options": [
+   "SELECT dept, COUNT(*) FROM emp GROUP BY dept",
+   "SELECT dept, COUNT(*) FROM emp ORDER BY dept",
+   "SELECT COUNT(dept) FROM emp",
+   "SELECT dept FROM emp HAVING COUNT(*)"
+  ],
+  "correct_index": 0,
+  "explanation": "GROUP BY makes one group per department.",
+  "source": "seed"
+ },
+ {
+  "id": "seed-sql-hard-5",
+  "skill": "SQL",
+  "difficulty": "hard",
+  "question": "What is the main purpose of a database index?",
+  "options": [
+   "To enforce foreign keys",
+   "To speed up lookups at the cost of extra storage and slower writes",
+   "To compress table data",
+   "To back up the table"
+  ],
+  "correct_index": 1,
+  "explanation": "Indexes trade write cost and space for faster reads.",
+  "source": "seed"
+ },
+ {
+  "id": "seed-sql-hard-6",
+  "skill": "SQL",
+  "difficulty": "hard",
+  "question": "Which transaction isolation level prevents dirty reads but still allows non-repeatable reads?",
+  "options": [
+   "Read Uncommitted",
+   "Read Committed",
+   "Repeatable Read",
+   "Serializable"
+  ],
+  "correct_index": 1,
+  "explanation": "Read Committed only sees committed data, but it may change between reads.",
+  "source": "seed"
+ },
+ {
+  "id": "seed-java-easy-1",
+  "skill": "Java",
+  "difficulty": "easy",
+  "question": "Which keyword is used to inherit from a class in Java?",
+  "options": [
+   "implements",
+   "extends",
+   "inherits",
+   "super"
+  ],
+  "correct_index": 1,
+  "explanation": "Classes extend classes; they implement interfaces.",
+  "source": "seed"
+ },
+ {
+  "id": "seed-java-easy-2",
+  "skill": "Java",
+  "difficulty": "easy",
+  "question": "What is the entry point method of a Java application?",
+  "options": [
+   "start()",
+   "run()",
+   "main(String[] args)",
+   "init()"
+  ],
+  "correct_index": 2,
+  "explanation": "The JVM calls public static void main.",
+  "source": "seed"
+ },
+ {
+  "id": "seed-java-medium-3",
+  "skill": "Java",
+  "difficulty": "medium",
+  "question": "What is the difference between `==` and `.equals()` for Strings?",
+  "options": [
+   "No difference",
+   "== compares references; equals compares content",
+   "== compares content; equals compares references",
+   "equals only works for numbers"
+  ],
+  "correct_index": 1,
+  "explanation": "Two different String objects can hold the same text.",
+  "source": "seed"
+ },
+ {
+  "id": "seed-java-medium-4",
+  "skill": "Java",
+  "difficulty": "medium",
+  "question": "Which collection does NOT allow duplicate elements?",
+  "options": [
+   "ArrayList",
+   "LinkedList",
+   "HashSet",
+   "Vector"
+  ],
+  "correct_index": 2,
+  "explanation": "Sets store unique elements.",
+  "source": "seed"
+ },
+ {
+  "id": "seed-java-hard-5",
+  "skill": "Java",
+  "difficulty": "hard",
+  "question": "What happens if you override `equals()` but not `hashCode()`?",
+  "options": [
+   "Compilation error",
+   "Hash-based collections like HashMap may behave incorrectly",
+   "Nothing, they are unrelated",
+   "equals stops working"
+  ],
+  "correct_index": 1,
+  "explanation": "Equal objects must have equal hash codes.",
+  "source": "seed"
+ },
+ {
+  "id": "seed-java-hard-6",
+  "skill": "Java",
+  "difficulty": "hard",
+  "question": "What does the `volatile` keyword guarantee?",
+  "options": [
+   "Atomic increments",
+   "Visibility of writes across threads",
+   "Mutual exclusion",
+   "That the variable is never garbage collected"
+  ],
+  "correct_index": 1,
+  "explanation": "volatile gives visibility, not atomicity.",
+  "source": "seed"
+ },
+ {
+  "id": "seed-machine-learning-easy-1",
+  "skill": "Machine Learning",
+  "difficulty": "easy",
+  "question": "Training a model on labelled input-output pairs is called:",
+  "options": [
+   "Unsupervised learning",
+   "Supervised learning",
+   "Reinforcement learning",
+   "Clustering"
+  ],
+  "correct_index": 1,
+  "explanation": "Labels supervise the learning.",
+  "source": "seed"
+ },
+ {
+  "id": "seed-machine-learning-easy-2",
+  "skill": "Machine Learning",
+  "difficulty": "easy",
+  "question": "What is overfitting?",
+  "options": [
+   "The model performs well on training data but poorly on new data",
+   "The model is too simple to learn patterns",
+   "The dataset is too large",
+   "Training takes too long"
+  ],
+  "correct_index": 0,
+  "explanation": "It memorises noise instead of general patterns.",
+  "source": "seed"
+ },
+ {
+  "id": "seed-machine-learning-medium-3",
+  "skill": "Machine Learning",
+  "difficulty": "medium",
+  "question": "Why do we keep a separate test set?",
+  "options": [
+   "To train faster",
+   "To estimate performance on unseen data",
+   "To increase accuracy",
+   "To label the data"
+  ],
+  "correct_index": 1,
+  "explanation": "Evaluating on training data is optimistic.",
+  "source": "seed"
+ },
+ {
+  "id": "seed-machine-learning-medium-4",
+  "skill": "Machine Learning",
+  "difficulty": "medium",
+  "question": "For a dataset where 99% of samples are negative, which metric is most misleading on its own?",
+  "options": [
+   "Precision",
+   "Recall",
+   "Accuracy",
+   "F1 score"
+  ],
+  "correct_index": 2,
+  "explanation": "Predicting all negatives already gives 99% accuracy.",
+  "source": "seed"
+ },
+ {
+  "id": "seed-machine-learning-hard-5",
+  "skill": "Machine Learning",
+  "difficulty": "hard",
+  "question": "What does L2 regularisation do to a linear model's weights?",
+  "options": [
+   "Forces many weights to exactly zero",
+   "Penalises large weights, shrinking them towards zero",
+   "Increases the learning rate",
+   "Removes the bias term"
+  ],
+  "correct_index": 1,
+  "explanation": "L1 tends to give exact zeros; L2 shrinks smoothly.",
+  "source": "seed"
+ },
+ {
+  "id": "seed-machine-learning-hard-6",
+  "skill": "Machine Learning",
+  "difficulty": "hard",
+  "question": "What is the bias-variance trade-off?",
+  "options": [
+   "Faster models are less accurate",
+   "Simpler models underfit (high bias); complex models overfit (high variance)",
+   "More data always increases bias",
+   "Bias and variance are the same thing"
+  ],
+  "correct_index": 1,
+  "explanation": "Model complexity balances the two errors.",
+  "source": "seed"
+ },
+ {
+  "id": "seed-deep-learning-easy-1",
+  "skill": "Deep Learning",
+  "difficulty": "easy",
+  "question": "What is an activation function used for in a neural network?",
+  "options": [
+   "Initialising weights",
+   "Adding non-linearity",
+   "Loading data",
+   "Saving the model"
+  ],
+  "correct_index": 1,
+  "explanation": "Without it, stacked layers stay linear.",
+  "source": "seed"
+ },
+ {
+  "id": "seed-deep-learning-easy-2",
+  "skill": "Deep Learning",
+  "difficulty": "easy",
+  "question": "What is an epoch?",
+  "options": [
+   "One pass over the whole training dataset",
+   "One weight update",
+   "One layer of the network",
+   "One batch of data"
+  ],
+  "correct_index": 0,
+  "explanation": "Each epoch sees every training example once.",
+  "source": "seed"
+ },
+ {
+  "id": "seed-deep-learning-medium-3",
+  "skill": "Deep Learning",
+  "difficulty": "medium",
+  "question": "What problem does the ReLU activation help reduce compared with sigmoid?",
+  "options": [
+   "Overfitting",
+   "Vanishing gradients",
+   "Large datasets",
+   "Slow data loading"
+  ],
+  "correct_index": 1,
+  "explanation": "ReLU's gradient doesn't shrink for positive inputs.",
+  "source": "seed"
+ },
+ {
+  "id": "seed-deep-learning-medium-4",
+  "skill": "Deep Learning",
+  "difficulty": "medium",
+  "question": "What does dropout do during training?",
+  "options": [
+   "Removes bad training samples",
+   "Randomly disables neurons to reduce overfitting",
+   "Lowers the learning rate",
+   "Stops training early"
+  ],
+  "correct_index": 1,
+  "explanation": "It prevents co-adaptation of neurons.",
+  "source": "seed"
+ },
+ {
+  "id": "seed-deep-learning-hard-5",
+  "skill": "Deep Learning",
+  "difficulty": "hard",
+  "question": "Why are convolutional layers well suited to images?",
+  "options": [
+   "They use fewer weights by sharing filters across spatial positions",
+   "They need no training",
+   "They only work on grayscale images",
+   "They store the whole image in memory"
+  ],
+  "correct_index": 0,
+  "explanation": "Weight sharing captures local patterns anywhere in the image.",
+  "source": "seed"
+ },
+ {
+  "id": "seed-deep-learning-hard-6",
+  "skill": "Deep Learning",
+  "difficulty": "hard",
+  "question": "What does batch normalisation normalise?",
+  "options": [
+   "The training labels in each batch",
+   "Layer inputs using the batch mean and variance",
+   "The learning rate per batch",
+   "The batch's final predictions"
+  ],
+  "correct_index": 1,
+  "explanation": "It stabilises activations across a mini-batch.",
+  "source": "seed"
+ },
+ {
+  "id": "seed-natural-language-processing-easy-1",
+  "skill": "Natural Language Processing",
+  "difficulty": "easy",
+  "question": "What is tokenisation in NLP?",
+  "options": [
+   "Encrypting text",
+   "Splitting text into units such as words or subwords",
+   "Translating text",
+   "Removing all punctuation"
+  ],
+  "correct_index": 1,
+  "explanation": "Tokens are the units models process.",
+  "source": "seed"
+ },
+ {
+  "id": "seed-natural-language-processing-easy-2",
+  "skill": "Natural Language Processing",
+  "difficulty": "easy",
+  "question": "Removing words like \"the\" and \"is\" before analysis is called:",
+  "options": [
+   "Stemming",
+   "Stop-word removal",
+   "Lemmatisation",
+   "Parsing"
+  ],
+  "correct_index": 1,
+  "explanation": "Stop words carry little meaning.",
+  "source": "seed"
+ },
+ {
+  "id": "seed-natural-language-processing-medium-3",
+  "skill": "Natural Language Processing",
+  "difficulty": "medium",
+  "question": "What does TF-IDF give a high score to?",
+  "options": [
+   "Words common in every document",
+   "Words frequent in one document but rare across the corpus",
+   "The longest words",
+   "Words at the start of a sentence"
+  ],
+  "correct_index": 1,
+  "explanation": "Term frequency times inverse document frequency.",
+  "source": "seed"
+ },
+ {
+  "id": "seed-natural-language-processing-medium-4",
+  "skill": "Natural Language Processing",
+  "difficulty": "medium",
+  "question": "What do word embeddings like Word2Vec capture?",
+  "options": [
+   "Spelling only",
+   "Semantic similarity as vector closeness",
+   "Grammar rules",
+   "Word frequency only"
+  ],
+  "correct_index": 1,
+  "explanation": "Similar words get nearby vectors.",
+  "source": "seed"
+ },
+ {
+  "id": "seed-natural-language-processing-hard-5",
+  "skill": "Natural Language Processing",
+  "difficulty": "hard",
+  "question": "What does self-attention in a Transformer compute?",
+  "options": [
+   "Character counts",
+   "How much each token should attend to every other token",
+   "Word frequencies",
+   "Sentence length"
+  ],
+  "correct_index": 1,
+  "explanation": "Attention weights relate all token pairs.",
+  "source": "seed"
+ },
+ {
+  "id": "seed-natural-language-processing-hard-6",
+  "skill": "Natural Language Processing",
+  "difficulty": "hard",
+  "question": "Why is subword tokenisation (e.g. BPE) widely used?",
+  "options": [
+   "It removes the need for training",
+   "It handles rare and unseen words with a fixed vocabulary",
+   "It makes text shorter than characters",
+   "It only works for English"
+  ],
+  "correct_index": 1,
+  "explanation": "Unknown words are split into known pieces.",
+  "source": "seed"
+ },
+ {
+  "id": "seed-large-language-models-easy-1",
+  "skill": "Large Language Models",
+  "difficulty": "easy",
+  "question": "What is a \"prompt\" when using an LLM?",
+  "options": [
+   "The model's training data",
+   "The input text that instructs the model",
+   "The model's weights",
+   "A type of GPU"
+  ],
+  "correct_index": 1,
+  "explanation": "The prompt is what you send to the model.",
+  "source": "seed"
+ },
+ {
+  "id": "seed-large-language-models-easy-2",
+  "skill": "Large Language Models",
+  "difficulty": "easy",
+  "question": "What is an LLM \"hallucination\"?",
+  "options": [
+   "A very slow response",
+   "Confident output that is false or made up",
+   "A crash of the model",
+   "A response in the wrong language"
+  ],
+  "correct_index": 1,
+  "explanation": "LLMs can produce fluent but wrong answers.",
+  "source": "seed"
+ },
+ {
+  "id": "seed-large-language-models-medium-3",
+  "skill": "Large Language Models",
+  "difficulty": "medium",
+  "question": "What does the temperature parameter control?",
+  "options": [
+   "Model size",
+   "Randomness of the generated text",
+   "Maximum output length",
+   "Training speed"
+  ],
+  "correct_index": 1,
+  "explanation": "Higher temperature means more varied output.",
+  "source": "seed"
+ },
+ {
+  "id": "seed-large-language-models-medium-4",
+  "skill": "Large Language Models",
+  "difficulty": "medium",
+  "question": "What is a context window?",
+  "options": [
+   "The UI where you chat",
+   "The maximum number of tokens the model can consider at once",
+   "The training time",
+   "The number of users"
+  ],
+  "correct_index": 1,
+  "explanation": "Input plus output must fit in it.",
+  "source": "seed"
+ },
+ {
+  "id": "seed-large-language-models-hard-5",
+  "skill": "Large Language Models",
+  "difficulty": "hard",
+  "question": "When is fine-tuning preferred over prompt engineering?",
+  "options": [
+   "Never; prompt engineering always wins",
+   "When you need consistent style or task behaviour that prompts can't reliably achieve",
+   "When you have no data beyond a prompt",
+   "When the prompt needs today's news"
+  ],
+  "correct_index": 1,
+  "explanation": "Fine-tuning changes behaviour; it is not good for fresh facts.",
+  "source": "seed"
+ },
+ {
+  "id": "seed-large-language-models-hard-6",
+  "skill": "Large Language Models",
+  "difficulty": "hard",
+  "question": "Why do LLM APIs bill for both input and output length?",
+  "options": [
+   "Each token processed or generated costs computation",
+   "Only to discourage use",
+   "Output is free in most APIs",
+   "Because of storage costs"
+  ],
+  "correct_index": 0,
+  "explanation": "Cost scales with tokens processed and generated.",
+  "source": "seed"
+ },
+ {
+  "id": "seed-retrieval-augmented-generation-easy-1",
+  "skill": "Retrieval-Augmented Generation",
+  "difficulty": "easy",
+  "question": "What is the main idea of Retrieval-Augmented Generation (RAG)?",
+  "options": [
+   "Train a bigger model",
+   "Retrieve relevant documents and give them to the LLM as context",
+   "Generate images from text",
+   "Compress the model"
+  ],
+  "correct_index": 1,
+  "explanation": "Retrieved text grounds the answer.",
+  "source": "seed"
+ },
+ {
+  "id": "seed-retrieval-augmented-generation-easy-2",
+  "skill": "Retrieval-Augmented Generation",
+  "difficulty": "easy",
+  "question": "Where are document embeddings usually stored in a RAG system?",
+  "options": [
+   "A vector database or index",
+   "The model's weights",
+   "A spreadsheet",
+   "The browser cache"
+  ],
+  "correct_index": 0,
+  "explanation": "Vector stores support similarity search.",
+  "source": "seed"
+ },
+ {
+  "id": "seed-retrieval-augmented-generation-medium-3",
+  "skill": "Retrieval-Augmented Generation",
+  "difficulty": "medium",
+  "question": "Why are documents split into chunks before embedding?",
+  "options": [
+   "To make the database smaller",
+   "So retrieval can return focused passages that fit the context window",
+   "Because embeddings only accept one word",
+   "To encrypt them"
+  ],
+  "correct_index": 1,
+  "explanation": "Smaller chunks give precise, affordable context.",
+  "source": "seed"
+ },
+ {
+  "id": "seed-retrieval-augmented-generation-medium-4",
+  "skill": "Retrieval-Augmented Generation",
+  "difficulty": "medium",
+  "question": "Which measure is commonly used to compare two embedding vectors?",
+  "options": [
+   "Cosine similarity",
+   "Edit distance between their texts",
+   "Jaccard similarity of their file names",
+   "Difference in word count"
+  ],
+  "correct_index": 0,
+  "explanation": "It compares vector direction.",
+  "source": "seed"
+ },
+ {
+  "id": "seed-retrieval-augmented-generation-hard-5",
+  "skill": "Retrieval-Augmented Generation",
+  "difficulty": "hard",
+  "question": "A RAG system returns irrelevant passages. Which fix is most direct?",
+  "options": [
+   "Raise the LLM temperature",
+   "Improve chunking and add a re-ranking step",
+   "Use a longer system prompt",
+   "Remove the vector database"
+  ],
+  "correct_index": 1,
+  "explanation": "Better chunks and re-ranking improve retrieval quality.",
+  "source": "seed"
+ },
+ {
+  "id": "seed-retrieval-augmented-generation-hard-6",
+  "skill": "Retrieval-Augmented Generation",
+  "difficulty": "hard",
+  "question": "What is a key advantage of RAG over fine-tuning for company information?",
+  "options": [
+   "It needs no data at all",
+   "Knowledge can be updated by changing documents, without retraining",
+   "It always uses fewer tokens",
+   "It makes the model smaller"
+  ],
+  "correct_index": 1,
+  "explanation": "Updating the index is cheap compared with retraining.",
+  "source": "seed"
+ },
+ {
+  "id": "seed-react-easy-1",
+  "skill": "React",
+  "difficulty": "easy",
+  "question": "Which hook adds state to a function component?",
+  "options": [
+   "useEffect",
+   "useState",
+   "useRef",
+   "useMemo"
+  ],
+  "correct_index": 1,
+  "explanation": "useState returns a value and a setter.",
+  "source": "seed"
+ },
+ {
+  "id": "seed-react-easy-2",
+  "skill": "React",
+  "difficulty": "easy",
+  "question": "What is JSX?",
+  "options": [
+   "A database",
+   "A syntax extension that looks like HTML inside JavaScript",
+   "A CSS framework",
+   "A testing library"
+  ],
+  "correct_index": 1,
+  "explanation": "JSX compiles to JavaScript function calls.",
+  "source": "seed"
+ },
+ {
+  "id": "seed-react-medium-3",
+  "skill": "React",
+  "difficulty": "medium",
+  "question": "Why does React need a `key` prop on list items?",
+  "options": [
+   "For styling",
+   "To identify items between renders so updates are efficient and correct",
+   "To make items clickable",
+   "To sort the list"
+  ],
+  "correct_index": 1,
+  "explanation": "Keys let React match old and new items.",
+  "source": "seed"
+ },
+ {
+  "id": "seed-react-medium-4",
+  "skill": "React",
+  "difficulty": "medium",
+  "question": "When does a `useEffect` with an empty dependency array run?",
+  "options": [
+   "On every render",
+   "Once, after the first render",
+   "Never",
+   "Only when the component unmounts"
+  ],
+  "correct_index": 1,
+  "explanation": "No dependencies means no re-runs.",
+  "source": "seed"
+ },
+ {
+  "id": "seed-react-hard-5",
+  "skill": "React",
+  "difficulty": "hard",
+  "question": "What is a stale closure problem in React hooks?",
+  "options": [
+   "A memory leak in CSS",
+   "A callback that keeps reading old state because it captured an earlier render's values",
+   "A component that never mounts",
+   "A missing import"
+  ],
+  "correct_index": 1,
+  "explanation": "Callbacks see the values from the render they were created in.",
+  "source": "seed"
+ },
+ {
+  "id": "seed-react-hard-6",
+  "skill": "React",
+  "difficulty": "hard",
+  "question": "What does `React.memo` do?",
+  "options": [
+   "Caches API responses",
+   "Skips re-rendering a component when its props are unchanged",
+   "Stores state in local storage",
+   "Memoises CSS"
+  ],
+  "correct_index": 1,
+  "explanation": "It's a shallow props comparison.",
+  "source": "seed"
+ },
+ {
+  "id": "seed-nodejs-easy-1",
+  "skill": "Node.js",
+  "difficulty": "easy",
+  "question": "What is Node.js?",
+  "options": [
+   "A browser",
+   "A JavaScript runtime for running JS outside the browser",
+   "A database",
+   "A CSS preprocessor"
+  ],
+  "correct_index": 1,
+  "explanation": "Node runs JavaScript on servers.",
+  "source": "seed"
+ },
+ {
+  "id": "seed-nodejs-easy-2",
+  "skill": "Node.js",
+  "difficulty": "easy",
+  "question": "Which file lists a Node project's dependencies?",
+  "options": [
+   "index.js",
+   "package.json",
+   "node.config",
+   "deps.txt"
+  ],
+  "correct_index": 1,
+  "explanation": "npm reads package.json.",
+  "source": "seed"
+ },
+ {
+  "id": "seed-nodejs-medium-3",
+  "skill": "Node.js",
+  "difficulty": "medium",
+  "question": "Why should you avoid long CPU-heavy work on the Node.js main thread?",
+  "options": [
+   "It uses too much disk",
+   "It blocks the event loop so other requests wait",
+   "Node can't do math",
+   "It deletes variables"
+  ],
+  "correct_index": 1,
+  "explanation": "Node handles requests on one event-loop thread.",
+  "source": "seed"
+ },
+ {
+  "id": "seed-nodejs-medium-4",
+  "skill": "Node.js",
+  "difficulty": "medium",
+  "question": "What is middleware in Express?",
+  "options": [
+   "A database driver",
+   "A function that processes a request before the final handler",
+   "A front-end component",
+   "A test runner"
+  ],
+  "correct_index": 1,
+  "explanation": "Middleware can modify requests or end them early.",
+  "source": "seed"
+ },
+ {
+  "id": "seed-nodejs-hard-5",
+  "skill": "Node.js",
+  "difficulty": "hard",
+  "question": "Which tool lets Node run CPU-heavy JavaScript in parallel?",
+  "options": [
+   "setTimeout",
+   "worker_threads",
+   "process.nextTick",
+   "fs.readFile"
+  ],
+  "correct_index": 1,
+  "explanation": "Worker threads run on separate threads.",
+  "source": "seed"
+ },
+ {
+  "id": "seed-nodejs-hard-6",
+  "skill": "Node.js",
+  "difficulty": "hard",
+  "question": "What does `process.nextTick` do?",
+  "options": [
+   "Schedules a callback before other queued I/O and timers",
+   "Waits one second",
+   "Starts a new process",
+   "Restarts the server"
+  ],
+  "correct_index": 0,
+  "explanation": "nextTick callbacks run right after the current operation.",
+  "source": "seed"
+ },
+ {
+  "id": "seed-fastapi-easy-1",
+  "skill": "FastAPI",
+  "difficulty": "easy",
+  "question": "Which decorator defines a GET endpoint in FastAPI?",
+  "options": [
+   "@app.route(\"/\")",
+   "@app.get(\"/\")",
+   "@get(\"/\")",
+   "@app.endpoint(\"/\")"
+  ],
+  "correct_index": 1,
+  "explanation": "FastAPI has one decorator per HTTP method.",
+  "source": "seed"
+ },
+ {
+  "id": "seed-fastapi-easy-2",
+  "skill": "FastAPI",
+  "difficulty": "easy",
+  "question": "Which library does FastAPI use for request validation?",
+  "options": [
+   "Marshmallow",
+   "Pydantic",
+   "Cerberus",
+   "JSON Schema only"
+  ],
+  "correct_index": 1,
+  "explanation": "Request bodies are Pydantic models.",
+  "source": "seed"
+ },
+ {
+  "id": "seed-fastapi-medium-3",
+  "skill": "FastAPI",
+  "difficulty": "medium",
+  "question": "What is `Depends()` used for in FastAPI?",
+  "options": [
+   "Installing packages",
+   "Dependency injection, such as auth or database sessions",
+   "Running background jobs",
+   "Defining routes"
+  ],
+  "correct_index": 1,
+  "explanation": "Dependencies are resolved per request.",
+  "source": "seed"
+ },
+ {
+  "id": "seed-fastapi-medium-4",
+  "skill": "FastAPI",
+  "difficulty": "medium",
+  "question": "At which path does FastAPI serve Swagger UI by default?",
+  "options": [
+   "/help",
+   "/docs",
+   "/api",
+   "/swagger"
+  ],
+  "correct_index": 1,
+  "explanation": "Swagger UI at /docs, ReDoc at /redoc.",
+  "source": "seed"
+ },
+ {
+  "id": "seed-fastapi-hard-5",
+  "skill": "FastAPI",
+  "difficulty": "hard",
+  "question": "What happens if you call a blocking function inside an `async def` endpoint?",
+  "options": [
+   "FastAPI runs it in a thread automatically",
+   "It blocks the event loop, slowing every request",
+   "It raises an error",
+   "Nothing; async makes it non-blocking"
+  ],
+  "correct_index": 1,
+  "explanation": "Use plain def or run it in a thread pool.",
+  "source": "seed"
+ },
+ {
+  "id": "seed-fastapi-hard-6",
+  "skill": "FastAPI",
+  "difficulty": "hard",
+  "question": "What status code does FastAPI return when request body validation fails?",
+  "options": [
+   "400",
+   "404",
+   "422",
+   "500"
+  ],
+  "correct_index": 2,
+  "explanation": "422 Unprocessable Entity with error details.",
+  "source": "seed"
+ },
+ {
+  "id": "seed-rest-apis-easy-1",
+  "skill": "REST APIs",
+  "difficulty": "easy",
+  "question": "Which HTTP method is typically used to create a resource?",
+  "options": [
+   "GET",
+   "POST",
+   "DELETE",
+   "HEAD"
+  ],
+  "correct_index": 1,
+  "explanation": "POST creates; PUT/PATCH update.",
+  "source": "seed"
+ },
+ {
+  "id": "seed-rest-apis-easy-2",
+  "skill": "REST APIs",
+  "difficulty": "easy",
+  "question": "What does HTTP status 404 mean?",
+  "options": [
+   "Server error",
+   "Not found",
+   "Unauthorized",
+   "Created"
+  ],
+  "correct_index": 1,
+  "explanation": "The resource doesn't exist.",
+  "source": "seed"
+ },
+ {
+  "id": "seed-rest-apis-medium-3",
+  "skill": "REST APIs",
+  "difficulty": "medium",
+  "question": "What does it mean that PUT is idempotent?",
+  "options": [
+   "It is faster than POST",
+   "Repeating the same request has the same effect as doing it once",
+   "It can't change data",
+   "It needs no authentication"
+  ],
+  "correct_index": 1,
+  "explanation": "Multiple identical PUTs leave the same state.",
+  "source": "seed"
+ },
+ {
+  "id": "seed-rest-apis-medium-4",
+  "skill": "REST APIs",
+  "difficulty": "medium",
+  "question": "Which status code best fits a request without valid authentication?",
+  "options": [
+   "401",
+   "403",
+   "409",
+   "500"
+  ],
+  "correct_index": 0,
+  "explanation": "401 = not authenticated; 403 = authenticated but not allowed.",
+  "source": "seed"
+ },
+ {
+  "id": "seed-rest-apis-hard-5",
+  "skill": "REST APIs",
+  "difficulty": "hard",
+  "question": "What is the main purpose of API rate limiting?",
+  "options": [
+   "To encrypt traffic",
+   "To protect the service from overload and abuse",
+   "To cache responses",
+   "To validate JSON"
+  ],
+  "correct_index": 1,
+  "explanation": "It caps requests per client over time.",
+  "source": "seed"
+ },
+ {
+  "id": "seed-rest-apis-hard-6",
+  "skill": "REST APIs",
+  "difficulty": "hard",
+  "question": "Why use cursor-based pagination instead of offset pagination for large, changing datasets?",
+  "options": [
+   "It is easier to implement",
+   "It stays consistent when rows are inserted or deleted between pages",
+   "It allows jumping to any page number",
+   "It needs no database index"
+  ],
+  "correct_index": 1,
+  "explanation": "Offsets shift when data changes; cursors don't.",
+  "source": "seed"
+ },
+ {
+  "id": "seed-docker-easy-1",
+  "skill": "Docker",
+  "difficulty": "easy",
+  "question": "What is a Docker image?",
+  "options": [
+   "A running container",
+   "A read-only template used to create containers",
+   "A virtual machine",
+   "A log file"
+  ],
+  "correct_index": 1,
+  "explanation": "Containers are running instances of images.",
+  "source": "seed"
+ },
+ {
+  "id": "seed-docker-easy-2",
+  "skill": "Docker",
+  "difficulty": "easy",
+  "question": "Which file describes how to build a Docker image?",
+  "options": [
+   "docker.yml",
+   "Dockerfile",
+   "image.json",
+   "compose.txt"
+  ],
+  "correct_index": 1,
+  "explanation": "Each Dockerfile instruction adds a layer.",
+  "source": "seed"
+ },
+ {
+  "id": "seed-docker-medium-3",
+  "skill": "Docker",
+  "difficulty": "medium",
+  "question": "What does `docker compose` mainly help with?",
+  "options": [
+   "Building a single image faster",
+   "Defining and running multi-container applications",
+   "Monitoring CPU",
+   "Writing Dockerfiles"
+  ],
+  "correct_index": 1,
+  "explanation": "Services are declared in one YAML file.",
+  "source": "seed"
+ },
+ {
+  "id": "seed-docker-medium-4",
+  "skill": "Docker",
+  "difficulty": "medium",
+  "question": "How do you keep a database's data when its container is removed?",
+  "options": [
+   "Use a larger image",
+   "Mount a volume",
+   "Use the latest tag",
+   "Run as root"
+  ],
+  "correct_index": 1,
+  "explanation": "Volumes live outside the container's lifecycle.",
+  "source": "seed"
+ },
+ {
+  "id": "seed-docker-hard-5",
+  "skill": "Docker",
+  "difficulty": "hard",
+  "question": "Why put `COPY requirements.txt` and `pip install` before copying the application source in a Dockerfile?",
+  "options": [
+   "It is required syntax",
+   "Layer caching skips reinstalling dependencies when only code changes",
+   "It makes the image run faster",
+   "It reduces security risks"
+  ],
+  "correct_index": 1,
+  "explanation": "Unchanged layers are reused from cache.",
+  "source": "seed"
+ },
+ {
+  "id": "seed-docker-hard-6",
+  "skill": "Docker",
+  "difficulty": "hard",
+  "question": "What is a multi-stage Dockerfile used for?",
+  "options": [
+   "Running several containers",
+   "Producing smaller final images without build tools",
+   "Building on several machines",
+   "Versioning images"
+  ],
+  "correct_index": 1,
+  "explanation": "Only the final stage's files ship.",
+  "source": "seed"
+ },
+ {
+  "id": "seed-aws-easy-1",
+  "skill": "AWS",
+  "difficulty": "easy",
+  "question": "Which AWS service provides object storage?",
+  "options": [
+   "EC2",
+   "S3",
+   "RDS",
+   "Lambda"
+  ],
+  "correct_index": 1,
+  "explanation": "S3 stores objects in buckets.",
+  "source": "seed"
+ },
+ {
+  "id": "seed-aws-easy-2",
+  "skill": "AWS",
+  "difficulty": "easy",
+  "question": "Which AWS service provides virtual servers?",
+  "options": [
+   "S3",
+   "EC2",
+   "IAM",
+   "CloudFront"
+  ],
+  "correct_index": 1,
+  "explanation": "EC2 instances are virtual machines.",
+  "source": "seed"
+ },
+ {
+  "id": "seed-aws-medium-3",
+  "skill": "AWS",
+  "difficulty": "medium",
+  "question": "What is AWS Lambda?",
+  "options": [
+   "A managed database",
+   "Serverless functions that run code on events without managing servers",
+   "A load balancer",
+   "A DNS service"
+  ],
+  "correct_index": 1,
+  "explanation": "You pay per invocation and run time.",
+  "source": "seed"
+ },
+ {
+  "id": "seed-aws-medium-4",
+  "skill": "AWS",
+  "difficulty": "medium",
+  "question": "What is IAM used for?",
+  "options": [
+   "Storing files",
+   "Managing users, roles and permissions",
+   "Running containers",
+   "Monitoring costs"
+  ],
+  "correct_index": 1,
+  "explanation": "Identity and Access Management.",
+  "source": "seed"
+ },
+ {
+  "id": "seed-aws-hard-5",
+  "skill": "AWS",
+  "difficulty": "hard",
+  "question": "What is the principle of least privilege in IAM?",
+  "options": [
+   "Give admins full access",
+   "Grant only the permissions needed for a task",
+   "Share one account across the team",
+   "Disable MFA for speed"
+  ],
+  "correct_index": 1,
+  "explanation": "It limits damage from compromised credentials.",
+  "source": "seed"
+ },
+ {
+  "id": "seed-aws-hard-6",
+  "skill": "AWS",
+  "difficulty": "hard",
+  "question": "Why deploy an application across multiple Availability Zones?",
+  "options": [
+   "To lower costs",
+   "To stay available if one data centre fails",
+   "To use a different region's pricing",
+   "To avoid IAM"
+  ],
+  "correct_index": 1,
+  "explanation": "AZs are isolated failure domains.",
+  "source": "seed"
+ },
+ {
+  "id": "seed-git-easy-1",
+  "skill": "Git",
+  "difficulty": "easy",
+  "question": "Which command records staged changes in the repository?",
+  "options": [
+   "git push",
+   "git commit",
+   "git add",
+   "git status"
+  ],
+  "correct_index": 1,
+  "explanation": "Commits snapshot the staging area.",
+  "source": "seed"
+ },
+ {
+  "id": "seed-git-easy-2",
+  "skill": "Git",
+  "difficulty": "easy",
+  "question": "What does `git clone` do?",
+  "options": [
+   "Deletes a repository",
+   "Copies a remote repository to your machine",
+   "Creates a branch",
+   "Merges branches"
+  ],
+  "correct_index": 1,
+  "explanation": "It downloads full history.",
+  "source": "seed"
+ },
+ {
+  "id": "seed-git-medium-3",
+  "skill": "Git",
+  "difficulty": "medium",
+  "question": "What is the difference between `git fetch` and `git pull`?",
+  "options": [
+   "No difference",
+   "fetch downloads changes; pull downloads and merges them",
+   "pull only works offline",
+   "fetch deletes local changes"
+  ],
+  "correct_index": 1,
+  "explanation": "pull = fetch + merge (or rebase).",
+  "source": "seed"
+ },
+ {
+  "id": "seed-git-medium-4",
+  "skill": "Git",
+  "difficulty": "medium",
+  "question": "What causes a merge conflict?",
+  "options": [
+   "Two branches changed the same lines differently",
+   "A branch has too many commits",
+   "The remote is offline",
+   "A file was renamed"
+  ],
+  "correct_index": 0,
+  "explanation": "Git can't decide which change to keep.",
+  "source": "seed"
+ },
+ {
+  "id": "seed-git-hard-5",
+  "skill": "Git",
+  "difficulty": "hard",
+  "question": "Why avoid rebasing commits that others have already pulled?",
+  "options": [
+   "Rebase is slower",
+   "It rewrites history, causing diverging histories for collaborators",
+   "It deletes the remote",
+   "It disables merges"
+  ],
+  "correct_index": 1,
+  "explanation": "Rewritten commits get new hashes.",
+  "source": "seed"
+ },
+ {
+  "id": "seed-git-hard-6",
+  "skill": "Git",
+  "difficulty": "hard",
+  "question": "What does `git bisect` help you do?",
+  "options": [
+   "Split a repository",
+   "Binary-search commit history to find the commit that introduced a bug",
+   "Merge two repositories",
+   "Compress history"
+  ],
+  "correct_index": 1,
+  "explanation": "It halves the search range each step.",
+  "source": "seed"
+ },
+ {
+  "id": "seed-data-structures-easy-1",
+  "skill": "Data Structures",
+  "difficulty": "easy",
+  "question": "Which data structure follows Last-In, First-Out (LIFO)?",
+  "options": [
+   "Queue",
+   "Stack",
+   "Linked list",
+   "Heap"
+  ],
+  "correct_index": 1,
+  "explanation": "The last item pushed is popped first.",
+  "source": "seed"
+ },
+ {
+  "id": "seed-data-structures-easy-2",
+  "skill": "Data Structures",
+  "difficulty": "easy",
+  "question": "What is the time complexity of accessing an array element by index?",
+  "options": [
+   "O(1)",
+   "O(log n)",
+   "O(n)",
+   "O(n^2)"
+  ],
+  "correct_index": 0,
+  "explanation": "Arrays allow direct indexing.",
+  "source": "seed"
+ },
+ {
+  "id": "seed-data-structures-medium-3",
+  "skill": "Data Structures",
+  "difficulty": "medium",
+  "question": "What is the average time complexity of lookup in a hash table?",
+  "options": [
+   "O(1)",
+   "O(log n)",
+   "O(n)",
+   "O(n log n)"
+  ],
+  "correct_index": 0,
+  "explanation": "Collisions can make the worst case O(n).",
+  "source": "seed"
+ },
+ {
+  "id": "seed-data-structures-medium-4",
+  "skill": "Data Structures",
+  "difficulty": "medium",
+  "question": "Which structure is best for always retrieving the smallest element quickly?",
+  "options": [
+   "Stack",
+   "Min-heap",
+   "Queue",
+   "Array sorted descending"
+  ],
+  "correct_index": 1,
+  "explanation": "A min-heap gives O(1) peek and O(log n) pop.",
+  "source": "seed"
+ },
+ {
+  "id": "seed-data-structures-hard-5",
+  "skill": "Data Structures",
+  "difficulty": "hard",
+  "question": "Why can a binary search tree degrade to O(n) lookups?",
+  "options": [
+   "Hashing collisions",
+   "Inserting sorted data makes it unbalanced, like a linked list",
+   "It stores duplicates",
+   "Recursion limits"
+  ],
+  "correct_index": 1,
+  "explanation": "Self-balancing trees (AVL, red-black) fix this.",
+  "source": "seed"
+ },
+ {
+  "id": "seed-data-structures-hard-6",
+  "skill": "Data Structures",
+  "difficulty": "hard",
+  "question": "What does a trie make efficient?",
+  "options": [
+   "Sorting numbers",
+   "Prefix searches over strings",
+   "Matrix multiplication",
+   "Finding shortest paths"
+  ],
+  "correct_index": 1,
+  "explanation": "Words sharing a prefix share a path.",
+  "source": "seed"
+ },
+ {
+  "id": "seed-algorithms-easy-1",
+  "skill": "Algorithms",
+  "difficulty": "easy",
+  "question": "What is the time complexity of binary search on a sorted array?",
+  "options": [
+   "O(1)",
+   "O(log n)",
+   "O(n)",
+   "O(n log n)"
+  ],
+  "correct_index": 1,
+  "explanation": "It halves the range each step.",
+  "source": "seed"
+ },
+ {
+  "id": "seed-algorithms-easy-2",
+  "skill": "Algorithms",
+  "difficulty": "easy",
+  "question": "What must be true of the input for binary search to work?",
+  "options": [
+   "It has no duplicates",
+   "It is sorted",
+   "It is a linked list",
+   "It is small"
+  ],
+  "correct_index": 1,
+  "explanation": "Binary search relies on order.",
+  "source": "seed"
+ },
+ {
+  "id": "seed-algorithms-medium-3",
+  "skill": "Algorithms",
+  "difficulty": "medium",
+  "question": "What is the average time complexity of merge sort?",
+  "options": [
+   "O(n)",
+   "O(n log n)",
+   "O(n^2)",
+   "O(log n)"
+  ],
+  "correct_index": 1,
+  "explanation": "Divide in log n levels, merge in n per level.",
+  "source": "seed"
+ },
+ {
+  "id": "seed-algorithms-medium-4",
+  "skill": "Algorithms",
+  "difficulty": "medium",
+  "question": "Which technique stores results of subproblems to avoid recomputing them?",
+  "options": [
+   "Greedy",
+   "Dynamic programming",
+   "Backtracking",
+   "Brute force"
+  ],
+  "correct_index": 1,
+  "explanation": "Memoisation or tabulation.",
+  "source": "seed"
+ },
+ {
+  "id": "seed-algorithms-hard-5",
+  "skill": "Algorithms",
+  "difficulty": "hard",
+  "question": "Which algorithm finds shortest paths in a graph with non-negative edge weights?",
+  "options": [
+   "DFS",
+   "Dijkstra's algorithm",
+   "Kruskal's algorithm",
+   "Topological sort"
+  ],
+  "correct_index": 1,
+  "explanation": "Dijkstra fails with negative weights.",
+  "source": "seed"
+ },
+ {
+  "id": "seed-algorithms-hard-6",
+  "skill": "Algorithms",
+  "difficulty": "hard",
+  "question": "What is the worst-case time complexity of quicksort?",
+  "options": [
+   "O(n log n)",
+   "O(n^2)",
+   "O(n)",
+   "O(log n)"
+  ],
+  "correct_index": 1,
+  "explanation": "Bad pivots (e.g. sorted input) cause it.",
+  "source": "seed"
+ }
+]

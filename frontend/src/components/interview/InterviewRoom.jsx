@@ -2,6 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Mic, MicOff, Send, Volume2, Loader2, AlertCircle } from 'lucide-react';
 import { INTERVIEWER, INTERVIEW_STAGES } from './interviewer';
+import AiDisclaimer from '../dashboard/student/skillAssessment/AiDisclaimer';
 
 function initials(name = '') {
   return name.split(' ').filter(Boolean).map((n) => n[0]).join('').slice(0, 2).toUpperCase() || 'You';
@@ -94,6 +95,35 @@ function AriaBubble({ text, question: q, highlight }) {
   );
 }
 
+const STAR_NAMES = { S: 'situation', T: 'task', A: 'action', R: 'result' };
+
+/** What the Answer Agent picked up from an answer (NLP, no AI tokens). */
+function HeardChips({ heard }) {
+  if (!heard) return null;
+  if (heard.intent === 'repeat' || heard.intent === 'clarify') {
+    return (
+      <p data-testid="answer-heard" className="text-[10px] text-subtext text-right pr-11">
+        {heard.intent === 'repeat' ? 'Asked to repeat: not scored' : 'Asked what the question means: not scored'}
+      </p>
+    );
+  }
+  const parts = [
+    ...(heard.tech || []).slice(0, 4),
+    ...(heard.numbers || []).slice(0, 3),
+    ...(heard.ownership === 'I' && heard.actions?.length ? [`you ${heard.actions.slice(0, 2).join(', ')}`] : []),
+    ...(heard.star ? [heard.star.split('').map((k) => STAR_NAMES[k]).join(' + ')] : []),
+  ];
+  if (!parts.length) return null;
+  return (
+    <div data-testid="answer-heard" className="flex flex-wrap justify-end items-center gap-1 pr-11">
+      <span className="text-[10px] text-subtext">Picked up:</span>
+      {parts.map((p) => (
+        <span key={p} className="text-[10px] font-bold px-1.5 py-0.5 rounded-md border border-blue-500/25 bg-blue-500/10 text-blue-600 dark:text-blue-300">{p}</span>
+      ))}
+    </div>
+  );
+}
+
 function CandidateBubble({ text, name }) {
   return (
     <div className="flex gap-3 justify-end">
@@ -115,6 +145,7 @@ function CandidateBubble({ text, name }) {
 export default function InterviewRoom({
   acknowledgement = '',
   question,
+  groundedOn = '',
   stageId = 'intro',
   turn,
   total,
@@ -161,8 +192,9 @@ export default function InterviewRoom({
       </div>
 
       <div className="lg:col-span-3 flex flex-col rounded-3xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0E1220] shadow-sm min-h-[420px]">
-        <div className="px-4 sm:px-5 py-3 border-b border-slate-200 dark:border-white/10 text-xs font-bold text-heading">
-          Interview transcript
+        <div className="px-4 sm:px-5 py-3 border-b border-slate-200 dark:border-white/10 space-y-1">
+          <p className="text-xs font-bold text-heading">Interview transcript</p>
+          <AiDisclaimer kind="interview" />
         </div>
 
         <div className="flex-1 overflow-y-auto max-h-[52vh] px-4 sm:px-5 py-4 space-y-4">
@@ -170,12 +202,18 @@ export default function InterviewRoom({
             <React.Fragment key={i}>
               <AriaBubble text={[h.acknowledgement, h.question].filter(Boolean).join(' ')} />
               <CandidateBubble text={h.answer} name={candidateName} />
+              <HeardChips heard={h.heard} />
             </React.Fragment>
           ))}
           <AnimatePresence mode="wait">
             {spoken && (
               <motion.div key={spoken} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
                 <AriaBubble text={acknowledgement} question={question} highlight />
+                {groundedOn && question && (
+                  <p data-testid="question-grounding" className="mt-1.5 ml-11 inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-md border border-blue-500/30 bg-blue-500/10 text-blue-600 dark:text-blue-300">
+                    Based on your resume: {groundedOn}
+                  </p>
+                )}
               </motion.div>
             )}
           </AnimatePresence>

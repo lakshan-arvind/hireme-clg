@@ -17,6 +17,7 @@ import {
 } from '../../../services/skillAnalysisService';
 import { saveReportToLocalProfile } from '../../../services/skillProfileService';
 import AssessmentReportView from './skillAssessment/AssessmentReportView';
+import ResumeProfileCard from './skillAssessment/ResumeProfileCard';
 import {
   JourneyStepper,
   IntroHero,
@@ -26,7 +27,7 @@ import {
   CodingStudio,
   InterviewStudio,
 } from './skillAssessment/AssessmentFlowUI';
-import useProctoring, { enterFullscreen } from './skillAssessment/proctoring/useProctoring';
+import useProctoring from './skillAssessment/proctoring/useProctoring';
 import useInterviewerVoice from '../../interview/useInterviewerVoice';
 import {
   ProctorGate,
@@ -35,6 +36,8 @@ import {
   ProctorTerminated,
 } from './skillAssessment/proctoring/ProctorUI';
 import { SOFT_UI } from '../../../styles/designMode';
+
+const INVALID_DOCUMENT = 'Invalid document, try again to upload the resume.';
 
 const DEFAULT_PRESETS = [
   'Artificial Intelligence / ML',
@@ -51,6 +54,8 @@ export default function SkillAssessment({ setCurrentPage }) {
   const [selectedInterests, setSelectedInterests] = useState([]);
   const [customInterest, setCustomInterest] = useState('');
   const [resumeSkills, setResumeSkills] = useState([]);
+  const [resumeProfile, setResumeProfile] = useState(null);
+  const [focusSkills, setFocusSkills] = useState([]);
   const [assessment, setAssessment] = useState(null);
   const [mcqAnswers, setMcqAnswers] = useState({});
   const [codingAnswers, setCodingAnswers] = useState({});
@@ -61,7 +66,11 @@ export default function SkillAssessment({ setCurrentPage }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [resumeError, setResumeError] = useState('');
-  const proctor = useProctoring();
+  const proctor = useProctoring({
+    round: step,
+    context: 'skill',
+    assessmentId: sessionId,
+  });
   const voice = useInterviewerVoice({ onTranscript: setAnswerDraft });
   const { speak } = voice;
 
@@ -72,8 +81,7 @@ export default function SkillAssessment({ setCurrentPage }) {
   }, []);
 
   const startJourney = async () => {
-    // Must run inside the click handler so the browser allows full screen.
-    enterFullscreen();
+    // Full screen starts with the test itself (proctor.begin on "Begin test"), not here.
     setLoading(true);
     setError('');
     try {
@@ -112,42 +120,43 @@ export default function SkillAssessment({ setCurrentPage }) {
     }
   };
 
+  // The Resume Agent verifies the file and extracts it; the student reviews it before the test is built.
   const onResumeUpload = async (file) => {
     const err = validateFile(file, { allowedTypes: ['pdf', 'doc', 'docx'] });
     if (err) {
-      setResumeError(err);
+      setResumeError(err.startsWith('Supported file types') ? INVALID_DOCUMENT : err);
       return;
     }
+    await runResumeAgent(() => uploadSessionResume(sessionId, file));
+  };
+
+  const skipWithExistingResume = () => runResumeAgent(() => useExistingResume(sessionId));
+
+  const runResumeAgent = async (request) => {
     setLoading(true);
     setError('');
     setResumeError('');
-    let uploaded = false;
+    setResumeProfile(null);
     try {
-      const res = await uploadSessionResume(sessionId, file);
-      uploaded = true;
+      const res = await request();
       setResumeSkills(res.parsed_skills || []);
-      await buildAssessment();
+      setResumeProfile(res.resume_profile || null);
+      setFocusSkills(res.focus_skills || []);
+      if (!res.resume_profile) await buildAssessment();
     } catch (ex) {
-      if (uploaded) setError(ex.message);
-      else setResumeError(ex.message || 'Could not process this file. Please upload your correct resume.');
+      setResumeError(ex.message || INVALID_DOCUMENT);
     } finally {
       setLoading(false);
     }
   };
 
-  const skipWithExistingResume = async () => {
+  const continueFromResume = async () => {
     setLoading(true);
     setError('');
-    setResumeError('');
-    let loaded = false;
     try {
-      const res = await useExistingResume(sessionId);
-      loaded = true;
-      setResumeSkills(res.parsed_skills || []);
       await buildAssessment();
     } catch (ex) {
-      if (loaded) setError(ex.message);
-      else setResumeError(ex.message);
+      setError(ex.message);
     } finally {
       setLoading(false);
     }
@@ -209,6 +218,7 @@ export default function SkillAssessment({ setCurrentPage }) {
       const iv = res.interview;
       setInterviewHistory((prev) => [...prev, {
         acknowledgement: interview?.acknowledgement, question: interview?.question, answer: answerDraft.trim(),
+        heard: iv.heard,
       }]);
       if (iv.completed) {
         speak(iv.tts_text);
@@ -291,7 +301,19 @@ export default function SkillAssessment({ setCurrentPage }) {
         </div>
       )}
 
-      {step === 'resume' && (
+      {step === 'resume' && resumeProfile && (
+        <div className="glass-card p-6 md:p-8 rounded-3xl border border-slate-200 dark:border-white/10">
+          <ResumeProfileCard
+            profile={resumeProfile}
+            focusSkills={focusSkills}
+            onContinue={continueFromResume}
+            onReupload={() => { setResumeProfile(null); setResumeSkills([]); }}
+            loading={loading}
+          />
+        </div>
+      )}
+
+      {step === 'resume' && !resumeProfile && (
         <div className="glass-card p-6 md:p-8 rounded-3xl border border-slate-200 dark:border-white/10">
           <ResumeDropzone
             onUpload={onResumeUpload}
@@ -335,6 +357,7 @@ export default function SkillAssessment({ setCurrentPage }) {
         <InterviewStudio
           acknowledgement={interview.acknowledgement}
           question={interview.question}
+          groundedOn={interview.grounded_on}
           stageId={interview.stage}
           turn={interview.turn}
           total={interview.total_turns}

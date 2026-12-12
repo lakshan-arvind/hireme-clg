@@ -396,7 +396,11 @@ def validate_resume_text(text: str) -> dict[str, Any]:
 def parse_resume(content: bytes, filename: str, target_role: str = "Software Engineer") -> dict[str, Any]:
     text = extract_text_from_bytes(content, filename)
     validation = validate_resume_text(text)
+    return build_analysis(text, validation, target_role)
 
+
+def build_analysis(text: str, validation: dict[str, Any], target_role: str = "Software Engineer") -> dict[str, Any]:
+    """ATS-style analysis of resume text that has already been validated."""
     skills = _find_skills(text)
     ats = _calculate_ats_score(text, skills)
 

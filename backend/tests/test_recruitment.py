@@ -53,17 +53,22 @@ def _auth(token: str) -> dict:
     return {"Authorization": f"Bearer {token}"}
 
 
-SOLUTIONS = {
-    "code_1": (
-        "def two_sum(nums, target):\n"
-        "    seen = {}\n"
-        "    for i, n in enumerate(nums):\n"
-        "        if target - n in seen:\n"
-        "            return [seen[target - n], i]\n"
-        "        seen[n] = i\n"
-    ),
-    "code_2": "def is_palindrome(s):\n    return s == s[::-1]\n",
-}
+def _coding_answers(client, app_id: str) -> dict:
+    """Problems are chosen per student now; answer each with its reference solution."""
+    from test_coding_agent import REFERENCE
+    return {c["id"]: REFERENCE[c["runner_id"]] for c in _stored_assessment(app_id)["coding"]}
+
+
+def _stored_assessment(app_id: str) -> dict:
+    import asyncio
+    from app.database import get_database
+    from app.routers.applications import _app_id_filter
+
+    async def load():
+        database = await get_database()
+        return await database.applications.find_one(_app_id_filter(app_id))
+
+    return asyncio.run(load())["assessment"]
 
 
 def _answer_key(client, app_id: str) -> dict:
@@ -243,7 +248,7 @@ class TestFullRecruitmentFlow:
         assert all("hidden_tests" not in q for q in assessment.get("coding", []))
 
         mcq_answers = _answer_key(client, app_id)
-        coding_answers = {q["id"]: SOLUTIONS[q["id"]] for q in assessment.get("coding", [])}
+        coding_answers = _coding_answers(client, app_id)
         interview_answers = {
             q["id"]: "I built a project using Python and React with FastAPI backend serving ML models."
             for q in assessment.get("interview", [])
@@ -323,7 +328,7 @@ class TestCompanyPipelineUpdate:
             headers=_auth(student_token),
             json={
                 "mcq": _answer_key(client, app_id),
-                "coding": {q["id"]: SOLUTIONS[q["id"]] for q in gen.get("coding", [])},
+                "coding": _coding_answers(client, app_id),
                 "interview": {q["id"]: "Detailed project experience answer" for q in gen.get("interview", [])},
             },
         )
@@ -393,7 +398,7 @@ class TestJobAssessmentStudio:
         coding = client.post(
             f"/api/v1/applications/{app_id}/assessment/submit/coding",
             headers=_auth(student_token),
-            json={"answers": {c["id"]: SOLUTIONS[c["id"]] for c in assessment["coding"]}},
+            json={"answers": _coding_answers(client, app_id)},
         )
         assert coding.status_code == 200
         turn = coding.json()["interview"]

@@ -90,17 +90,21 @@ async function applyAndEnterStudio(page, title, prefix) {
   const studio = page.getByTestId('job-assessment-studio');
   await expect(studio).toBeVisible();
   await page.getByRole('button', { name: /Enter the studio/i }).click({ timeout: 60_000 });
-  expect(await page.evaluate(() => window.__proctorTest.fullscreenRequests)).toBeGreaterThan(0);
+  // Full screen waits for "Begin test" (the quiz), not the studio entrance.
+  expect(await page.evaluate(() => window.__proctorTest.fullscreenRequests)).toBe(0);
 
   await expect(page.getByTestId('proctor-gate')).toBeVisible();
   const begin = page.getByRole('button', { name: /Begin test/i });
   await expect(begin).toBeDisabled();
+  await page.getByRole('checkbox', { name: /I have read how this test is monitored/i }).check();
+  await page.getByRole('button', { name: /Agree and continue/i }).click();
   await page.getByRole('button', { name: /Allow camera & mic/i }).click();
   await page.getByRole('button', { name: /Share screen/i }).click();
   await expect(begin).toBeEnabled();
   await shot(page, `${prefix}-03-proctor-permissions`);
   await begin.click();
   await expect(page.getByTestId('proctor-hud')).toBeVisible();
+  expect(await page.evaluate(() => window.__proctorTest.fullscreenRequests)).toBeGreaterThan(0);
 }
 
 async function answerQuiz(page) {

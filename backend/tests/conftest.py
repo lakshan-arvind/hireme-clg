@@ -12,3 +12,12 @@ def _offline_store(monkeypatch):
     monkeypatch.setattr(settings, "SEED_DEMO_USERS", True)
     db.use_local = True
     yield
+
+
+@pytest.fixture(autouse=True)
+def _no_real_llm(monkeypatch):
+    """Never call the real LLM from tests: no token spend, no network, deterministic results.
+
+    Tests that exercise LLM paths fake the call and switch this back on themselves.
+    """
+    monkeypatch.setattr("app.services.llm_service.is_llm_configured", lambda: False)

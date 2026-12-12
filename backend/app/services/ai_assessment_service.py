@@ -158,6 +158,8 @@ def _score_mcq(questions: list, answers: dict) -> tuple:
             "correct": is_correct,
             "your_answer": ans,
             "correct_answer": q["correct_index"],
+            "skill": q.get("skill", ""),
+            "difficulty": q.get("difficulty", ""),
         })
     score = round((correct / total) * 100) if total else 0
     return score, details
@@ -271,7 +273,7 @@ async def generate_ai_learning_summary(report: dict, job_title: str, student_nam
         "(4) how gaps affect this role, (5) a simple weekly study plan. "
         "Use bullet lines where helpful. No markdown headers."
     )
-    llm_text = await call_llm(prompt)
+    llm_text = await call_llm(prompt, purpose="report.learning_summary")
     if llm_text:
         return llm_text
     strengths = "; ".join(report.get("strengths") or [])
@@ -290,7 +292,7 @@ async def generate_ai_performance_narrative(report: dict, job_title: str, studen
         f"Strengths: {', '.join(report['strengths'])}. "
         f"Areas to improve: {', '.join(report['improvements'])}."
     )
-    llm_text = await call_llm(prompt)
+    llm_text = await call_llm(prompt, purpose="report.performance_narrative")
     return llm_text or report["performance_summary"]
 
 
@@ -309,7 +311,7 @@ async def generate_llm_skill_gap_analysis(
         "weak_skills (array), strong_skills (array), recommendation (string)."
     )
     from app.services.llm_service import call_llm_json
-    return await call_llm_json(prompt)
+    return await call_llm_json(prompt, purpose="skill_gap")
 
 
 async def generate_llm_interview_question(
@@ -323,7 +325,7 @@ async def generate_llm_interview_question(
     )
     if previous_question:
         prompt += f"\nPrevious question was: {previous_question}\nAsk a different follow-up."
-    return await call_llm(prompt)
+    return await call_llm(prompt, purpose="interview.question_legacy")
 
 
 async def evaluate_llm_interview_response(question: str, response_text: str) -> Optional[dict]:
@@ -334,7 +336,7 @@ async def evaluate_llm_interview_response(question: str, response_text: str) -> 
         "overall_score (0-100), strengths (array), improvements (array), next_question (string)."
     )
     from app.services.llm_service import call_llm_json
-    return await call_llm_json(prompt)
+    return await call_llm_json(prompt, purpose="interview.score")
 
 
 async def generate_llm_career_guidance(skills: List[str], degree: str = "") -> Optional[dict]:
@@ -345,7 +347,7 @@ async def generate_llm_career_guidance(skills: List[str], degree: str = "") -> O
         "{{ role, demand, avg_salary, key_skills }}] }}"
     )
     from app.services.llm_service import call_llm_json
-    return await call_llm_json(prompt)
+    return await call_llm_json(prompt, purpose="career_guidance")
 
 
 async def enhance_resume_analysis_with_llm(
@@ -360,4 +362,4 @@ async def enhance_resume_analysis_with_llm(
         f"Missing skills: {rule_based.get('missing_skills', [])}.\n"
         f"Resume excerpt:\n{excerpt}"
     )
-    return await call_llm(prompt)
+    return await call_llm(prompt, purpose="resume.enhance")

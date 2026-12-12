@@ -1,0 +1,32 @@
+<!doctype html><html><body>
+<script src="/nm/@tensorflow/tfjs/dist/tf.min.js"></script><script src="/nm/@tensorflow-models/coco-ssd/dist/coco-ssd.min.js"></script>
+<script type="module">
+import { FilesetResolver, ObjectDetector } from '/nm/@mediapipe/tasks-vision/vision_bundle.mjs';
+const set = await (await fetch('/data/set.json')).json();
+const ids = [...set.phone.map(i => [i, 1]), ...set.no_phone.map(i => [i, 0])];
+const load = (src) => new Promise((ok, bad) => { const im = new Image(); im.onload = () => ok(im); im.onerror = bad; im.src = src; });
+const images = [];
+for (const [id, label] of ids) images.push({ id, label, img: await load(`/data/img/${id}.jpg`) });
+const out = {};
+for (const base of ['lite_mobilenet_v2', 'mobilenet_v2']) {
+  const m = await cocoSsd.load({ base });
+  const t0 = performance.now();
+  out[`coco-ssd ${base}`] = [];
+  for (const x of images) {
+    const p = await m.detect(x.img, 20, 0.05);
+    out[`coco-ssd ${base}`].push(Math.max(0, ...p.filter(d => d.class === 'cell phone').map(d => d.score)));
+  }
+  out[`coco-ssd ${base} ms`] = (performance.now() - t0) / images.length;
+}
+const vision = await FilesetResolver.forVisionTasks('/public/mediapipe');
+for (const name of ['efficientdet_lite0', 'efficientdet_lite2']) {
+  const d = await ObjectDetector.createFromOptions(vision, { baseOptions: { modelAssetPath: `/public/models/${name}.tflite`, delegate: 'CPU' },
+    scoreThreshold: 0.05, maxResults: 25, runningMode: 'IMAGE' });
+  const t0 = performance.now();
+  out[name] = images.map(x => Math.max(0, ...d.detect(x.img).detections.flatMap(r => r.categories)
+    .filter(c => c.categoryName === 'cell phone').map(c => c.score)));
+  out[`${name} ms`] = (performance.now() - t0) / images.length;
+}
+out.labels = images.map(x => x.label);
+window.__result = out;
+</script></body></html>

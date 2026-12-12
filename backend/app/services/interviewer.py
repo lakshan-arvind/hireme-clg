@@ -9,7 +9,9 @@ picks up skills and details from the answer so the conversation still adapts.
 import re
 from typing import Any, Dict, List, Optional
 
-from app.services.llm_service import call_llm_json
+import asyncio
+
+from app.agents import answer_agent, interview_agent
 
 INTERVIEWER = {
     "name": "Aria Mitchell",
@@ -103,22 +105,6 @@ def _rule_based_question(stage: str, answer: str, skills: List[str], role: str, 
     return f"Finally, why are you interested in this {target}, and where do you see yourself growing in the next two years?"
 
 
-async def _llm_turn(stage: str, history: List[dict], answer: str, role: str, company: str, skills: List[str]) -> Optional[dict]:
-    convo = "\n".join(f"Q: {t.get('question','')}\nA: {t.get('answer','')}" for t in history[-4:])
-    result = await call_llm_json(
-        f"You are {INTERVIEWER['name']}, a warm but rigorous human interviewer for a {role} role"
-        f"{' at ' + company if company else ''}. Candidate skills: {', '.join(skills[:6])}.\n"
-        f"Conversation so far:\n{convo}\nLatest answer: {answer}\n\n"
-        f"Next stage of the interview: {stage} ({next(s['label'] for s in STAGES if s['id'] == stage)}).\n"
-        "Return JSON {\"acknowledgement\": one short natural sentence reacting specifically to the latest answer, "
-        "\"question\": one interview question for the next stage that builds on what the candidate said}. "
-        "Sound like a real person, not a quiz."
-    )
-    if result and result.get("question"):
-        return {"acknowledgement": str(result.get("acknowledgement") or ""), "question": str(result["question"])}
-    return None
-
-
 def score_answer(question: str, answer: str) -> Dict[str, Any]:
     """Heuristic score used when no LLM is configured: length, specifics, structure."""
     words = len(answer.split())
@@ -141,6 +127,18 @@ def score_answer(question: str, answer: str) -> Dict[str, Any]:
     return {"overall_score": score, "strengths": strengths, "improvements": improvements}
 
 
+MAX_CLARIFICATIONS = 2  # per question; after that the message is treated as the answer
+
+
+def _memory(transcript: List[dict]) -> Dict[str, list]:
+    """What the candidate has said so far, rebuilt from the stored digests (no LLM)."""
+    memory: Dict[str, list] = {}
+    for t in transcript:
+        if t.get("digest") and t.get("answer"):
+            memory = answer_agent.update_memory(memory, t["answer"], t["digest"])
+    return memory
+
+
 async def next_turn(
     transcript: List[dict],
     answer: str,
@@ -149,10 +147,17 @@ async def next_turn(
     role: str,
     company: str = "",
     skills: Optional[List[str]] = None,
-    evaluate=None,
+    grounding: Optional[Dict[str, dict]] = None,
 ) -> Dict[str, Any]:
-    """Advance the interview. Mutates ``transcript`` and returns the turn payload for the client."""
+    """Advance the interview. Mutates ``transcript`` and returns the turn payload for the client.
+
+    The Answer Analysis Agent reads every message first (NLP, no tokens). Conversational moves are
+    handled like a person would: "can you repeat that?" repeats the question (no LLM), "what do you
+    mean?" gets a simpler version (one small call); neither counts as an answer. Real answers reach
+    the LLM only as a compact digest, in one call that scores them and continues the conversation.
+    """
     skills = skills or []
+    grounding = grounding or {}
 
     if not transcript:
         intro = opening_line(candidate_name, role, company)
@@ -163,33 +168,96 @@ async def next_turn(
     if not answer:
         return _payload(transcript, "", current.get("question", ""), completed=False)
 
-    evaluation = await evaluate(current.get("question", ""), answer) if evaluate else None
-    if not evaluation:
-        evaluation = score_answer(current.get("question", ""), answer)
+    question = current.get("question", "")
+    digest = await asyncio.to_thread(answer_agent.analyse, question, answer, skills)
+    clarifications = current.setdefault("clarifications", [])
+
+    # ---- conversational moves: not an answer, the same question stays open
+    if digest["intent"] in ("repeat", "clarify") and len(clarifications) < MAX_CLARIFICATIONS:
+        current["answer"] = ""
+        if digest["intent"] == "repeat":
+            reply, new_question = "Of course, here it is again.", question
+        else:
+            stage_grounding = grounding.get(current.get("stage"))
+            result = await interview_agent.clarify(question=question, asked=digest.get("asked", answer),
+                                                   grounding=stage_grounding)
+            reply, new_question = ((result["reply"], result["question"]) if result else
+                                   ("Let me put it another way.", _simpler(current.get("stage", ""), question)))
+        clarifications.append({"asked": answer[:300], "intent": digest["intent"], "reply": reply})
+        current["question"] = new_question
+        payload = _payload(transcript, reply, new_question, completed=False)
+        payload.update({"kind": digest["intent"], "heard": {"intent": digest["intent"]}})
+        return payload
+
+    answered = sum(1 for t in transcript if t.get("score") is not None) + 1
+    finished = answered >= TOTAL_TURNS
+    next_stage = None if finished else STAGES[answered]
+    memory = _memory(transcript)
+
+    result = None
+    if len(answer.split()) >= interview_agent.MIN_WORDS or digest["intent"] in ("dont_know", "skip"):
+        if finished:
+            result = await interview_agent.judge_final(role=role, company=company, question=question,
+                                                       digest=digest, memory=memory)
+        else:
+            result = await interview_agent.judge_and_ask(
+                role=role, company=company, question=question, digest=digest,
+                next_stage=next_stage["id"], next_stage_label=next_stage["label"],
+                grounding=grounding.get(next_stage["id"]),
+                asked=[t.get("question", "") for t in transcript], memory=memory,
+            )
+
+    evidence = answer_agent.evidence_score(digest)
+    nlp_good, nlp_bad = answer_agent.feedback(digest)
+    score = interview_agent.blend(result["score"] if result else None, evidence)
     current.update({
         "answer": answer,
-        "score": int(evaluation.get("overall_score", 70)),
-        "strengths": evaluation.get("strengths", []),
-        "improvements": evaluation.get("improvements", []),
+        "score": interview_agent.cap_for_length(score, answer),
+        "strengths": ([result["strength"]] if result and result.get("strength") else []) or nlp_good,
+        "improvements": ([result["improvement"]] if result and result.get("improvement") else []) or nlp_bad,
+        "scored_by": "ai+nlp" if result else "nlp",
+        "digest": digest,
     })
 
-    answered = sum(1 for t in transcript if t.get("score") is not None)
-    if answered >= TOTAL_TURNS:
+    if finished:
         closing = (
             f"Thank you, {first_name(candidate_name)} — that brings us to the end of the interview. "
             "I enjoyed our conversation. I'm putting your performance report together now."
         )
-        return _payload(transcript, closing, "", completed=True, last_score=current["score"])
+        payload = _payload(transcript, closing, "", completed=True, last_score=current["score"])
+        payload["heard"] = answer_agent.view(digest)
+        return payload
 
-    stage = STAGES[answered]["id"]
-    turn = await _llm_turn(stage, transcript, answer, role, company, skills)
-    if not turn:
-        turn = {
-            "acknowledgement": _acknowledge(answer, candidate_name),
-            "question": _rule_based_question(stage, answer, skills, role, company),
-        }
-    transcript.append({"stage": stage, "question": turn["question"], "answer": "", "score": None})
-    return _payload(transcript, turn["acknowledgement"], turn["question"], completed=False, last_score=current["score"])
+    stage = next_stage["id"]
+    stage_grounding = grounding.get(stage)
+    if result:
+        acknowledgement, next_question = result.get("ack") or _acknowledge(answer, candidate_name), result["question"]
+    else:
+        acknowledgement = ("No problem, let's move on." if digest["intent"] in ("dont_know", "skip")
+                           else _acknowledge(answer, candidate_name))
+        # Ask about the resume item when there is one; otherwise follow what the candidate just said.
+        next_question = (interview_agent.grounded_question(stage, stage_grounding, role)
+                         or _rule_based_question(stage, answer, skills, role, company))
+    transcript.append({
+        "stage": stage, "question": next_question, "answer": "", "score": None,
+        **({"grounded_on": stage_grounding["evidence"]} if stage_grounding else {}),
+    })
+    payload = _payload(transcript, acknowledgement, next_question, completed=False, last_score=current["score"])
+    payload["heard"] = answer_agent.view(digest)
+    return payload
+
+
+_SIMPLER = {
+    "intro": "In a few sentences: what are you studying or working on, and what do you like building?",
+    "background": "Pick one project you worked on. What was it for, and which part did you build yourself?",
+    "technical": "Think of something you built that broke or ran slowly. How did you find the problem, and how did you fix it?",
+    "behavioral": "Tell me about one time something went wrong in a team or project, and what you did about it.",
+    "closing": "Why does this role interest you, and what would you like to learn in it?",
+}
+
+
+def _simpler(stage: str, question: str) -> str:
+    return _SIMPLER.get(stage, question)
 
 
 def _payload(transcript: List[dict], acknowledgement: str, question: str, *, completed: bool, last_score=None) -> Dict[str, Any]:
@@ -206,6 +274,8 @@ def _payload(transcript: List[dict], acknowledgement: str, question: str, *, com
         "turn": min(answered + (0 if completed else 1), TOTAL_TURNS),
         "total_turns": TOTAL_TURNS,
         "completed": completed,
+        "grounded_on": (transcript[-1].get("grounded_on", "") if transcript and not completed else ""),
+        "kind": "question",
     }
     if last_score is not None:
         payload["last_score"] = last_score

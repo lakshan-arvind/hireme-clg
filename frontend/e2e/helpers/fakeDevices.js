@@ -10,6 +10,9 @@ export async function installFakeDevices(page) {
       denyScreen: false,
       displaySurface: 'monitor',
       phoneInView: false,
+      face: { faces: 1, yaw: 0, pitch: 0 },
+      speaking: false,
+      descriptor: Array.from({ length: 128 }, () => 0.1),
       fullscreenRequests: 0,
       streams: [],
     };
@@ -67,6 +70,9 @@ export async function installFakeDevices(page) {
     };
 
     window.__hiremeProctorDetector = async () => ctl.phoneInView;
+    window.__hiremeFaceDetector = async () => ctl.face;
+    window.__hiremeVoiceDetector = async () => ctl.speaking;
+    window.__hiremeIdentityDetector = async () => ctl.descriptor;
     if (window.speechSynthesis) window.speechSynthesis.speak = () => {};
   });
 }

@@ -8,15 +8,16 @@ from typing import Any, Dict, List, Optional
 from app.services.ai_assessment_service import (
     evaluate_assessment,
     generate_assessment,
-    evaluate_llm_interview_response,
 )
 from app.services.coding_sandbox import evaluate_coding_submission
+from app.agents.interview_agent import build_grounding
+from app.services.proctoring_policy import integrity
+from app.services.llm_usage import usage_report
 from app.services.evaluation_service import build_detailed_report, compute_weighted_score
 from app.services.ranking_service import classify_opportunities_by_assessment
 from app.config import settings
 from app.services.skill_profile_service import enrich_report_with_learning, sync_profile_from_report
 from app.services.skills_graph import suggest_learning_path
-from app.services.llm_service import call_llm_json
 from app.services import interviewer
 
 
@@ -61,6 +62,8 @@ def strip_hidden_assessment(assessment: dict) -> dict:
         item.pop("runner_id", None)
     for item in pub.get("mcq", []):
         item.pop("correct_index", None)
+        item.pop("explanation", None)  # would give the answer away
+        item.pop("bank_id", None)
     return pub
 
 
@@ -87,64 +90,36 @@ def _derive_skills(interests: List[str], resume_skills: List[str]) -> List[str]:
     return skills[:12] or ["Python", "Problem Solving", "Communication"]
 
 
-# Problems the Python sandbox has hidden tests for (see coding_sandbox._hidden_tests_for).
-SANDBOX_CODING_PROBLEMS = [
-    {
-        "id": "code_1",
-        "question": "Write a function `two_sum(nums, target)` that returns indices of two numbers adding to target.",
-        "hint": "Use a hash map to store seen values.",
-        "test_cases": [{"input": "[2,7,11,15], 9", "expected": "[0,1]"}],
-        "starter_code": (
-            "def two_sum(nums, target):\n"
-            "    # Return indices of two numbers that add up to target\n"
-            "    pass\n"
-        ),
-    },
-    {
-        "id": "code_2",
-        "question": "Implement `is_palindrome(s)` returning True if string reads same forwards and backwards.",
-        "hint": "Compare characters from both ends.",
-        "test_cases": [{"input": "'racecar'", "expected": "True"}],
-        "starter_code": (
-            "def is_palindrome(s):\n"
-            "    # Return True if s is a palindrome\n"
-            "    pass\n"
-        ),
-    },
-]
+async def _assemble_assessment(skills: List[str], role: str, context: str,
+                               focus: Optional[List[dict]] = None, profile: Optional[dict] = None) -> dict:
+    """Shared studio format for the skill and job studios.
 
+    Quiz: Question Agent (bank first, one LLM call only for gaps). Coding: Coding Agent (level-matched
+    problems from the bank, graded by the sandbox). Interview seeds come from generate_assessment.
+    """
+    from app.agents.coding_agent import select_problems
+    from app.agents.question_agent import build_quiz
+    from app.database import get_database
 
-async def _assemble_assessment(skills: List[str], role: str, context: str) -> dict:
-    """Shared studio format: bank + LLM MCQs, sandbox-graded coding, adaptive interview seeds."""
     base = generate_assessment(skills, role, job_description=context)
+    focus = focus or [{"skill": s, "level": "Intermediate"} for s in skills]
 
-    llm = await call_llm_json(
-        "Generate 3 multiple-choice technical questions as JSON: "
-        '{"questions":[{"id":"llm_mcq_1","question":"","options":["","","",""],"correct_index":0,"skill":""}]} '
-        f"Focus skills: {', '.join(skills[:4])}. Context: {context[:400]}."
-    )
-    if llm and llm.get("questions"):
-        for q in llm["questions"][:3]:
-            q.setdefault("id", f"llm_{random.randint(1000,9999)}")
-            base["mcq"].append(q)
-
-    base["coding"] = []
-    for item in SANDBOX_CODING_PROBLEMS:
-        problem = copy.deepcopy(item)
-        problem["runner_id"] = problem["id"]
-        problem["language"] = "python"
-        problem["skill"] = skills[0] if skills else "Python"
-        base["coding"].append(problem)
+    quiz = await build_quiz(await get_database(), focus)
+    base["mcq"] = quiz["questions"]
+    base["quiz_stats"] = quiz["stats"]
+    base["coding"] = select_problems(focus, profile)
 
     base["focus_skills"] = skills
     base["total_questions"] = len(base.get("mcq", [])) + len(base.get("coding", [])) + 3
     return base
 
 
-async def build_personalized_assessment(interests: List[str], resume_skills: List[str]) -> dict:
+async def build_personalized_assessment(interests: List[str], resume_skills: List[str],
+                                        focus: Optional[List[dict]] = None,
+                                        profile: Optional[dict] = None) -> dict:
     skills = _derive_skills(interests, resume_skills)
     role = interests[0] if interests else "Software Engineer"
-    return await _assemble_assessment(skills, role, "Interests: " + ", ".join(interests))
+    return await _assemble_assessment(skills, role, "Interests: " + ", ".join(interests), focus, profile)
 
 
 async def build_job_assessment(job: dict, resume_skills: List[str]) -> dict:
@@ -154,6 +129,7 @@ async def build_job_assessment(job: dict, resume_skills: List[str]) -> dict:
     skills = list(dict.fromkeys(required + [s for s in resume_skills if s]))[:12] or ["Python", "Problem Solving"]
     role = job.get("title") or "Software Engineer"
     context = f"Role: {role}. {job.get('description', '')}"
+    # No resume-agent levels in the job flow yet: the job's skills are tested at medium difficulty.
     return await _assemble_assessment(skills, role, context)
 
 
@@ -170,6 +146,7 @@ async def score_coding_section(assessment: dict, coding_answers: dict) -> tuple:
         details.append(
             {
                 "id": qid,
+                "title": q.get("title", ""),
                 "question": q.get("question", ""),
                 "score": result["score"],
                 "feedback": result["feedback"],
@@ -194,6 +171,11 @@ def _interview_from_transcript(transcript: list) -> tuple:
                     "question": turn.get("question", ""),
                     "answer": turn.get("answer", ""),
                     "score": turn["score"],
+                    "stage_label": next((st["label"] for st in interviewer.STAGES if st["id"] == turn.get("stage")), ""),
+                    "strengths": turn.get("strengths", []),
+                    "improvements": turn.get("improvements", []),
+                    "scored_by": turn.get("scored_by", ""),
+                    "grounded_on": turn.get("grounded_on", ""),
                     "feedback": ", ".join(turn.get("strengths", [])[:1]) or "Review response depth",
                 }
             )
@@ -261,7 +243,8 @@ async def next_interview_turn(session: dict, answer_text: str = "") -> Dict[str,
         role=session.get("job_title") or (interests[0] if interests else "Software Engineer"),
         company=session.get("company_name", ""),
         skills=assessment.get("focus_skills") or session.get("resume_skills") or [],
-        evaluate=evaluate_llm_interview_response,
+        grounding=build_grounding(session.get("resume_profile") or session.get("profile"), session.get("focus_skills"),
+                                  assessment.get("focus_skills") or session.get("resume_skills")),
     )
     session["interview_transcript"] = transcript
     session["interview_index"] = sum(1 for t in transcript if t.get("score") is not None) + (0 if turn["completed"] else 1)
@@ -324,6 +307,8 @@ async def finalize_session(session: dict, jobs: List[dict]) -> dict:
     )
     report["learning_path"] = learning_path
     report["verified_skills"] = skills
+    report["integrity"] = integrity(session.get("proctoring"))
+    report["ai_usage"] = usage_report(session.get("llm_usage"), assessment.get("quiz_stats"))
     report = enrich_report_with_learning(report, session, settings.ELIGIBILITY_THRESHOLD)
     await sync_profile_from_report(session.get("student_id", ""), report, str(session.get("_id", "")))
     return report

@@ -236,10 +236,7 @@ export function ResumeDropzone({ onUpload, onExisting, loading, skills, error })
       {error && (
         <div role="alert" className="flex items-start gap-2 p-4 rounded-2xl border border-red-500/30 bg-red-500/10">
           <AlertTriangle className="w-4 h-4 text-red-400 flex-shrink-0 mt-0.5" />
-          <div className="space-y-1">
-            <p className="text-sm font-bold text-red-400">Resume not accepted</p>
-            <p className="text-xs text-subtext">{error}</p>
-          </div>
+          <p className="text-sm font-bold text-red-400">{error}</p>
         </div>
       )}
       <button type="button" onClick={onExisting} disabled={loading} className="text-sm text-cyan-400 font-semibold hover:underline">
@@ -253,6 +250,20 @@ export function ResumeDropzone({ onUpload, onExisting, loading, skills, error })
         </div>
       )}
     </motion.div>
+  );
+}
+
+const DIFFICULTY_STYLE = {
+  easy: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400',
+  medium: 'border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-400',
+  hard: 'border-red-500/30 bg-red-500/10 text-red-600 dark:text-red-400',
+};
+
+function DifficultyBadge({ difficulty }) {
+  return (
+    <span className={`text-[10px] font-bold px-2 py-0.5 rounded-md border capitalize ${DIFFICULTY_STYLE[difficulty] || DIFFICULTY_STYLE.medium}`}>
+      {difficulty}
+    </span>
   );
 }
 
@@ -283,6 +294,12 @@ export function McqWizard({ questions, answers, onAnswer, onFinish, loading }) {
         <span>Question {index + 1} / {total}</span>
         <span>{answered} answered</span>
       </div>
+      {(q.skill || q.difficulty) && (
+        <div data-testid="mcq-tags" className="flex flex-wrap gap-1.5">
+          {q.skill && <span className="text-[10px] font-bold px-2 py-0.5 rounded-md border border-purple-500/30 bg-purple-500/10 text-purple-500 dark:text-purple-300">{q.skill}</span>}
+          {q.difficulty && <DifficultyBadge difficulty={q.difficulty} />}
+        </div>
+      )}
       <div className="h-1 rounded-full bg-slate-200 dark:bg-white/10 overflow-hidden">
         <div className="h-full bg-purple-500 transition-all" style={{ width: `${((index + 1) / total) * 100}%` }} />
       </div>
@@ -365,8 +382,25 @@ export function CodingStudio({ problems, answers, onChange, onSubmit, loading })
               </button>
             ))}
           </div>
+          {(p.title || p.difficulty) && (
+            <div data-testid="coding-tags" className="flex flex-wrap items-center gap-1.5">
+              {p.title && <span className="text-sm font-extrabold text-heading mr-1">{p.title}</span>}
+              {p.difficulty && <DifficultyBadge difficulty={p.difficulty} />}
+              {p.skill && <span className="text-[10px] font-bold px-2 py-0.5 rounded-md border border-purple-500/30 bg-purple-500/10 text-purple-500 dark:text-purple-300">{p.skill}</span>}
+            </div>
+          )}
           <p className="text-sm font-semibold text-heading">{p.question}</p>
+          {p.test_cases?.length > 0 && (
+            <div className="space-y-1">
+              {p.test_cases.map((t) => (
+                <p key={t.input} className="text-[11px] font-mono text-subtext bg-slate-500/10 px-2 py-1 rounded-md">
+                  {t.input} → {t.expected}
+                </p>
+              ))}
+            </div>
+          )}
           {p.hint && <p className="text-xs text-purple-300 bg-purple-500/10 p-2 rounded-lg">💡 {p.hint}</p>}
+          {p.level_basis && <p className="text-[10px] text-subtext">Difficulty set by your {p.level_basis}</p>}
           <p className="text-[10px] text-subtext">Runs static analysis + hidden tests on submit.</p>
         </div>
         <div className="flex flex-col bg-[#010409]">

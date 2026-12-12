@@ -6,9 +6,12 @@ from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from pydantic import BaseModel, Field
 
 from app.database import get_database
+from app.routers.usage_tracking import track_usage
 from app.dependencies import require_roles
 from app.services import resume_storage
-from app.services.resume_parser import parse_resume
+from app.agents import InvalidDocumentError, resume_agent
+from app.agents.resume_context import select_focus_skills
+from app.services.resume_parser import build_analysis
 from app.config import settings
 from app.services.skill_journey_service import (
     INTEREST_PRESETS,
@@ -53,6 +56,10 @@ async def _save_session(db, session_id: str, student_id: str, updates: dict):
     return await _find_session(db, session_id, student_id)
 
 
+# Counts each request's LLM calls and tokens onto the session's running total.
+track_llm_usage = track_usage("skill_analysis_sessions", "session_id")
+
+
 @router.get("/interest-presets")
 async def list_interest_presets(user=Depends(require_roles("student"))):
     return {"presets": INTEREST_PRESETS}
@@ -82,9 +89,12 @@ async def get_session(session_id: str, user=Depends(require_roles("student"))):
         "target_roles": doc.get("target_roles", []),
         "resume_skills": doc.get("resume_skills", []),
         "has_resume": bool(doc.get("resume_analysis")),
+        "resume_profile": doc.get("resume_profile"),
+        "focus_skills": doc.get("focus_skills"),
         "assessment": assessment_public,
         "report": doc.get("report"),
         "interview_turn": doc.get("interview_index", 0),
+        "llm_usage": doc.get("llm_usage"),
     }
 
 
@@ -120,45 +130,59 @@ async def upload_session_resume(
     if not doc:
         raise HTTPException(status_code=404, detail="Session not found")
 
-    if not file.filename:
-        raise HTTPException(status_code=400, detail="Filename is required")
-    ext = file.filename.lower().rsplit(".", 1)[-1] if "." in file.filename else ""
-    if ext not in {"pdf", "doc", "docx"}:
-        raise HTTPException(status_code=400, detail="Supported formats: pdf, doc, docx")
-
     content = await file.read()
     max_bytes = settings.MAX_UPLOAD_SIZE_MB * 1024 * 1024
     if len(content) > max_bytes:
         raise HTTPException(status_code=400, detail=f"File exceeds {settings.MAX_UPLOAD_SIZE_MB}MB limit")
-    if not content:
-        raise HTTPException(status_code=400, detail="Uploaded file is empty. Please upload your resume.")
 
-    target_role = doc.get("target_roles", [""])[0] if doc.get("target_roles") else "Software Engineer"
+    filename = file.filename or ""
+    result = await _run_resume_agent(content, filename)
+    analysis = build_analysis(result.text, result.validation, target_role=_target_role(doc))
+    record = await resume_storage.save_resume_file(user["id"], filename, content)
+    await resume_storage.save_analysis(user["id"], analysis, record["id"])
+    return await _store_resume_result(db, doc, user["id"], analysis, result.profile, record.get("stored_filename"))
+
+
+def _target_role(doc: dict) -> str:
+    return doc.get("target_roles", [""])[0] if doc.get("target_roles") else "Software Engineer"
+
+
+async def _run_resume_agent(content: bytes, filename: str):
+    """Resume Agent: verify + extract without the LLM. Any bad upload gets the same message."""
     try:
-        analysis = await asyncio.to_thread(parse_resume, content, file.filename, target_role=target_role)
-    except ValueError as exc:
+        return await asyncio.to_thread(resume_agent.run, content, filename)
+    except InvalidDocumentError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except RuntimeError as exc:
         raise HTTPException(status_code=500, detail=str(exc)) from exc
-    record = await resume_storage.save_resume_file(user["id"], file.filename, content)
-    await resume_storage.save_analysis(user["id"], analysis, record["id"])
 
-    skills = analysis.get("technical_skills", [])
-    await _save_session(
-        db,
-        session_id,
-        user["id"],
-        {
-            "resume_analysis": analysis,
-            "resume_skills": skills,
-            "resume_file": record.get("stored_filename"),
-            "step": "assessment_build",
-        },
-    )
+
+async def _focus_for(profile: dict, interests: list) -> list:
+    """Resume Context Agent: which skills the test rounds target (local embeddings, no LLM)."""
+    return await asyncio.to_thread(select_focus_skills, profile, interests)
+
+
+async def _store_resume_result(db, doc: dict, student_id: str, analysis: dict, profile: dict, stored_filename=None):
+    session_id = str(doc["_id"])
+    focus = await _focus_for(profile, doc.get("interests") or [])
+    # The test rounds use the agent's focus skills, not the old keyword list.
+    skills = [f["skill"] for f in focus] or analysis.get("technical_skills", [])
+    updates = {
+        "resume_analysis": analysis,
+        "resume_profile": profile,
+        "focus_skills": focus,
+        "resume_skills": skills,
+        "step": "assessment_build",
+    }
+    if stored_filename:
+        updates["resume_file"] = stored_filename
+    await _save_session(db, session_id, student_id, updates)
     return {
         "session_id": session_id,
         "parsed_skills": skills,
         "ats_score": analysis.get("ats_score"),
+        "resume_profile": profile,
+        "focus_skills": focus,
         "step": "assessment_build",
     }
 
@@ -174,42 +198,20 @@ async def use_existing_resume(session_id: str, user=Depends(require_roles("stude
     if not record or not record.get("analysis"):
         raise HTTPException(status_code=404, detail="Upload a resume first from Resume page or here")
 
+    # The Resume Agent re-reads the saved file: no LLM call, and old unvalidated uploads get checked.
+    stored = record.get("stored_filename")
+    content = await resume_storage.read_resume_bytes(stored) if stored else None
+    if content is None:
+        raise HTTPException(status_code=404, detail="Resume file missing. Please upload your resume here.")
+    result = await _run_resume_agent(content, record.get("original_filename") or stored)
     analysis = record["analysis"]
     if not analysis.get("resume_validation", {}).get("is_resume"):
-        # Profile resume was stored before validation existed; re-check the actual file.
-        stored = record.get("stored_filename")
-        content = await resume_storage.read_resume_bytes(stored) if stored else None
-        if content is None:
-            raise HTTPException(status_code=404, detail="Resume file missing. Please upload your resume here.")
-        target_role = doc.get("target_roles", [""])[0] if doc.get("target_roles") else "Software Engineer"
-        try:
-            analysis = await asyncio.to_thread(
-                parse_resume,
-                content,
-                record.get("original_filename") or "resume.pdf",
-                target_role=target_role,
-            )
-        except ValueError as exc:
-            raise HTTPException(
-                status_code=422,
-                detail=f"The resume saved in your profile is not valid. {exc}",
-            ) from exc
+        analysis = build_analysis(result.text, result.validation, target_role=_target_role(doc))
         await resume_storage.save_analysis(user["id"], analysis, record["id"])
-    skills = analysis.get("technical_skills", [])
-    await _save_session(
-        db,
-        session_id,
-        user["id"],
-        {
-            "resume_analysis": analysis,
-            "resume_skills": skills,
-            "step": "assessment_build",
-        },
-    )
-    return {"session_id": session_id, "parsed_skills": skills, "step": "assessment_build"}
+    return await _store_resume_result(db, doc, user["id"], analysis, result.profile)
 
 
-@router.post("/sessions/{session_id}/generate-assessment")
+@router.post("/sessions/{session_id}/generate-assessment", dependencies=[Depends(track_llm_usage, scope="function")])
 async def generate_session_assessment(session_id: str, user=Depends(require_roles("student"))):
     db = await get_database()
     doc = await _find_session(db, session_id, user["id"])
@@ -218,7 +220,12 @@ async def generate_session_assessment(session_id: str, user=Depends(require_role
     if not doc.get("interests"):
         raise HTTPException(status_code=400, detail="Complete interests step first")
 
-    assessment = await build_personalized_assessment(doc.get("interests", []), doc.get("resume_skills", []))
+    focus = doc.get("focus_skills")
+    if focus is None and doc.get("resume_profile"):
+        focus = await _focus_for(doc["resume_profile"], doc.get("interests") or [])
+    skills = [f["skill"] for f in focus or []] or doc.get("resume_skills", [])
+    assessment = await build_personalized_assessment(doc.get("interests", []), skills,
+                                                     focus=focus, profile=doc.get("resume_profile"))
     updated = await _save_session(
         db,
         session_id,
@@ -252,7 +259,7 @@ async def submit_mcq(session_id: str, body: McqAnswers, user=Depends(require_rol
     return {"session_id": session_id, "step": "coding"}
 
 
-@router.post("/sessions/{session_id}/submit/coding")
+@router.post("/sessions/{session_id}/submit/coding", dependencies=[Depends(track_llm_usage, scope="function")])
 async def submit_coding(session_id: str, body: CodingAnswers, user=Depends(require_roles("student"))):
     db = await get_database()
     doc = await _find_session(db, session_id, user["id"])
@@ -280,7 +287,7 @@ async def submit_coding(session_id: str, body: CodingAnswers, user=Depends(requi
     return {"session_id": session_id, "step": "interview", "interview": first}
 
 
-@router.post("/sessions/{session_id}/interview/respond")
+@router.post("/sessions/{session_id}/interview/respond", dependencies=[Depends(track_llm_usage, scope="function")])
 async def interview_respond(session_id: str, body: InterviewAnswer, user=Depends(require_roles("student"))):
     db = await get_database()
     doc = await _find_session(db, session_id, user["id"])
@@ -316,7 +323,7 @@ async def interview_respond(session_id: str, body: InterviewAnswer, user=Depends
     return {"session_id": session_id, "interview": turn}
 
 
-@router.post("/sessions/{session_id}/finalize")
+@router.post("/sessions/{session_id}/finalize", dependencies=[Depends(track_llm_usage, scope="function")])
 async def finalize_report(session_id: str, user=Depends(require_roles("student"))):
     db = await get_database()
     doc = await _find_session(db, session_id, user["id"])

@@ -120,19 +120,9 @@ print(json.dumps({{"passed": sum(results), "total": len(results), "errors": erro
 
 
 def _hidden_tests_for(problem_id: str) -> List[Tuple[str, Any]]:
-    bank = {
-        "code_1": [
-            ("solution.two_sum([2, 7, 11, 15], 9)", [0, 1]),
-            ("solution.two_sum([3, 2, 4], 6)", [1, 2]),
-            ("solution.two_sum([3, 3], 6)", [0, 1]),
-        ],
-        "code_2": [
-            ("solution.is_palindrome('racecar')", True),
-            ("solution.is_palindrome('hello')", False),
-            ("solution.is_palindrome('')", True),
-        ],
-    }
-    return bank.get(problem_id, [])
+    """Hidden tests live in the coding problem bank (app/data/coding_problems.json)."""
+    from app.agents.coding_agent import hidden_tests
+    return hidden_tests(problem_id)
 
 
 def evaluate_coding_submission(problem_id: str, code: str, language: str = "python") -> Dict[str, Any]:

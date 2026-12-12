@@ -34,6 +34,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     // Boot scripts set the theme / intro / lite classes before hydration, hence suppressHydrationWarning.
     <html
       lang="en"
+      data-scroll-behavior="smooth"
       className={`dark scroll-smooth ${poppins.variable} ${mono.variable}`}
       suppressHydrationWarning
     >

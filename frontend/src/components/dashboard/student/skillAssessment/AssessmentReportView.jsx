@@ -6,6 +6,9 @@ import {
 import {
   ScoreRing, PerformanceRadar, HorizontalBarChart, ImprovementGapChart, CompanyMatchChart
 } from './AssessmentCharts';
+import IntegrityCard from './IntegrityCard';
+import AiDisclaimer from './AiDisclaimer';
+import AiUsageLine from './AiUsageLine';
 
 const THRESHOLD = 65;
 
@@ -45,6 +48,13 @@ export default function AssessmentReportView({ report, setCurrentPage }) {
               {report.performance_report?.verdict || report.structured_insights?.readiness_level}
             </p>
             <p className="text-sm text-subtext leading-relaxed line-clamp-6 md:line-clamp-none">{report.narrative}</p>
+            {report.narrative_source && (
+              <p data-testid="narrative-source" className="text-[10px] text-subtext">
+                {report.narrative_source === 'ai'
+                  ? 'Summary written by AI from your results (1 AI call); scores and findings computed without AI'
+                  : 'Summary and findings computed from your results without AI'}
+              </p>
+            )}
             <div className="flex flex-wrap gap-2 pt-1">
               <span className="text-xs px-3 py-1 rounded-full bg-blue-500/20 text-blue-300 border border-blue-500/30">
                 {eligible.length} companies unlocked
@@ -92,6 +102,55 @@ export default function AssessmentReportView({ report, setCurrentPage }) {
           <p className="text-[11px] text-amber-300/90 italic border-t border-white/10 pt-3">{report.human_decision_note}</p>
         </div>
       </div>
+
+      {(report.skill_results?.length > 0 || report.structured_insights?.top_3_actions?.length > 0) && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          {report.skill_results?.length > 0 && (
+            <div data-testid="skill-results" className="glass-card p-6 rounded-2xl border border-slate-200 dark:border-white/10 space-y-3">
+              <h4 className="font-bold text-heading flex items-center gap-2">
+                <Target className="w-5 h-5 text-purple-400" /> Quiz results by skill
+              </h4>
+              {report.skill_results.map((r) => (
+                <div key={r.skill} className="space-y-1">
+                  <div className="flex justify-between text-xs">
+                    <span className="font-semibold text-heading">{r.skill}{r.difficulty ? <span className="text-subtext font-normal"> · {r.difficulty}</span> : null}</span>
+                    <span className="text-subtext">{r.correct}/{r.total} correct</span>
+                  </div>
+                  <div className="h-1.5 rounded-full bg-slate-200 dark:bg-white/10 overflow-hidden">
+                    <div className={`h-full ${r.percent >= 70 ? 'bg-emerald-500' : r.percent >= 50 ? 'bg-amber-500' : 'bg-red-500'}`} style={{ width: `${r.percent}%` }} />
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+          {report.structured_insights?.top_3_actions?.length > 0 && (
+            <div data-testid="next-steps" className="glass-card p-6 rounded-2xl border border-slate-200 dark:border-white/10 space-y-3">
+              <h4 className="font-bold text-heading flex items-center gap-2">
+                <ChevronRight className="w-5 h-5 text-blue-400" /> Your next steps
+              </h4>
+              <ol className="space-y-2">
+                {report.structured_insights.top_3_actions.map((a, i) => (
+                  <li key={a} className="flex gap-2 text-sm text-subtext">
+                    <span className="w-5 h-5 rounded-full bg-blue-500/15 text-blue-500 text-[11px] font-bold flex items-center justify-center flex-shrink-0">{i + 1}</span>
+                    {a}
+                  </li>
+                ))}
+              </ol>
+              {report.improvements?.length > 0 && (
+                <ul className="pt-2 border-t border-slate-200 dark:border-white/10 space-y-1">
+                  {report.improvements.slice(0, 4).map((s) => (
+                    <li key={s} className="text-[11px] text-subtext">• {s}</li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
+      <IntegrityCard integrity={report.integrity} />
+      <AiUsageLine usage={report.ai_usage} />
+      <AiDisclaimer kind="report" />
 
       {/* Company match charts */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">

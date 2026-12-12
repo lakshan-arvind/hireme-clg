@@ -8,27 +8,93 @@ import { loginAs, clearSession } from './helpers/auth.js';
  */
 
 const ASSESSMENT = {
-  mcq: [{ id: 'q1', question: 'Which keyword defines a function in Python?', options: ['func', 'def', 'fn', 'lambda'] }],
-  coding: [{ id: 'c1', question: 'Return the sum of a and b.', starter_code: 'def add(a, b):\n    pass' }],
+  mcq: [{
+    id: 'q1', question: 'Which keyword defines a function in Python?', options: ['func', 'def', 'fn', 'lambda'],
+    skill: 'Python', difficulty: 'easy',
+  }],
+  coding: [{
+    id: 'c1', question: 'Return the sum of a and b.', starter_code: 'def add(a, b):\n    pass',
+    title: 'Add Two Numbers', difficulty: 'medium', skill: 'Algorithms',
+    test_cases: [{ input: 'add(2, 3)', expected: '5' }],
+    level_basis: 'Python level on your resume: Intermediate',
+  }],
 };
 
 const REPORT = {
   overall_score: 82,
   section_scores: { mcq: 90, coding: 75, interview: 80 },
+  narrative: 'You scored 82% overall. Python is your clearest strength.',
+  narrative_source: 'ai',
+  skill_results: [
+    { skill: 'SQL', correct: 1, total: 2, percent: 50, difficulty: 'easy' },
+    { skill: 'Python', correct: 2, total: 2, percent: 100, difficulty: 'hard' },
+  ],
+  structured_insights: { readiness_level: 'Interview-ready', top_3_actions: ['Revise SQL and retake the quiz'], skill_focus: ['SQL'] },
+  integrity: {
+    score: 82, level: 'Medium', flagged_for_review: true, reasons: ['Looking away from the screen (1x)'],
+    timeline: [{ type: 'lookingAway', label: 'Looking away from the screen', at: '2026-12-12T10:05:00Z', action: 'flag' }],
+    identity: { reference_captured: true, mismatches: 0, status: 'Same person throughout' },
+    note: 'Automated checks can be wrong. A flag asks a person to review the evidence; it is not a verdict.',
+  },
+  ai_usage: {
+    calls: 6, total_tokens: 2333, questions_from_bank: 6, questions_generated: 0,
+    agents_without_ai: ['Resume Agent', 'Question bank'], baseline: { calls: 12, total_tokens: 4025 },
+  },
 };
 
-async function mockSkillApi(page) {
+const RESUME_PROFILE = {
+  document_type: 'resume',
+  candidate: { name: 'Ananya Rao', email: 'ananya@example.com', phone: '+91 98450 12345', location: 'Hyderabad', links: {} },
+  summary: 'AI Engineer building RAG applications.',
+  education: [{ degree: 'B.Tech', specialization: 'Computer Science', institution: 'Anna University', duration: '2019-2023', score: 'CGPA 8.6' }],
+  highest_education: "Bachelor's Degree",
+  experience: [{ role: 'AI Engineer', company: 'Infosys', duration: 'Jan 2023 - Present', is_internship: false, highlights: ['Built a RAG assistant'] }],
+  total_experience_years: 2.5,
+  internship_experience_months: 0,
+  skills: { programming_languages: ['Python', 'SQL'], generative_ai: ['LangChain', 'Retrieval-Augmented Generation'] },
+  all_skills: ['Python', 'SQL', 'LangChain', 'Retrieval-Augmented Generation'],
+  projects: [{ name: 'Interview Bot', technologies: ['LangGraph', 'FastAPI'], description: null }],
+  certifications: ['AWS Certified Machine Learning Specialty'],
+  achievements: [],
+  agent: { name: 'resume_agent', llm_tokens_used: 0 },
+  skills_brief: {
+    source: 'resume_agent',
+    overview: 'You have 4 technical skills, strongest in Generative AI and Programming.',
+    strongest_areas: ['Generative AI', 'Programming'],
+    skills: [
+      { skill: 'LangChain', level: 'Advanced', brief: 'Used at Infosys as AI Engineer; built into project: Interview Bot.' },
+      { skill: 'SQL', level: 'Beginner', brief: 'Listed only. Add a project or work example that uses it.' },
+    ],
+  },
+};
+const INVALID_DOCUMENT = 'Invalid document, try again to upload the resume.';
+const FOCUS_SKILLS = [
+  { skill: 'LangChain', level: 'Advanced', source: 'resume', reason: 'Strong evidence on your resume · matches your interests' },
+  { skill: 'SQL', level: 'Beginner', source: 'resume', reason: 'Listed on your resume' },
+  { skill: 'React Native', level: 'Not on resume', source: 'interest', reason: 'Not on your resume, but part of Mobile Development' },
+];
+
+async function mockSkillApi(page, { invalidResume = false } = {}) {
+  // Proctoring events go to the backend's policy; offline here, so the studio's local copy of the rules applies.
+  await page.route('**/proctoring/**', (route) => route.fulfill({ status: 503, body: '' }));
   await page.route('**/skill-analysis/**', async (route) => {
     const url = route.request().url();
-    const json = (body) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
+    const json = (body, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
     if (url.includes('/interest-presets')) return json({ presets: ['Full-Stack Web Development', 'Cloud & DevOps'] });
     if (url.endsWith('/sessions')) return json({ session_id: 'sess-1' });
     if (url.includes('/interests')) return json({ ok: true });
-    if (url.includes('/resume')) return json({ parsed_skills: ['Python', 'React'] });
+    if (url.includes('/resume-skill-brief')) throw new Error('The skills summary must not call the LLM endpoint');
+    if (url.includes('/resume')) {
+      if (invalidResume) return json({ detail: INVALID_DOCUMENT }, 422);
+      return json({ parsed_skills: ['Python', 'React'], resume_profile: RESUME_PROFILE, focus_skills: FOCUS_SKILLS });
+    }
     if (url.includes('/generate-assessment')) return json({ assessment: ASSESSMENT });
     if (url.includes('/submit/mcq')) return json({ ok: true });
     if (url.includes('/submit/coding')) {
-      return json({ interview: { question: 'Tell me about a project.', turn: 1, total_turns: 1, tts_text: '' } });
+      return json({ interview: {
+        question: 'Tell me about a project.', turn: 1, total_turns: 1, tts_text: '',
+        grounded_on: 'Project: Resume Parser (Python, spaCy)',
+      } });
     }
     if (url.includes('/interview/respond')) return json({ interview: { completed: true }, report: REPORT });
     if (url.includes('/finalize')) return json({ report: REPORT });
@@ -44,6 +110,9 @@ async function installFakeDevices(page) {
       denyScreen: false,
       displaySurface: 'monitor',
       phoneInView: false,
+      face: { faces: 1, yaw: 0, pitch: 0 },
+      speaking: false,
+      descriptor: Array.from({ length: 128 }, () => 0.1),
       fullscreenRequests: 0,
       streams: [],
     };
@@ -91,6 +160,9 @@ async function installFakeDevices(page) {
     };
 
     window.__hiremeProctorDetector = async () => ctl.phoneInView;
+    window.__hiremeFaceDetector = async () => ctl.face;
+    window.__hiremeVoiceDetector = async () => ctl.speaking;
+    window.__hiremeIdentityDetector = async () => ctl.descriptor;
     window.speechSynthesis && (window.speechSynthesis.speak = () => {});
   });
 }
@@ -102,7 +174,7 @@ async function simulateTabSwitch(page) {
   });
 }
 
-async function openStudioToProctorGate(page) {
+async function openStudioToProctorGate(page, { consent = true } = {}) {
   await page.goto('/student/skill-assessment');
   await page.getByRole('button', { name: /Enter the studio/i }).click();
   await page.getByRole('button', { name: /Full-Stack Web Development/i }).click();
@@ -112,7 +184,14 @@ async function openStudioToProctorGate(page) {
     mimeType: 'application/pdf',
     buffer: Buffer.from('%PDF-1.4 test resume'),
   });
+  await expect(page.getByTestId('resume-profile')).toBeVisible();
+  await page.getByRole('button', { name: /build my test/i }).click();
   await expect(page.getByTestId('proctor-gate')).toBeVisible();
+  if (consent) {
+    await page.getByRole('checkbox', { name: /I have read how this test is monitored/i }).check();
+    await page.getByRole('button', { name: /Agree and continue/i }).click();
+    await expect(page.getByTestId('consent-given')).toBeVisible();
+  }
 }
 
 async function grantAllAndBegin(page) {
@@ -144,11 +223,11 @@ test.describe('Skill Analysis Studio proctoring', () => {
     await loginAs(page, 'student');
   });
 
-  test('TC-P01 entering the studio switches the page to full screen', async ({ page }) => {
+  test('TC-P01 full screen starts with the test, not when entering the studio', async ({ page }) => {
     await page.goto('/student/skill-assessment');
     await page.getByRole('button', { name: /Enter the studio/i }).click();
     await expect(page.getByText(/Choose your career lanes/i)).toBeVisible();
-    expect(await page.evaluate(() => window.__proctorTest.fullscreenRequests)).toBeGreaterThan(0);
+    expect(await page.evaluate(() => window.__proctorTest.fullscreenRequests)).toBe(0);
   });
 
   test('TC-P02 after resume verification the AI announces the test and asks for permissions', async ({ page }) => {
@@ -172,9 +251,11 @@ test.describe('Skill Analysis Studio proctoring', () => {
     await expect(page.getByText('Granted')).toHaveCount(2);
     await expect(begin).toBeEnabled();
 
+    expect(await page.evaluate(() => window.__proctorTest.fullscreenRequests)).toBe(0);
     await begin.click();
     await expect(page.getByText(ASSESSMENT.mcq[0].question)).toBeVisible();
     await expect(page.getByTestId('proctor-hud')).toBeVisible();
+    expect(await page.evaluate(() => window.__proctorTest.fullscreenRequests)).toBeGreaterThan(0);
   });
 
   test('TC-P04 denying camera/mic shows an error and keeps the test locked', async ({ page }) => {
@@ -286,11 +367,271 @@ test.describe('Skill Analysis Studio proctoring', () => {
     expect(live).toBe(0);
   });
 
+  test('TC-P14 quiz and coding show the skill and difficulty each item tests', async ({ page }) => {
+    await openStudioToProctorGate(page);
+    await grantAllAndBegin(page);
+    const mcqTags = page.getByTestId('mcq-tags');
+    await expect(mcqTags).toContainText('Python');
+    await expect(mcqTags).toContainText('easy');
+    await page.getByRole('button', { name: /def/ }).click();
+    await page.getByRole('button', { name: /Finish quiz/i }).click();
+    const codingTags = page.getByTestId('coding-tags');
+    await expect(codingTags).toContainText('Add Two Numbers');
+    await expect(codingTags).toContainText('medium');
+    await expect(codingTags).toContainText('Algorithms');
+    await expect(page.getByText('add(2, 3) → 5')).toBeVisible();
+    await expect(page.getByText('Difficulty set by your Python level on your resume: Intermediate')).toBeVisible();
+  });
+
+  test('TC-P15 interview questions show their resume source and the report shows skill results', async ({ page }) => {
+    await openStudioToProctorGate(page);
+    await grantAllAndBegin(page);
+    await page.getByRole('button', { name: /def/ }).click();
+    await page.getByRole('button', { name: /Finish quiz/i }).click();
+    await page.getByRole('button', { name: /Run & continue to interview/i }).click();
+    await expect(page.getByTestId('question-grounding')).toHaveText('Based on your resume: Project: Resume Parser (Python, spaCy)');
+    await page.getByLabel('Your answer').fill('I built a resume parser in Python.');
+    await page.getByRole('button', { name: /Send answer/i }).click();
+    const skills = page.getByTestId('skill-results');
+    await expect(skills).toContainText('SQL');
+    await expect(skills).toContainText('1/2 correct');
+    await expect(page.getByTestId('next-steps')).toContainText('Revise SQL and retake the quiz');
+    await expect(page.getByTestId('narrative-source')).toContainText('1 AI call');
+  });
+
+  test('TC-P16 another person on camera warns twice, then terminates', async ({ page }) => {
+    await openStudioToProctorGate(page);
+    await grantAllAndBegin(page);
+    await page.evaluate(() => { window.__proctorTest.face = { faces: 2, yaw: 0, pitch: 0 }; });
+    const alert = page.getByRole('alertdialog', { name: 'Another person detected' });
+    await expect(alert).toBeVisible({ timeout: 6000 });
+    await expect(alert).toContainText('Warning 1 of 3');
+    await expect(page.getByTestId('proctor-checks')).toContainText('2+ people');
+    await alert.getByRole('button', { name: /I understand/i }).click();
+    await expect(alert).toContainText('Warning 2 of 3', { timeout: 6000 });
+    await alert.getByRole('button', { name: /I understand/i }).click();
+    await expectTerminated(page, 'Another person was repeatedly detected on camera.');
+  });
+
+  test('TC-P17 looking away and talking are noted for review without stopping the test', async ({ page }) => {
+    await openStudioToProctorGate(page);
+    await grantAllAndBegin(page);
+    const hud = page.getByTestId('proctor-hud');
+    await expect(hud).toContainText('1 person');
+    await expect(hud).toContainText('Integrity 100');
+    await page.evaluate(() => { window.__proctorTest.face = { faces: 1, yaw: 45, pitch: 0 }; });
+    await expect(page.getByTestId('proctor-notice')).toContainText('keep your eyes on the screen', { timeout: 7000 });
+    await expect(hud).toContainText('Looking away');
+    await expect(hud).toContainText('Integrity 97');
+    await page.evaluate(() => { window.__proctorTest.face = { faces: 1, yaw: 0, pitch: 0 }; window.__proctorTest.speaking = true; });
+    await expect(page.getByTestId('proctor-notice')).toContainText('talk during the quiz', { timeout: 8000 });
+    await expect(hud).toContainText('Integrity 94');
+    await expect(page.getByRole('alertdialog')).toHaveCount(0);
+    await expect(page.getByText(ASSESSMENT.mcq[0].question)).toBeVisible();
+  });
+
+  test('TC-P18 the real face model runs in the browser and notices an empty camera', async ({ page }) => {
+    // MediaPipe's routine start-up logs must not show up as console errors.
+    const noisy = [];
+    page.on('console', (m) => { if (/XNNPACK|gl_context|^INFO: /.test(m.text())) noisy.push(`${m.type()}: ${m.text()}`); });
+    await openStudioToProctorGate(page);
+    // The real face-recognition network (face-api) must load through the Next.js bundle.
+    await page.evaluate(() => { window.__savedIdentity = window.__hiremeIdentityDetector; delete window.__hiremeIdentityDetector; });
+    const weights = page.waitForResponse((r) => r.url().endsWith('/models/face-recognition/face_recognition_model.bin') && r.ok(), { timeout: 60000 });
+    await page.getByRole('button', { name: /Allow camera & mic/i }).click();
+    await weights;
+    await page.evaluate(() => { window.__hiremeIdentityDetector = window.__savedIdentity; });
+    await page.getByRole('button', { name: /Share screen/i }).click();
+    await page.getByRole('button', { name: /Begin test/i }).click();
+    await expect(page.getByText(ASSESSMENT.mcq[0].question)).toBeVisible();
+    // Now use the real MediaPipe models; the fake camera shows a test card with no face in it.
+    await page.evaluate(() => { delete window.__hiremeFaceDetector; delete window.__hiremeProctorDetector; });
+    await expect(page.getByTestId('proctor-checks')).toContainText('Not visible', { timeout: 60000 });
+    await expect(page.getByTestId('proctor-checks')).toContainText('None seen');
+    await expect(page.getByRole('alertdialog', { name: 'Face not visible' })).toBeVisible({ timeout: 15000 });
+    expect(noisy).toEqual([]);
+  });
+
+  test('TC-P19 the report shows the integrity score and timeline', async ({ page }) => {
+    await openStudioToProctorGate(page);
+    await grantAllAndBegin(page);
+    await page.getByRole('button', { name: /def/ }).click();
+    await page.getByRole('button', { name: /Finish quiz/i }).click();
+    await page.getByRole('button', { name: /Run & continue to interview/i }).click();
+    await page.getByLabel('Your answer').fill('I built a resume parser in Python.');
+    await page.getByRole('button', { name: /Send answer/i }).click();
+    const card = page.getByTestId('integrity-card');
+    await expect(card).toContainText('82/100 · Medium');
+    await expect(card).toContainText('Looking away from the screen');
+    await expect(card).toContainText('a person will review them');
+    await expect(page.getByTestId('integrity-identity')).toContainText('Identity check: Same person throughout');
+    await expect(page.getByTestId('ai-disclaimer-report')).toContainText('never emotion or personality');
+    const usage = page.getByTestId('ai-usage');
+    await expect(usage).toContainText('AI used in this test: 6 AI calls · 2.3k tokens · 6 of 6 quiz questions reused');
+    await expect(usage).toContainText('Before the agents, the same test used 12 calls and 4,025 tokens.');
+    await expect(usage).toContainText('Resume Agent');
+  });
+
+  test('TC-P20 monitoring must be agreed to before any device is turned on', async ({ page }) => {
+    await openStudioToProctorGate(page, { consent: false });
+    const panel = page.getByTestId('consent-panel');
+    await expect(panel).toContainText('deleted after 30 days');
+    await expect(panel).toContainText('No photo of your face, and no face data, is stored or sent');
+    await expect(panel).toContainText('never on emotion, personality, accent or appearance');
+    await expect(panel).toContainText('Hiring decisions are made by people');
+    const agree = page.getByRole('button', { name: /Agree and continue/i });
+    await expect(agree).toBeDisabled();
+    await page.getByRole('button', { name: /Allow camera & mic/i }).click({ trial: true, timeout: 1000 }).catch(() => {});
+    expect(await page.evaluate(() => window.__proctorTest.streams.length)).toBe(0);
+    await expect(page.getByRole('button', { name: /Begin test/i })).toBeDisabled();
+    await page.getByRole('checkbox', { name: /I have read how this test is monitored/i }).check();
+    await agree.click();
+    await expect(page.getByTestId('consent-given')).toBeVisible();
+    await grantAllAndBegin(page);
+  });
+
+  test('TC-P21 the identity reference is taken at the start and a different face is flagged, not terminated', async ({ page }) => {
+    await openStudioToProctorGate(page);
+    await page.getByRole('button', { name: /Allow camera & mic/i }).click();
+    await expect(page.getByTestId('identity-row')).toContainText('Reference taken');
+    await page.getByRole('button', { name: /Share screen/i }).click();
+    await page.getByRole('button', { name: /Begin test/i }).click();
+    const hud = page.getByTestId('proctor-hud');
+    await expect(hud).toContainText('Same person', { timeout: 8000 });
+    await page.evaluate(() => { window.__proctorTest.descriptor = Array.from({ length: 128 }, () => 0.9); });
+    await expect(page.getByTestId('proctor-notice')).toContainText('did not match the one at the start', { timeout: 15000 });
+    await expect(hud).toContainText('Different face?');
+    await expect(hud).toContainText('Integrity 80');
+    await expect(page.getByRole('alertdialog')).toHaveCount(0);
+    await expect(page.getByTestId('proctor-terminated')).toHaveCount(0);
+  });
+
+  test('TC-P22 the interview says it is an AI that judges content only', async ({ page }) => {
+    await openStudioToProctorGate(page);
+    await grantAllAndBegin(page);
+    await page.getByRole('button', { name: /def/ }).click();
+    await page.getByRole('button', { name: /Finish quiz/i }).click();
+    await page.getByRole('button', { name: /Run & continue to interview/i }).click();
+    await expect(page.getByTestId('ai-disclaimer-interview')).toContainText('Aria is an AI interviewer');
+    await expect(page.getByTestId('ai-disclaimer-interview')).toContainText('never on emotion, personality, accent or appearance');
+  });
+
+  test('TC-P23 under each answer the interview shows what the Answer Agent picked up', async ({ page }) => {
+    await openStudioToProctorGate(page);
+    // Routes added later win: the first answer gets a normal next turn with the agent's digest.
+    await page.route('**/interview/respond', (route) => route.fulfill({
+      contentType: 'application/json',
+      body: JSON.stringify({ interview: {
+        kind: 'question', turn: 2, total_turns: 5, stage: 'background',
+        acknowledgement: 'A parser for 500 resumes is a solid start.', question: 'How did you measure its accuracy?',
+        heard: { tech: ['Python', 'spaCy'], numbers: ['500 resumes'], ownership: 'I', actions: ['built'], star: 'AR' },
+      } }),
+    }));
+    await grantAllAndBegin(page);
+    await page.getByRole('button', { name: /def/ }).click();
+    await page.getByRole('button', { name: /Finish quiz/i }).click();
+    await page.getByRole('button', { name: /Run & continue to interview/i }).click();
+    await page.getByLabel('Your answer').fill('I built a resume parser in Python with spaCy for 500 resumes.');
+    await page.getByRole('button', { name: /Send answer/i }).click();
+    const heard = page.getByTestId('answer-heard');
+    await expect(heard).toContainText('Picked up:');
+    for (const chip of ['Python', 'spaCy', '500 resumes', 'you built', 'action + result']) await expect(heard).toContainText(chip);
+    await expect(page.getByText('How did you measure its accuracy?')).toBeVisible();
+  });
+
   test('TC-P13 terminated screen returns the student to the dashboard', async ({ page }) => {
     await openStudioToProctorGate(page);
     await grantAllAndBegin(page);
     await simulateTabSwitch(page);
     await page.getByRole('button', { name: /Back to dashboard/i }).click();
     await expect(page).toHaveURL(/\/student\/dashboard/);
+  });
+});
+
+test.describe('Skill Analysis Studio resume agent', () => {
+  async function openResumeStep(page, opts) {
+    await installFakeDevices(page);
+    await mockSkillApi(page, opts);
+    await page.goto('/');
+    await clearSession(page);
+    await loginAs(page, 'student');
+    await page.goto('/student/skill-assessment');
+    await page.getByRole('button', { name: /Enter the studio/i }).click();
+    await page.getByRole('button', { name: /Full-Stack Web Development/i }).click();
+    await page.getByRole('button', { name: /Build my path/i }).click();
+  }
+
+  const upload = (page, name = 'resume.pdf') => page.locator('input[type="file"]').setInputFiles({
+    name, mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 test resume'),
+  });
+
+  test('TC-R01 shows the details the agent extracted before building the test', async ({ page }) => {
+    await openResumeStep(page);
+    await upload(page);
+    const card = page.getByTestId('resume-profile');
+    await expect(card).toContainText('Resume verified by the Resume Agent');
+    await expect(card).toContainText('Ananya Rao');
+    await expect(card).toContainText('ananya@example.com');
+    await expect(card).toContainText('Anna University');
+    await expect(card).toContainText('AI Engineer · Infosys');
+    await expect(card).toContainText('LangChain');
+    await expect(card).toContainText('0 LLM tokens');
+    await page.getByRole('button', { name: /View extracted JSON/i }).click();
+    await expect(page.getByTestId('resume-json')).toContainText('"document_type": "resume"');
+    await expect(page.getByTestId('proctor-gate')).toHaveCount(0);
+
+    await page.getByRole('button', { name: /build my test/i }).click();
+    await expect(page.getByTestId('proctor-gate')).toBeVisible();
+  });
+
+  test('TC-R05 the Resume Agent summarises the resume skills, with no AI call', async ({ page }) => {
+    const llmCalls = [];
+    page.on('request', (r) => { if (/resume-skill-brief|ai-engine/.test(r.url())) llmCalls.push(r.url()); });
+    await openResumeStep(page);
+    await upload(page);
+    const brief = page.getByTestId('skill-brief');
+    await expect(brief).toContainText('Your skills in brief');
+    await expect(brief).toContainText('Summarised by the Resume Agent · no AI used');
+    await expect(brief).toContainText('You have 4 technical skills, strongest in Generative AI and Programming.');
+    await expect(brief).toContainText('LangChain');
+    await expect(brief).toContainText('Advanced');
+    await expect(brief).toContainText('Used at Infosys as AI Engineer; built into project: Interview Bot.');
+    await expect(brief).toContainText('Listed only. Add a project or work example that uses it.');
+    expect(llmCalls).toEqual([]);
+  });
+
+  test('TC-R06 shows which skills the test will focus on, and why', async ({ page }) => {
+    await openResumeStep(page);
+    await upload(page);
+    const focus = page.getByTestId('focus-skills');
+    await expect(focus).toContainText('Your test will focus on');
+    await expect(focus).toContainText('Chosen from your resume and interests · no AI used');
+    await expect(focus.getByRole('listitem')).toHaveCount(3);
+    await expect(focus.getByRole('listitem').first()).toContainText('LangChain');
+    await expect(focus.getByRole('listitem').first()).toContainText('Strong evidence on your resume');
+    await expect(focus).toContainText('React Native');
+    await expect(focus).toContainText('Not on resume');
+  });
+
+  test('TC-R02 "Upload a different resume" goes back to the upload box', async ({ page }) => {
+    await openResumeStep(page);
+    await upload(page);
+    await page.getByRole('button', { name: /Upload a different resume/i }).click();
+    await expect(page.getByText(/Drop resume or click to upload/i)).toBeVisible();
+  });
+
+  test('TC-R03 an invalid document shows the invalid-document message', async ({ page }) => {
+    await openResumeStep(page, { invalidResume: true });
+    await upload(page);
+    await expect(page.getByRole('alert').filter({ hasText: 'Invalid' })).toHaveText(INVALID_DOCUMENT);
+    await expect(page.getByTestId('resume-profile')).toHaveCount(0);
+  });
+
+  test('TC-R04 a file that is not PDF/DOC/DOCX is rejected with the same message', async ({ page }) => {
+    await openResumeStep(page);
+    await page.locator('input[type="file"]').setInputFiles({
+      name: 'photo.png', mimeType: 'image/png', buffer: Buffer.from('png'),
+    });
+    await expect(page.getByRole('alert').filter({ hasText: 'Invalid' })).toHaveText(INVALID_DOCUMENT);
   });
 });

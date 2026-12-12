@@ -5,7 +5,6 @@ from typing import Optional
 from docx import Document
 
 from app.services.ai_assessment_service import generate_ai_performance_narrative
-from app.services.llm_service import call_llm
 
 
 def _collect_missing_skills(app: dict, job: Optional[dict]) -> list:
@@ -57,15 +56,11 @@ async def build_suggestion_report(app: dict, performance_report: dict, job: Opti
         narrative=narrative,
         shortlisted=False,
     )
-    llm_report = await call_llm(
-        f"Write a detailed placement coaching report for {profile.get('name')} who scored {overall}% "
-        f"and was not shortlisted for {app.get('job_title')} at {app.get('company_name')}. "
-        f"Missing skills: {', '.join(missing_skills)}. "
-        f"Include actionable 30-day improvement plan. Use professional tone.",
-        max_tokens=1500,
-    )
-    if llm_report:
-        report_text = f"{report_text}\n\n--- AI Detailed Coaching Report ---\n\n{llm_report}"
+    # Rule-based 30-day plan from the missing skills (was a 1,500-token LLM report).
+    weeks = (missing_skills or ["the weakest section of your assessment"])[:3]
+    plan = [f"Week {n}: learn and build a small project with {skill}" for n, skill in enumerate(weeks, 1)]
+    plan.append(f"Week {len(plan) + 1}: retake a practice assessment and apply again")
+    report_text = f"{report_text}\n\n--- 30-day improvement plan ---\n\n" + "\n".join(plan)
 
     return {
         "report_type": "suggestion",

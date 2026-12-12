@@ -7,6 +7,7 @@ from typing import Optional
 import httpx
 
 from app.config import settings
+from app.services import llm_usage
 
 logger = logging.getLogger(__name__)
 
@@ -37,7 +38,12 @@ async def _openai_compatible_chat(
     messages: list,
     temperature: float,
     max_tokens: int,
+    purpose: str = "general",
+    json_mode: bool = False,
 ) -> Optional[str]:
+    body = {"model": model, "messages": messages, "temperature": temperature, "max_tokens": max_tokens}
+    if json_mode:
+        body["response_format"] = {"type": "json_object"}
     async with httpx.AsyncClient(timeout=60) as client:
         resp = await client.post(
             _chat_url(),
@@ -45,16 +51,27 @@ async def _openai_compatible_chat(
                 "Authorization": f"Bearer {settings.OPENAI_API_KEY}",
                 "Content-Type": "application/json",
             },
-            json={
-                "model": model,
-                "messages": messages,
-                "temperature": temperature,
-                "max_tokens": max_tokens,
-            },
+            json=body,
         )
+        if resp.status_code == 400 and json_mode:
+            # Some OpenAI-compatible gateways reject response_format; the prompt still asks for JSON.
+            body.pop("response_format")
+            resp = await client.post(
+                _chat_url(),
+                headers={"Authorization": f"Bearer {settings.OPENAI_API_KEY}", "Content-Type": "application/json"},
+                json=body,
+            )
         if resp.status_code == 200:
             data = resp.json()
+            usage = data.get("usage") or {}
+            llm_usage.record(
+                purpose, provider="openai", model=model, ok=True,
+                prompt_tokens=int(usage.get("prompt_tokens") or 0),
+                completion_tokens=int(usage.get("completion_tokens") or 0),
+                cached_tokens=int((usage.get("prompt_tokens_details") or {}).get("cached_tokens") or 0),
+            )
             return data["choices"][0]["message"]["content"].strip()
+        llm_usage.record(purpose, provider="openai", model=model, ok=False)
         logger.warning("Model %s failed (%s): %s", model, resp.status_code, resp.text[:200])
     return None
 
@@ -64,20 +81,25 @@ async def call_llm(
     system: str = "You are HireMe AI, an expert career coach and technical recruiter.",
     temperature: float = 0.4,
     max_tokens: int = 1200,
+    purpose: str = "general",
+    json_mode: bool = False,
 ) -> Optional[str]:
+    """One chat completion. ``purpose`` labels the call in the token meter (e.g. "interview.turn")."""
     if not is_llm_configured():
         return None
 
     messages = [{"role": "system", "content": system}, {"role": "user", "content": prompt}]
     try:
         for model in _fallback_model_names():
-            text = await _openai_compatible_chat(model, messages, temperature, max_tokens)
+            text = await _openai_compatible_chat(model, messages, temperature, max_tokens, purpose, json_mode)
             if text:
                 return text
     except Exception as exc:
+        llm_usage.record(purpose, provider="openai", model=settings.MODEL_NAME, ok=False)
         logger.warning("OpenAI-compatible LLM error: %s", exc)
 
-    claude = await _call_claude(prompt, system=system, temperature=temperature, max_tokens=max_tokens)
+    claude = await _call_claude(prompt, system=system, temperature=temperature, max_tokens=max_tokens,
+                                purpose=purpose)
     if claude:
         return claude
 
@@ -92,6 +114,7 @@ async def _call_claude(
     system: str = "",
     temperature: float = 0.4,
     max_tokens: int = 1200,
+    purpose: str = "general",
 ) -> Optional[str]:
     key = (settings.ANTHROPIC_API_KEY or "").strip()
     if not key or key in _PLACEHOLDER_KEYS:
@@ -116,6 +139,13 @@ async def _call_claude(
             )
             if resp.status_code == 200:
                 data = resp.json()
+                usage = data.get("usage") or {}
+                llm_usage.record(
+                    purpose, provider="anthropic", model=settings.CLAUDE_MODEL, ok=True,
+                    prompt_tokens=int(usage.get("input_tokens") or 0),
+                    completion_tokens=int(usage.get("output_tokens") or 0),
+                    cached_tokens=int(usage.get("cache_read_input_tokens") or 0),
+                )
                 parts = data.get("content") or []
                 if parts and parts[0].get("text"):
                     return parts[0]["text"].strip()
@@ -162,9 +192,40 @@ async def call_llm_json(
     prompt: str,
     system: str = "Respond with valid JSON only. No markdown fences.",
     temperature: float = 0.3,
+    purpose: str = "general",
+    max_tokens: int = 1500,
 ) -> Optional[dict]:
-    raw = await call_llm(prompt, system=system, temperature=temperature, max_tokens=1500)
+    raw = await call_llm(prompt, system=system, temperature=temperature, max_tokens=max_tokens,
+                         purpose=purpose, json_mode=True)
     return _extract_json(raw) if raw else None
+
+
+async def call_llm_structured(
+    *,
+    purpose: str,
+    system: str,
+    user: str,
+    max_tokens: int,
+    temperature: float = 0.3,
+    validate=None,
+) -> Optional[dict]:
+    """The token-optimal way for agents to call the LLM.
+
+    - ``system``: fixed instructions, identical on every call, so the provider's automatic
+      prompt caching can reuse it. Put nothing per-user here.
+    - ``user``: the small context an agent prepared for this call.
+    - JSON mode and a hard ``max_tokens`` cap on every call.
+    - ``validate(result) -> bool`` rejects unusable output; the caller then uses its rule-based fallback.
+    Returns None when the LLM is unavailable or the output is invalid.
+    """
+    raw = await call_llm(user, system=system, temperature=temperature, max_tokens=max_tokens,
+                         purpose=purpose, json_mode=True)
+    result = _extract_json(raw) if raw else None
+    if result is None or (validate is not None and not validate(result)):
+        if raw is not None:
+            logger.info("llm_output_rejected purpose=%s", purpose)
+        return None
+    return result
 
 
 async def get_ai_status() -> dict:

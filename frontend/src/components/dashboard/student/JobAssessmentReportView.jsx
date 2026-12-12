@@ -5,6 +5,9 @@ import {
 import {
   ScoreRing, PerformanceRadar, HorizontalBarChart,
 } from './skillAssessment/AssessmentCharts';
+import IntegrityCard from './skillAssessment/IntegrityCard';
+import AiDisclaimer from './skillAssessment/AiDisclaimer';
+import AiUsageLine from './skillAssessment/AiUsageLine';
 
 const THRESHOLD = 65;
 
@@ -101,6 +104,10 @@ export default function JobAssessmentReportView({
           </div>
         </div>
       </div>
+
+      <IntegrityCard integrity={report.integrity} />
+      <AiUsageLine usage={report.ai_usage} />
+      <AiDisclaimer kind="report" />
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div className="glass-card p-5 rounded-2xl border border-slate-200 dark:border-white/10 space-y-4">

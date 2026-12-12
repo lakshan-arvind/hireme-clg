@@ -1,9 +1,21 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { detectPhone, preloadPhoneDetector } from './phoneDetector';
+import { analyzeFaces, phoneScore, PHONE_MIN_SCORE, preloadVision } from './vision';
+import { createVoiceMonitor } from './voice';
+import {
+  averageDescriptor, distance, faceDescriptor, MATCH_THRESHOLD, preloadIdentity,
+} from './identity';
+import {
+  CHECKS, FLAG_COOLDOWN_MS, IDENTITY_EVERY_TICKS, LOOK_AWAY_PITCH, LOOK_AWAY_YAW, SlidingVote, localDecision,
+  localIntegrity,
+} from './policy';
+import { giveProctoringConsent, reportIdentityReference, reportProctorEvent } from '../../../../../services/proctoringService';
 
 /** Phone sightings allowed before the test is terminated (the last one terminates). */
-export const MAX_PHONE_WARNINGS = 3;
-const DETECT_INTERVAL_MS = 2000;
+export const MAX_PHONE_WARNINGS = CHECKS.phone.limit;
+// Each check votes on the last 5 one-second frames, so one bad frame never raises a warning.
+const DETECT_INTERVAL_MS = 1000;
+/** Rounds where talking is flagged; the interview round is spoken. */
+const SILENT_ROUNDS = ['mcq', 'coding'];
 // Window blur without regaining focus for this long counts as leaving the test.
 const BLUR_GRACE_MS = 1500;
 
@@ -11,6 +23,8 @@ export const VIOLATIONS = {
   tabSwitch: 'You switched tabs or minimised the browser during the test.',
   windowBlur: 'You left the test window during the test.',
   phone: 'A mobile phone was repeatedly detected on camera.',
+  multipleFaces: 'Another person was repeatedly detected on camera.',
+  noFace: 'Your face was repeatedly not visible on camera.',
   camera: 'Your camera was turned off during the test.',
   microphone: 'Your microphone was turned off during the test.',
   screen: 'Screen sharing was stopped during the test.',
@@ -23,6 +37,10 @@ export const VIOLATION_LABELS = {
   windowBlur: 'Left the test window',
   phone: 'Mobile phone detected on camera',
   phoneWarning: 'Mobile phone seen on camera (warning)',
+  multipleFaces: 'More than one person on camera',
+  noFace: 'Face not visible on camera',
+  lookingAway: 'Looking away from the screen',
+  speech: 'Talking during the quiz or coding round',
   camera: 'Camera turned off',
   microphone: 'Microphone turned off',
   screen: 'Screen sharing stopped',
@@ -88,18 +106,36 @@ function stopStream(stream) {
   stream?.getTracks().forEach((t) => t.stop());
 }
 
+const INITIAL_CHECKS = { face: 'checking', gaze: 'checking', phone: 'checking', voice: 'off', identity: 'checking' };
+const REFERENCE_FRAMES = 3;
+const REFERENCE_TIMEOUT_MS = 20000;
+
 /**
- * Proctoring for the AI studio: camera + mic + screen share gate, then
- * tab-switch / focus / fullscreen / phone monitoring while `active`.
+ * Proctoring Agent for the AI studio: camera + mic + screen share gate, then, while `active`,
+ * tab-switch / focus / fullscreen monitoring and one-second camera and microphone checks
+ * (phone, faces, head pose, talking). Events go to the backend, whose policy decides whether
+ * to warn, flag for review or terminate.
+ *
+ * @param {object} options
+ * @param {string} options.round current round ('mcq' | 'coding' | 'interview'); talking is only checked in mcq/coding
+ * @param {'skill'|'job'} options.context which studio, for the proctoring API
+ * @param {string|null} options.assessmentId session or application id; null (demo) keeps everything local
  */
-export default function useProctoring() {
+export default function useProctoring({ round = '', context = 'skill', assessmentId = null } = {}) {
   const [permissions, setPermissions] = useState({ camera: false, screen: false });
   const [permissionError, setPermissionError] = useState('');
   const [requesting, setRequesting] = useState(null);
   const [active, setActive] = useState(false);
   const [terminated, setTerminated] = useState(null);
-  const [phoneAlert, setPhoneAlert] = useState(false);
-  const [phoneWarnings, setPhoneWarnings] = useState(0);
+  const [alert, setAlert] = useState(null);
+  const [notice, setNotice] = useState(null);
+  const [counts, setCounts] = useState({});
+  const [integrity, setIntegrity] = useState(100);
+  const [checks, setChecks] = useState(INITIAL_CHECKS);
+  const [consented, setConsented] = useState(false);
+  const [consentError, setConsentError] = useState('');
+  // M8: 'idle' | 'capturing' | 'ready' | 'noface' | 'multiple' | 'unavailable'
+  const [identity, setIdentity] = useState('idle');
   const [fullscreenLost, setFullscreenLost] = useState(false);
   const [detectorReady, setDetectorReady] = useState(true);
 
@@ -108,8 +144,19 @@ export default function useProctoring() {
   const videoRef = useRef(null);
   const activeRef = useRef(false);
   const terminatedRef = useRef(false);
-  const phoneAlertRef = useRef(false);
-  const phoneWarningsRef = useRef(0);
+  const alertRef = useRef(null);
+  const countsRef = useRef({});
+  const lastFlagRef = useRef({});
+  const voiceRef = useRef(null);
+  const roundRef = useRef(round);
+  const referenceRef = useRef(null); // face descriptor, kept in memory only, never sent anywhere
+  const apiRef = useRef({ context, assessmentId });
+  roundRef.current = round;
+  apiRef.current = { context, assessmentId };
+  const callApi = useCallback(async (fn, ...args) => {
+    const { context: ctx, assessmentId: id } = apiRef.current;
+    return id ? fn(ctx, id, ...args) : null;
+  }, []);
   const cameraProbeRef = useRef(null);
   const screenProbeRef = useRef(null);
   const violationsRef = useRef([]);
@@ -144,10 +191,13 @@ export default function useProctoring() {
     // Capture evidence before the camera and screen streams are stopped.
     recordViolation(type, { camera: true, screen: true });
     window.speechSynthesis?.cancel();
+    voiceRef.current?.stop();
+    voiceRef.current = null;
     releaseMedia();
     leaveFullscreen();
     setActive(false);
-    setPhoneAlert(false);
+    alertRef.current = null;
+    setAlert(null);
     setFullscreenLost(false);
     setTerminated({
       reason,
@@ -155,6 +205,7 @@ export default function useProctoring() {
       at: new Date().toISOString(),
       violations: violationsRef.current,
       snapshots: snapshotsRef.current,
+      counts: countsRef.current,
     });
   }, [releaseMedia, recordViolation]);
 
@@ -199,7 +250,8 @@ export default function useProctoring() {
       stream.getVideoTracks().forEach((t) => t.addEventListener('ended', () => onTrackEnded('camera')));
       stream.getAudioTracks().forEach((t) => t.addEventListener('ended', () => onTrackEnded('microphone')));
       setPermissions((p) => ({ ...p, camera: true }));
-      preloadPhoneDetector();
+      preloadVision();
+      preloadIdentity();
       return true;
     } catch (err) {
       setPermissionError(
@@ -252,27 +304,111 @@ export default function useProctoring() {
 
   /** Arms monitoring. Call from a click handler so fullscreen is allowed. */
   const begin = useCallback(async () => {
-    if (!cameraStreamRef.current || !screenStreamRef.current || terminatedRef.current) return false;
+    if (!cameraStreamRef.current || !screenStreamRef.current || terminatedRef.current || !consented) return false;
     await enterFullscreen();
+    // Created inside the click so the browser lets the audio context run.
+    voiceRef.current?.stop();
+    voiceRef.current = createVoiceMonitor(cameraStreamRef.current);
+    voiceRef.current?.resume();
     activeRef.current = true;
     setActive(true);
     return true;
-  }, []);
+  }, [consented]);
 
   /** Ends proctoring after a normal finish. */
   const finish = useCallback(() => {
     activeRef.current = false;
     setActive(false);
-    setPhoneAlert(false);
+    alertRef.current = null;
+    setAlert(null);
     setFullscreenLost(false);
+    voiceRef.current?.stop();
+    voiceRef.current = null;
     releaseMedia();
     leaveFullscreen();
   }, [releaseMedia]);
 
-  const dismissPhoneAlert = useCallback(() => {
-    phoneAlertRef.current = false;
-    setPhoneAlert(false);
+  const dismissAlert = useCallback(() => {
+    alertRef.current = null;
+    setAlert(null);
   }, []);
+
+  /** One confirmed sighting: record it, ask the backend's policy what happens, then act. */
+  const raise = useCallback(async (type) => {
+    const count = (countsRef.current[type] || 0) + 1;
+    countsRef.current = { ...countsRef.current, [type]: count };
+    setCounts(countsRef.current);
+    const at = new Date().toISOString();
+    const snapshot = grabFrame(videoRef.current) || grabFrame(cameraProbeRef.current) || '';
+    let decision = null;
+    try {
+      decision = await callApi(reportProctorEvent, { type, at, snapshot });
+    } catch {
+      decision = null; // offline or demo: the same rules run locally
+    }
+    if (!decision?.action) decision = { ...localDecision(type, count), integrity: localIntegrity(countsRef.current) };
+    setIntegrity(decision.integrity ?? localIntegrity(countsRef.current));
+    if (!activeRef.current) return;
+    if (decision.action === 'terminate') {
+      terminate(VIOLATIONS[type], type);
+      return;
+    }
+    recordViolation(type === 'phone' ? 'phoneWarning' : type, { camera: true });
+    if (decision.action === 'warn') {
+      alertRef.current = { type, count: decision.count ?? count, limit: decision.limit ?? CHECKS[type].limit };
+      setAlert(alertRef.current);
+    } else {
+      setNotice({ type, at });
+    }
+  }, [recordViolation, terminate, callApi]);
+
+  /** M9: the student read what is monitored and agreed. Required before any device is turned on. */
+  const giveConsent = useCallback(async () => {
+    setConsentError('');
+    try {
+      await callApi(giveProctoringConsent);
+    } catch (err) {
+      // Offline/demo keeps working locally; a changed consent text must be read again.
+      if (err?.status === 409) {
+        setConsentError('The monitoring terms have been updated. Reload the page to read the latest version.');
+        return false;
+      }
+    }
+    setConsented(true);
+    return true;
+  }, [callApi]);
+
+  /** M8: take the face reference from a few frames with exactly one face. Only numbers, kept in memory. */
+  const captureReference = useCallback(async () => {
+    setIdentity('capturing');
+    referenceRef.current = null;
+    const samples = [];
+    const started = Date.now();
+    let last = 'noface';
+    try {
+      while (samples.length < REFERENCE_FRAMES && Date.now() - started < REFERENCE_TIMEOUT_MS) {
+        // eslint-disable-next-line no-await-in-loop
+        await new Promise((r) => { window.setTimeout(r, 400); });
+        const video = cameraProbeRef.current || videoRef.current;
+        // eslint-disable-next-line no-await-in-loop
+        const face = await analyzeFaces(video);
+        if (!face) continue;
+        if (face.faces !== 1) { last = face.faces > 1 ? 'multiple' : 'noface'; setIdentity(last); continue; }
+        // eslint-disable-next-line no-await-in-loop
+        const d = await faceDescriptor(video, face.landmarks);
+        if (d) samples.push(d);
+        setIdentity('capturing');
+      }
+    } catch {
+      setIdentity('unavailable');
+      return false;
+    }
+    if (samples.length < REFERENCE_FRAMES) { setIdentity(last); return false; }
+    referenceRef.current = averageDescriptor(samples);
+    setIdentity('ready');
+    callApi(reportIdentityReference).catch(() => {});
+    return true;
+  }, [callApi]);
 
   const returnToFullscreen = useCallback(async () => {
     if (await enterFullscreen()) setFullscreenLost(false);
@@ -309,39 +445,101 @@ export default function useProctoring() {
     };
   }, [active, terminate]);
 
-  // Periodic phone detection on the camera feed.
+  // Non-blocking notices (looking away, talking) fade after a few seconds.
+  useEffect(() => {
+    if (!notice) return undefined;
+    const t = window.setTimeout(() => setNotice(null), 5000);
+    return () => window.clearTimeout(t);
+  }, [notice]);
+
+  // The Proctoring Agent loop: one camera frame and one second of audio per tick, each check voting.
   useEffect(() => {
     if (!active) return undefined;
+    const votes = Object.fromEntries(Object.entries(CHECKS).map(([t, c]) => [t, new SlidingVote(...c.vote)]));
+    const canFlag = (type) => Date.now() - (lastFlagRef.current[type] || 0) >= FLAG_COOLDOWN_MS;
     let busy = false;
+    let tick = 0;
+
+    const confirm = async (type, seen) => {
+      const vote = votes[type];
+      if (!vote.push(seen)) return false;
+      vote.reset();
+      if (!CHECKS[type].blocking) {
+        if (!canFlag(type)) return false;
+        lastFlagRef.current[type] = Date.now();
+      }
+      await raise(type);
+      return true;
+    };
+
     const timer = window.setInterval(async () => {
-      if (busy || phoneAlertRef.current || !activeRef.current) return;
+      if (busy || alertRef.current || !activeRef.current) return;
       busy = true;
+      tick += 1;
       try {
-        const found = await detectPhone(videoRef.current);
-        setDetectorReady(true);
-        if (!found || !activeRef.current) return;
-        phoneWarningsRef.current += 1;
-        setPhoneWarnings(phoneWarningsRef.current);
-        if (phoneWarningsRef.current >= MAX_PHONE_WARNINGS) {
-          terminate(VIOLATIONS.phone, 'phone');
-        } else {
-          recordViolation('phoneWarning', { camera: true });
-          phoneAlertRef.current = true;
-          setPhoneAlert(true);
+        const video = videoRef.current || cameraProbeRef.current;
+        const next = {};
+        try {
+          const found = (await phoneScore(video)) >= PHONE_MIN_SCORE;
+          setDetectorReady(true);
+          next.phone = found ? 'seen' : 'clear';
+          if (await confirm('phone', found)) return;
+        } catch {
+          // Model could not load (e.g. offline) — keep the test running, show status in the HUD.
+          setDetectorReady(false);
+          next.phone = 'unavailable';
         }
-      } catch {
-        // Model could not load (e.g. offline) — keep the test running, show status in the HUD.
-        setDetectorReady(false);
+        try {
+          const face = await analyzeFaces(video);
+          if (face) {
+            next.face = face.faces === 0 ? 'none' : face.faces > 1 ? 'multiple' : 'ok';
+            const away = face.faces === 1
+              && (Math.abs(face.yaw) > LOOK_AWAY_YAW || Math.abs(face.pitch) > LOOK_AWAY_PITCH);
+            next.gaze = face.faces === 1 ? (away ? 'away' : 'ok') : 'checking';
+            if (await confirm('multipleFaces', face.faces > 1)) return;
+            if (await confirm('noFace', face.faces === 0)) return;
+            if (await confirm('lookingAway', away)) return;
+            // Identity: every few seconds, when exactly one face faces the camera.
+            if (!referenceRef.current) {
+              next.identity = 'unavailable';
+            } else if (tick % IDENTITY_EVERY_TICKS === 0 && face.faces === 1 && !away) {
+              try {
+                const d = await faceDescriptor(video, face.landmarks);
+                if (d) {
+                  const mismatch = distance(d, referenceRef.current) > MATCH_THRESHOLD;
+                  next.identity = mismatch ? 'mismatch' : 'match';
+                  if (await confirm('identityMismatch', mismatch)) return;
+                }
+              } catch {
+                next.identity = 'unavailable';
+              }
+            }
+          }
+        } catch {
+          next.face = 'unavailable';
+          next.gaze = 'unavailable';
+        }
+        const voice = voiceRef.current;
+        if (voice && SILENT_ROUNDS.includes(roundRef.current)) {
+          const speaking = await voice.speaking();
+          next.voice = speaking ? 'speaking' : 'quiet';
+          await confirm('speech', speaking);
+        } else {
+          await voice?.speaking(); // drain the window so the interview's speech isn't counted later
+          next.voice = 'off';
+        }
+        setChecks((prev) => ({ ...prev, ...next }));
       } finally {
         busy = false;
       }
     }, DETECT_INTERVAL_MS);
     return () => window.clearInterval(timer);
-  }, [active, terminate, recordViolation]);
+  }, [active, raise]);
 
   // Always release devices when the studio unmounts.
   useEffect(() => () => {
     activeRef.current = false;
+    voiceRef.current?.stop();
     stopStream(cameraStreamRef.current);
     stopStream(screenStreamRef.current);
     leaveFullscreen();
@@ -354,8 +552,18 @@ export default function useProctoring() {
     allGranted: permissions.camera && permissions.screen,
     active,
     terminated,
-    phoneAlert,
-    phoneWarnings,
+    alert,
+    notice,
+    checks,
+    counts,
+    integrity,
+    consented,
+    consentError,
+    giveConsent,
+    identity,
+    captureReference,
+    phoneAlert: alert?.type === 'phone',
+    phoneWarnings: counts.phone || 0,
     fullscreenLost,
     detectorReady,
     attachVideo,
@@ -366,7 +574,8 @@ export default function useProctoring() {
     terminate,
     /** Candidate chose to leave mid-test: ends it like a violation so it is reported. */
     quit: () => terminate(VIOLATIONS.quit, 'quit'),
-    dismissPhoneAlert,
+    dismissAlert,
+    dismissPhoneAlert: dismissAlert,
     returnToFullscreen,
   };
 }

@@ -4,7 +4,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.config import settings
-from app.routers import auth, student, jobs, ai_engine, applications, notifications, skill_analysis
+from app.routers import auth, student, jobs, ai_engine, applications, notifications, skill_analysis, proctoring
 from app.database import close_database, get_database, using_supabase
 from app.seed import seed_demo_users
 
@@ -19,9 +19,17 @@ async def lifespan(app: FastAPI):
         from app.services.embedding_service import _load_bge
 
         warmup = asyncio.create_task(asyncio.to_thread(_load_bge))
+    # M9: delete proctoring snapshots older than the retention period, now and every 12 hours.
+    sweeper = None
+    if "pytest" not in sys.modules:
+        from app.services.retention import retention_loop
+
+        sweeper = asyncio.create_task(retention_loop(get_database))
     yield
     if warmup and not warmup.done():
         warmup.cancel()
+    if sweeper:
+        sweeper.cancel()
     await close_database()
 
 
@@ -50,6 +58,7 @@ app.include_router(jobs.router, prefix=f"{settings.API_V1_STR}/opportunities", t
 app.include_router(applications.router, prefix=f"{settings.API_V1_STR}/applications", tags=["Applications & Recruitment"])
 app.include_router(ai_engine.router, prefix=f"{settings.API_V1_STR}/ai", tags=["AI Engine & Mock Interviews"])
 app.include_router(notifications.router, prefix=f"{settings.API_V1_STR}/notifications", tags=["Notifications"])
+app.include_router(proctoring.router, prefix=f"{settings.API_V1_STR}/proctoring", tags=["Proctoring Agent"])
 app.include_router(
     skill_analysis.router,
     prefix=f"{settings.API_V1_STR}/skill-analysis",
