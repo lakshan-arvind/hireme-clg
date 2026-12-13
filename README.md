@@ -88,8 +88,9 @@ There are no demo users. Sign-in is email-first, and every step happens on `/aut
 
 The code is never shown on the page; it is only sent by email.
 
-- **SMTP set** (`SMTP_*` in `backend/.env`, e.g. Gmail with an app password): the API makes and sends the code. This is recommended, and required on Render for local mode.
-- **No SMTP, Supabase mode:** Supabase Auth sends and checks the code. In Supabase, open **Authentication → Emails → Templates**. In **Confirm signup**, **Magic Link** and **Reset Password**, include `{{ .Token }}`, for example `<h2>Your HireMe code</h2><p>Enter this code on the sign-in page:</p><h1>{{ .Token }}</h1>`. Supabase's built-in mailer only sends a few emails per hour. For real traffic, add SMTP, either in Supabase (Authentication → Emails → SMTP Settings) or in `backend/.env`.
+- **Supabase mode:** Supabase Auth sends and checks the code first. In Supabase, open **Authentication → Emails → Templates**. In **Confirm signup**, **Magic Link** and **Reset Password**, include `{{ .Token }}`, for example `<h2>Your HireMe code</h2><p>Enter this code on the sign-in page:</p><h1>{{ .Token }}</h1>`.
+- **Backup:** with `SMTP_*` set in `backend/.env` (e.g. Gmail with an app password), the API sends the code itself whenever Supabase fails or hits its email limit. Set `EMAIL_CODES_PRIMARY=smtp` to use SMTP first instead.
+- **Local mode** (no Supabase): SMTP only.
 - **Neither:** sign-up and reset show "Email sending is not set up on this server yet".
 
 Production also refuses to issue codes with the default `SECRET_KEY`.

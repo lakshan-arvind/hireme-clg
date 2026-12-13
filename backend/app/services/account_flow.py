@@ -71,14 +71,24 @@ def _is_registered(doc: Optional[dict]) -> bool:
     return bool(doc) and not doc.get("signup_pending")
 
 
-def delivery_method() -> Optional[str]:
-    if settings.SMTP_HOST.strip():
-        return "smtp"
+def delivery_methods() -> list[str]:
+    """Ways to email a code, in the order to try them. The next one is the backup if one fails."""
+    smtp = bool(settings.SMTP_HOST.strip())
+    methods: list[str] = []
     if using_supabase():
-        return "supabase"
-    if settings.EXPOSE_SIGNIN_CODES and settings.ENVIRONMENT != "production":
-        return "test"
-    return None
+        methods = ["supabase", "smtp"] if smtp else ["supabase"]
+        if smtp and settings.EMAIL_CODES_PRIMARY.strip().lower() == "smtp":
+            methods = ["smtp", "supabase"]
+    elif smtp:
+        methods = ["smtp"]
+    if not methods and settings.EXPOSE_SIGNIN_CODES and settings.ENVIRONMENT != "production":
+        methods = ["test"]
+    return methods
+
+
+def delivery_method() -> Optional[str]:
+    methods = delivery_methods()
+    return methods[0] if methods else None
 
 
 def _code_hash(code: str, email: str, purpose: str, jti: str) -> str:
@@ -151,6 +161,20 @@ async def _email_code(to: str, purpose: str, code: str) -> None:
         raise AuthError("We could not send the email right now. Please try again shortly.", 502) from exc
 
 
+async def _send_with_supabase(email: str, purpose: str, role: str) -> None:
+    """Supabase Auth makes and emails the code. A sign-up leaves an unconfirmed auth user (and, via the
+    trigger, a bare profile): that profile is marked unfinished until the code is used, even if the
+    email itself failed, so the address can still sign up through the backup sender."""
+    if purpose == "reset":
+        await supabase.send_recovery_otp(email)
+        return
+    db = await get_database()
+    try:
+        await supabase.send_email_otp(email, {"role": role})
+    finally:
+        await db.users.update_one({"email": email}, {"$set": {"signup_pending": True, "role": role}})
+
+
 def _supabase_email_error(exc: SupabaseError) -> AuthError:
     message = str(exc)
     lowered = message.lower()
@@ -209,8 +233,8 @@ async def send_code(email: str, purpose: str, role: Optional[str] = None) -> dic
     if settings.ENVIRONMENT == "production" and settings.SECRET_KEY == DEFAULT_SECRET:
         logger.error("SECRET_KEY is the development default: refusing to issue sign-in codes")
         raise AuthError("Sign-up is not configured on this server yet (SECRET_KEY).", 503)
-    method = delivery_method()
-    if not method:
+    methods = delivery_methods()
+    if not methods:
         logger.error("No way to email sign-in codes: set SMTP_HOST (or run in Supabase mode)")
         raise AuthError("Email sending is not set up on this server yet. Please contact the site owner.", 503)
 
@@ -220,30 +244,32 @@ async def send_code(email: str, purpose: str, role: Optional[str] = None) -> dic
     if purpose == "reset":
         chosen = normalize_role(doc.get("role"))
     jti = uuid.uuid4().hex
-    claims = {"sub": email, "kind": "otp", "purpose": purpose, "role": chosen, "jti": jti, "via": method}
+    claims = {"sub": email, "kind": "otp", "purpose": purpose, "role": chosen, "jti": jti}
     extra: dict = {}
-    try:
-        if method == "supabase":
-            if purpose == "signup":
-                await supabase.send_email_otp(email, {"role": chosen})
-                # The auth trigger made a bare profile for a new address: unfinished until the code is used.
-                db = await get_database()
-                await db.users.update_one({"email": email}, {"$set": {"signup_pending": True, "role": chosen}})
+    for index, method in enumerate(methods):
+        backup = methods[index + 1] if index + 1 < len(methods) else None
+        try:
+            if method == "supabase":
+                await _send_with_supabase(email, purpose, chosen)
             else:
-                await supabase.send_recovery_otp(email)
-        else:
-            code = f"{secrets.randbelow(10 ** CODE_DIGITS):0{CODE_DIGITS}d}"
-            claims["h"] = _code_hash(code, email, purpose, jti)
-            if method == "smtp":
-                await _email_code(email, purpose, code)
-            else:
-                extra["dev_code"] = code
-    except SupabaseError as exc:
-        _last_sent.pop(f"{purpose}:{email}", None)
-        raise _supabase_email_error(exc) from exc
-    except AuthError:
-        _last_sent.pop(f"{purpose}:{email}", None)
-        raise
+                code = f"{secrets.randbelow(10 ** CODE_DIGITS):0{CODE_DIGITS}d}"
+                claims["h"] = _code_hash(code, email, purpose, jti)
+                if method == "smtp":
+                    await _email_code(email, purpose, code)
+                else:
+                    extra["dev_code"] = code
+            claims["via"] = method
+            break
+        except (SupabaseError, AuthError) as exc:
+            claims.pop("h", None)
+            if backup:
+                logger.warning("Sending the %s code with %s failed (%s); trying %s", purpose, method,
+                               getattr(exc, "status", "") or exc.__class__.__name__, backup)
+                continue
+            _last_sent.pop(f"{purpose}:{email}", None)
+            if isinstance(exc, SupabaseError):
+                raise _supabase_email_error(exc) from exc
+            raise
     challenge = create_access_token(claims, timedelta(minutes=settings.EMAIL_CODE_EXPIRE_MINUTES))
     return {"challenge": challenge, "expires_in": settings.EMAIL_CODE_EXPIRE_MINUTES * 60, **extra}
 

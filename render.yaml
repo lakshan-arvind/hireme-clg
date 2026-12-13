@@ -29,6 +29,9 @@ services:
         sync: false
       - key: CORS_ORIGINS
         sync: false # your Vercel URL, e.g. https://hireme.vercel.app
+      # Supabase emails sign-in codes first; this SMTP account is the backup.
+      - key: EMAIL_CODES_PRIMARY
+        value: supabase
       - key: SMTP_HOST
         sync: false # e.g. smtp.gmail.com
       - key: SMTP_PORT

@@ -437,3 +437,49 @@ def test_email_code_signup_and_password_reset_with_supabase_auth(fake, client):
     assert client.post("/api/v1/auth/reset-password", json={"token": token, "password": "brandnew99"}).status_code == 200
     login = lambda pw: client.post("/api/v1/auth/login", json={"email": email, "password": pw, "role": "company"})
     assert login("strongpass1").status_code == 401 and login("brandnew99").status_code == 200
+
+
+def test_smtp_backs_up_supabase_when_its_email_limit_is_hit(fake, client, monkeypatch):
+    """Supabase sends first; when it refuses (rate limit) the code goes out over SMTP instead."""
+    from app.services import account_flow
+
+    monkeypatch.setattr(settings, "SMTP_HOST", "smtp.example.com")
+    monkeypatch.setattr(settings, "EMAIL_CODES_PRIMARY", "supabase")
+    mailed = []
+    monkeypatch.setattr(account_flow, "_send_smtp", lambda to, subject, text: mailed.append((to, subject)))
+    account_flow._last_sent.clear()
+
+    # Normal case: Supabase sends, SMTP stays unused.
+    sent = client.post("/api/v1/auth/send-code", json={"email": "first@example.com", "purpose": "signup"})
+    assert sent.status_code == 200 and not mailed and ("first@example.com", "email") in fake.mailed_codes
+
+    original = fake.send_email_otp
+
+    async def limited(email, metadata=None, create_first=False):
+        if create_first:  # Supabase made the unconfirmed user, then could not send the email
+            await original(email, metadata)
+        raise SupabaseError("email rate limit exceeded", 429)
+
+    for email, create_first in (("limited@example.com", False), ("half.made@example.com", True)):
+        monkeypatch.setattr(fake, "send_email_otp", lambda e, m=None, c=create_first: limited(e, m, c))
+        res = client.post("/api/v1/auth/send-code", json={"email": email, "purpose": "signup", "role": "company"})
+        assert res.status_code == 200, res.text
+        assert "dev_code" not in res.json()
+        to, subject = mailed[-1]
+        assert to == email
+        code = subject.split()[0]
+        token = client.post("/api/v1/auth/verify-code", json={"challenge": res.json()["challenge"], "code": code}).json()["token"]
+        done = client.post("/api/v1/auth/complete-signup", json={"token": token, "name": "Backup User", "password": "backup-pass1"})
+        assert done.status_code == 200, done.text
+        assert done.json()["role"] == "company"
+        assert len([u for u in fake.auth_users.values() if u["email"] == email]) == 1
+        assert client.post("/api/v1/auth/login", json={"email": email, "password": "backup-pass1", "role": "company"}).status_code == 200
+
+    # Both down: a clear message, never a code on screen.
+    def smtp_down(*_):
+        raise OSError("connection refused")
+
+    monkeypatch.setattr(account_flow, "_send_smtp", smtp_down)
+    monkeypatch.setattr(fake, "send_email_otp", lambda e, m=None: limited(e, m))
+    res = client.post("/api/v1/auth/send-code", json={"email": "nobody@example.com", "purpose": "signup"})
+    assert res.status_code == 502 and "dev_code" not in res.text
