@@ -30,6 +30,11 @@ const REPORT = {
     { skill: 'SQL', correct: 1, total: 2, percent: 50, difficulty: 'easy' },
     { skill: 'Python', correct: 2, total: 2, percent: 100, difficulty: 'hard' },
   ],
+  interview_coverage: [
+    { id: 'background', label: 'Experience and own contribution', level: 'strong', status: 'Clear evidence', score: 84,
+      quote: 'I built the placement portal backend with FastAPI.' },
+    { id: 'teamwork', label: 'Teamwork and setbacks', level: 'none', status: 'Not enough evidence', score: null, quote: '' },
+  ],
   structured_insights: { readiness_level: 'Interview-ready', top_3_actions: ['Revise SQL and retake the quiz'], skill_focus: ['SQL'] },
   integrity: {
     score: 82, level: 'Medium', flagged_for_review: true, reasons: ['Looking away from the screen (1x)'],
@@ -516,6 +521,29 @@ test.describe('Skill Analysis Studio proctoring', () => {
     await expect(page.getByRole('alertdialog', { name: 'Mobile phone detected' })).toBeVisible({ timeout: 8000 });
   });
 
+  test('TC-P28 the practice interview shows what Aria understood and why she asks again', async ({ page }) => {
+    await openStudioToProctorGate(page);
+    await page.route('**/interview/respond', (route) => route.fulfill({
+      contentType: 'application/json',
+      body: JSON.stringify({ interview: {
+        kind: 'redirect', turn: 2, total_turns: 8, approx_total: true, max_turns: 12, stage: 'intro',
+        acknowledgement: 'I hear you, though that is a little different from what I asked.',
+        question: 'Let me come back to it: what are you studying, and what do you like building?',
+        heard: { summary: 'You talked about watching cricket on weekends.' },
+      } }),
+    }));
+    await grantAllAndBegin(page);
+    await page.getByRole('button', { name: /def/ }).click();
+    await page.getByRole('button', { name: /Finish quiz/i }).click();
+    await page.getByRole('button', { name: /Run & continue to interview/i }).click();
+    await page.getByLabel('Your answer').fill('I like cricket and I watch every match on weekends.');
+    await page.getByRole('button', { name: /Send answer/i }).click();
+    await expect(page.getByTestId('answer-understood')).toContainText('Aria understood: You talked about watching cricket');
+    await expect(page.getByTestId('question-kind')).toHaveText('Back to the question');
+    await expect(page.getByTestId('question-count')).toHaveText('Question 2 · about 6 more');
+    await expect(page.getByText('Let me come back to it: what are you studying')).toBeVisible();
+  });
+
   test('TC-P18 the real face model runs in the browser and notices an empty camera', async ({ page }) => {
     // MediaPipe's routine start-up logs must not show up as console errors.
     const noisy = [];
@@ -552,6 +580,11 @@ test.describe('Skill Analysis Studio proctoring', () => {
     await expect(card).toContainText('Looking away from the screen');
     await expect(card).toContainText('a person will review them');
     await expect(page.getByTestId('integrity-identity')).toContainText('Identity check: Same person throughout');
+    const found = page.getByTestId('interview-coverage');
+    await expect(found).toContainText('What the interview found');
+    await expect(page.getByTestId('coverage-background')).toContainText('Clear evidence');
+    await expect(page.getByTestId('coverage-background')).toContainText('I built the placement portal backend');
+    await expect(page.getByTestId('coverage-teamwork')).toContainText('Not enough evidence');
     await expect(page.getByTestId('ai-disclaimer-report')).toContainText('never emotion or personality');
     const usage = page.getByTestId('ai-usage');
     await expect(usage).toContainText('AI used in this test: 6 AI calls · 2.3k tokens · 6 of 6 quiz questions reused');

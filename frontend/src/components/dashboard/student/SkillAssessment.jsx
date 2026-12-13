@@ -218,7 +218,7 @@ export default function SkillAssessment({ setCurrentPage }) {
       const iv = res.interview;
       setInterviewHistory((prev) => [...prev, {
         acknowledgement: interview?.acknowledgement, question: interview?.question, answer: answerDraft.trim(),
-        heard: iv.heard,
+        heard: iv.heard, kind: interview?.kind,
       }]);
       if (iv.completed) {
         speak(iv.tts_text);
@@ -361,6 +361,8 @@ export default function SkillAssessment({ setCurrentPage }) {
           stageId={interview.stage}
           turn={interview.turn}
           total={interview.total_turns}
+          approxTotal={Boolean(interview.approx_total)}
+          kind={interview.kind}
           history={interviewHistory}
           answer={answerDraft}
           onAnswer={setAnswerDraft}

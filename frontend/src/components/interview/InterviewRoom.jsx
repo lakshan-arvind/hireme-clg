@@ -9,7 +9,7 @@ function initials(name = '') {
 }
 
 /** Aria's video tile: photo, speaking ring, name and the current stage. */
-export function InterviewerPanel({ speaking, stageId, turn, total, onReplay }) {
+export function InterviewerPanel({ speaking, stageId, turn, total, approxTotal = false, onReplay }) {
   const stageIndex = Math.max(0, INTERVIEW_STAGES.findIndex((s) => s.id === stageId));
   return (
     <div className="rounded-3xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0E1220] overflow-hidden shadow-sm">
@@ -63,7 +63,11 @@ export function InterviewerPanel({ speaking, stageId, turn, total, onReplay }) {
       <div className="p-4 space-y-3">
         <div className="flex items-center justify-between text-xs">
           <span className="font-bold text-heading">{INTERVIEW_STAGES[stageIndex]?.label}</span>
-          {total ? <span className="text-subtext">Question {Math.min(turn, total)} of {total}</span> : null}
+          {total && approxTotal ? (
+            <span data-testid="question-count" className="text-subtext">
+              Question {turn}{total > turn ? ` · about ${total - turn} more` : ' · last question'}
+            </span>
+          ) : total ? <span className="text-subtext">Question {Math.min(turn, total)} of {total}</span> : null}
         </div>
         <div className="flex gap-1">
           {INTERVIEW_STAGES.map((s, i) => (
@@ -78,7 +82,15 @@ export function InterviewerPanel({ speaking, stageId, turn, total, onReplay }) {
   );
 }
 
-function AriaBubble({ text, question: q, highlight }) {
+/** What kind of question this is, when it isn't a new topic (practice interview). */
+const KIND_LABEL = {
+  follow_up: 'Follow-up',
+  probe: 'Asking for an example',
+  redirect: 'Back to the question',
+  resume_dig: 'From your resume',
+};
+
+function AriaBubble({ text, question: q, highlight, kind }) {
   return (
     <div className="flex gap-3">
       <img src={INTERVIEWER.photo} alt="" className="w-8 h-8 rounded-full object-cover object-top flex-shrink-0" />
@@ -87,7 +99,14 @@ function AriaBubble({ text, question: q, highlight }) {
           ? 'bg-blue-50 dark:bg-blue-500/10 border border-blue-200 dark:border-blue-500/25 text-heading'
           : 'bg-slate-100 dark:bg-white/5 text-heading'
       }`}>
-        <p className="text-[10px] font-bold text-blue-700 dark:text-blue-300 mb-1">{INTERVIEWER.name}</p>
+        <p className="text-[10px] font-bold text-blue-700 dark:text-blue-300 mb-1">
+          {INTERVIEWER.name}
+          {KIND_LABEL[kind] && (
+            <span data-testid="question-kind" className="ml-2 px-1.5 py-0.5 rounded-md bg-amber-500/15 text-amber-700 dark:text-amber-300">
+              {KIND_LABEL[kind]}
+            </span>
+          )}
+        </p>
         {text && <p>{text}</p>}
         {q && <p className="mt-2 font-semibold">{q}</p>}
       </div>
@@ -107,20 +126,28 @@ function HeardChips({ heard }) {
       </p>
     );
   }
+  const summary = heard.summary ? (
+    <p data-testid="answer-understood" className="text-[11px] text-subtext text-right pr-11 italic">
+      {INTERVIEWER.name.split(' ')[0]} understood: {heard.summary}
+    </p>
+  ) : null;
   const parts = [
     ...(heard.tech || []).slice(0, 4),
     ...(heard.numbers || []).slice(0, 3),
     ...(heard.ownership === 'I' && heard.actions?.length ? [`you ${heard.actions.slice(0, 2).join(', ')}`] : []),
     ...(heard.star ? [heard.star.split('').map((k) => STAR_NAMES[k]).join(' + ')] : []),
   ];
-  if (!parts.length) return null;
+  if (!parts.length) return summary;
   return (
+    <>
+    {summary}
     <div data-testid="answer-heard" className="flex flex-wrap justify-end items-center gap-1 pr-11">
       <span className="text-[10px] text-subtext">Picked up:</span>
       {parts.map((p) => (
         <span key={p} className="text-[10px] font-bold px-1.5 py-0.5 rounded-md border border-blue-500/25 bg-blue-500/10 text-blue-600 dark:text-blue-300">{p}</span>
       ))}
     </div>
+    </>
   );
 }
 
@@ -149,6 +176,8 @@ export default function InterviewRoom({
   stageId = 'intro',
   turn,
   total,
+  approxTotal = false,
+  kind = 'question',
   history = [],
   answer,
   onAnswer,
@@ -186,6 +215,7 @@ export default function InterviewRoom({
             stageId={stageId}
             turn={turn}
             total={total}
+            approxTotal={approxTotal}
             onReplay={spoken && speak ? () => speak(spoken) : undefined}
           />
         </div>
@@ -200,7 +230,7 @@ export default function InterviewRoom({
         <div className="flex-1 overflow-y-auto max-h-[52vh] px-4 sm:px-5 py-4 space-y-4">
           {history.map((h, i) => (
             <React.Fragment key={i}>
-              <AriaBubble text={[h.acknowledgement, h.question].filter(Boolean).join(' ')} />
+              <AriaBubble text={[h.acknowledgement, h.question].filter(Boolean).join(' ')} kind={h.kind} />
               <CandidateBubble text={h.answer} name={candidateName} />
               <HeardChips heard={h.heard} />
             </React.Fragment>
@@ -208,7 +238,7 @@ export default function InterviewRoom({
           <AnimatePresence mode="wait">
             {spoken && (
               <motion.div key={spoken} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
-                <AriaBubble text={acknowledgement} question={question} highlight />
+                <AriaBubble text={acknowledgement} question={question} highlight kind={kind} />
                 {groundedOn && question && (
                   <p data-testid="question-grounding" className="mt-1.5 ml-11 inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-md border border-blue-500/30 bg-blue-500/10 text-blue-600 dark:text-blue-300">
                     Based on your resume: {groundedOn}

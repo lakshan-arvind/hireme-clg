@@ -62,10 +62,13 @@ SYSTEM_PROMPT = (
     "score: 0-100 for this answer on relevance to q, specifics, their own role, clarity and structure (vague "
     "under 50; specific with a result 80+). Never judge personality, emotion, accent or appearance.\n"
     "strength: up to 8 words. improvement: up to 12 words, something they can do next time.\n"
-    "ack: under 25 words, a natural reaction to one specific thing they said. Do not start with thanks or "
-    "praise; don't praise an off-topic answer; if they said they don't know, reassure them.\n"
-    "question: one question, under 35 words, spoken style, using their words or the resume when it helps. "
-    "For next_topic it must serve next.goal."
+    "ack: one statement (not a question), under 25 words, reacting to one specific thing they said, the way a "
+    "calm interviewer would: \"So the JWT login was yours too.\" \"Cutting it to 200 ms with an index is a "
+    "real result.\" No thanks, no praise words (great, impressive, awesome, excellent, amazing), and nothing "
+    "positive about an off-topic answer. If they said they don't know, reassure them briefly.\n"
+    "question: one question, under 35 words, spoken style, using their words or the resume when it helps. A "
+    "redirect asks the same thing as q in other words. For next_topic, ask about next.goal; if this answer "
+    "already covered next.goal, ask about then.goal instead, and set topic to the id you asked about."
 )
 FINAL_PROMPT = (
     "You are Aria, a senior interviewer. This is the candidate's last answer of a practice interview, as JSON "
@@ -76,7 +79,7 @@ FINAL_PROMPT = (
     "they said; no thanks or praise opener)."
 )
 TURN_FORMAT = ('{"heard":"","action":"","evidence":{},"score":0,"strength":"","improvement":"",'
-               '"ack":"","question":""}')
+               '"ack":"","question":"","topic":""}')
 FINAL_FORMAT = '{"heard":"","evidence":{},"score":0,"strength":"","improvement":"","ack":""}'
 
 
@@ -165,6 +168,21 @@ def _without_steering(answer: str) -> str:
     return " ".join(p for p in parts if not answer_agent._INJECTION.search(p)).strip()
 
 
+_PRAISE = re.compile(
+    r"^\s*(thank(s| you)[^.!]*[.!]\s*|(that'?s|that is|it'?s|it is|this is|what) (a |an |really |such a |so |very )?"
+    r"(great|good|excellent|impressive|awesome|amazing|fantastic|wonderful|nice|interesting)\b[^.!]*[.!]\s*)",
+    re.I)
+
+
+def clean_ack(ack: str) -> str:
+    """Drop an opening "Thanks…" / "That's great…" sentence and any question: Aria reacts, then asks once."""
+    ack = _clean(ack, 240).replace("\u2019", "'")
+    for _ in range(2):
+        ack = _PRAISE.sub("", ack, count=1).strip()
+    sentences = [x for x in re.split(r"(?<=[.!?])\s+", ack) if x and not x.rstrip().endswith("?")]
+    return " ".join(sentences).strip()
+
+
 # ----------------------------------------------------------------------------- the LLM call
 def _history(transcript: list[dict]) -> dict[str, Any]:
     done = [t for t in transcript[:-1] if t.get("answer")]
@@ -182,39 +200,60 @@ def _coverage_map(reqs: list[dict]) -> dict[str, str]:
     return {r["id"]: f"{r['label']}: {r['level']}" for r in reqs}
 
 
-def _validate_turn(allowed: list[str], asked: list[str]):
+def _validate_turn(allowed: list[str], asked: list[str], topics: list[str]):
+    """Checks a turn reply; the reason for a rejection is kept so the retry can be told what to fix."""
     asked_low = {_clean(q, 400).lower() for q in asked}
 
     def check(result: dict) -> bool:
         question = _clean(result.get("question"), 400)
-        return (result.get("action") in allowed
-                and interview_agent._valid_score(result.get("score")) is not None
-                and 15 <= len(question) <= 360
-                and question.lower() not in asked_low
-                and bool(_clean(result.get("heard"), 300)))
+        problems = []
+        if result.get("action") not in allowed:
+            problems.append(f"action must be one of {allowed}")
+        if interview_agent._valid_score(result.get("score")) is None:
+            problems.append("score must be a number 0-100")
+        if not 15 <= len(question) <= 360:
+            problems.append("question must be one question of 15-360 characters")
+        if question.lower() in asked_low:
+            problems.append("question repeats an earlier one")
+        if not _clean(result.get("heard"), 300):
+            problems.append("heard is required")
+        if result.get("action") == "next_topic" and result.get("topic") and result["topic"] not in topics:
+            problems.append(f"topic must be one of {topics}")
+        check.reason = "; ".join(problems)
+        return not problems
+    check.reason = ""
     return check
 
 
 def _validate_final(result: dict) -> bool:
-    return interview_agent._valid_score(result.get("score")) is not None and bool(_clean(result.get("heard"), 300))
+    ok = interview_agent._valid_score(result.get("score")) is not None and bool(_clean(result.get("heard"), 300))
+    _validate_final.reason = "" if ok else "score (0-100) and heard are required"
+    return ok
 
 
 async def _call(purpose: str, system: str, user: str, max_tokens: int, validate) -> Optional[dict]:
     from app.services.llm_service import call_llm_structured
-    for attempt in range(2):  # one retry: a single bad reply shouldn't drop the conversation to rules
-        result = await call_llm_structured(purpose=purpose, system=system, user=user, max_tokens=max_tokens,
+    prompt = user
+    for attempt in range(2):  # one retry, told what was wrong: a single bad reply shouldn't drop to rules
+        result = await call_llm_structured(purpose=purpose, system=system, user=prompt, max_tokens=max_tokens,
                                            temperature=0.5 if attempt == 0 else 0.3, validate=validate)
         if result:
             return result
-    logger.warning("practice_interview_fallback purpose=%s", purpose)
+        reason = getattr(validate, "reason", "")
+        prompt = user + (f"\nYour previous reply was rejected: {reason}. Reply again." if reason else "")
+    logger.warning("practice_interview_fallback purpose=%s reason=%s", purpose, getattr(validate, "reason", ""))
     return None
 
 
-def _evidence(result: Optional[dict], reqs: list[dict]) -> dict[str, str]:
+def _evidence(result: Optional[dict], reqs: list[dict], answer: str, digest: dict,
+              asked_about: Optional[str] = None) -> dict[str, str]:
+    """The LLM's evidence, minus credit for a skill the candidate neither named nor was asked about."""
     raw = (result or {}).get("evidence")
     if not isinstance(raw, dict):
         return {}
-    return {k: v for k, v in raw.items() if coverage.find(reqs, k) and v in ("some", "strong")}
+    return {k: v for k, v in raw.items()
+            if coverage.find(reqs, k) and v in ("some", "strong")
+            and (coverage.mentions_skill(k, answer, digest) or (asked_about or "").lower() == k.lower())}
 
 
 # ----------------------------------------------------------------------------- rule-based fallback
@@ -240,7 +279,9 @@ def _fallback_question(action: str, *, question: str, digest: dict, target: Opti
                     "and what was the result?")
         return "Could you give me one concrete example, and tell me what you did yourself?"
     if action == "resume_dig" and linked:
-        return f"That sounds like {linked} on your resume. What was the hardest part of it, and how did you handle it?"
+        item = re.sub(r"^(Project|Work):\s*", "", linked)
+        item = re.sub(r"\s*\(.*\)$", "", item)
+        return f"That sounds like your {item} experience. What was the hardest part of it, and how did you handle it?"
     return target_question(target, role)
 
 
@@ -382,6 +423,10 @@ async def next_turn(transcript: list[dict], state: Optional[dict], answer: str, 
     target = None if is_last else coverage.next_target(reqs, exclude=current.get("req"), turns_left=turns_left)
     if target is None:
         is_last = True
+    # A second candidate, in case this very answer already covers the first one.
+    then = None
+    if target is not None and target["id"] != "motivation":
+        then = coverage.next_target(reqs, exclude=current.get("req"), turns_left=turns_left, skip=target["id"])
 
     signals = {k: v for k, v in {
         "relevance": digest.get("relevance"),
@@ -415,14 +460,17 @@ async def next_turn(transcript: list[dict], state: Optional[dict], answer: str, 
         if (digest["intent"] == "answer" and current.get("redirects", 0) < MAX_REDIRECTS
                 and state.get("followups", 0) < MAX_FOLLOWUPS and room):
             allowed.append("redirect")
-        user = json.dumps({**base, "allowed": allowed,
-                           "next": {"id": target["id"], "goal": target["goal"],
-                                    **({"resume": target["resume"]} if target.get("resume") else {})},
+        topic_of = lambda r: {"id": r["id"], "goal": r["goal"], **({"resume": r["resume"]} if r.get("resume") else {})}
+        user = json.dumps({**base, "allowed": allowed, "next": topic_of(target),
+                           **({"then": topic_of(then)} if then else {}),
                            "turns_left": turns_left}, ensure_ascii=False) + f"\n{TURN_FORMAT}"
         asked = [t.get("question", "") for t in transcript]
+        topics = [target["id"]] + ([then["id"]] if then else [])
         result = await _call("interview.practice_turn", SYSTEM_PROMPT, user, TURN_MAX_TOKENS,
-                             _validate_turn(allowed, asked))
+                             _validate_turn(allowed, asked, topics))
         action = result["action"] if result else _fallback_action(allowed, digest, linked)
+        if result and action == "next_topic" and then and result.get("topic") == then["id"]:
+            target = then
 
     # ---- score and evidence for this answer
     evidence_score = answer_agent.evidence_score(digest)
@@ -430,7 +478,12 @@ async def next_turn(transcript: list[dict], state: Optional[dict], answer: str, 
     score = interview_agent.cap_for_length(interview_agent.blend(llm_score, evidence_score), answer)
     if action == "redirect" or (result is None and signals.get("relevance", 1) < OFF_TOPIC):
         score = min(score, 40)  # an answer to a different question can't score well
-    evidence = _evidence(result, reqs) or ({} if action == "redirect" else coverage.rule_evidence(current_req, digest))
+    asked_about = current_req["id"] if current_req and action != "redirect" else None
+    evidence = _evidence(result, reqs, clean_answer, digest, asked_about) if result else coverage.rule_evidence(current_req, digest,
+                                                                                                    clean_answer)
+    if action == "redirect" and current_req:
+        # Off the question asked, but it can still be evidence for something else (a teamwork story, say).
+        evidence.pop(current_req["id"], None)
     coverage.add_evidence(reqs, evidence, quote=clean_answer, score=score)
     nlp_good, nlp_bad = answer_agent.feedback(digest)
     heard = _clean(result.get("heard"), 300) if result else _fallback_heard(digest, clean_answer)
@@ -448,7 +501,7 @@ async def next_turn(transcript: list[dict], state: Optional[dict], answer: str, 
         **({"linked": linked} if linked else {}),
     })
     heard_view = {**answer_agent.view(digest), "summary": heard, **({"linked": linked} if linked else {})}
-    ack = _clean(result.get("ack"), 240) if result else ""
+    ack = clean_ack(result.get("ack")) if result else ""
 
     if is_last:
         closing = (f"{ack + ' ' if ack else ''}That brings us to the end of the interview, "
@@ -460,6 +513,8 @@ async def next_turn(transcript: list[dict], state: Optional[dict], answer: str, 
     # ---- the next question
     if result:
         next_question = _clean(result["question"], 360)
+        if not ack and (action == "redirect" or digest.get("intent") in ("dont_know", "skip")):
+            ack = _fallback_ack(digest, action)  # these need a word before the question
     else:
         next_question = _fallback_question(action, question=question, digest=digest, target=target, role=role,
                                            linked=linked)

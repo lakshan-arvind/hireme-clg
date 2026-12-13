@@ -90,22 +90,26 @@ def open_count(reqs: list[dict]) -> int:
     return sum(1 for r in reqs if r["level"] == "none" and not (r["id"] == "motivation" and r["asked"]))
 
 
-def next_target(reqs: list[dict], *, exclude: Optional[str] = None, turns_left: int = 99) -> Optional[dict]:
+def next_target(reqs: list[dict], *, exclude: Optional[str] = None, turns_left: int = 99,
+                skip: Optional[str] = None) -> Optional[dict]:
     """The next topic: the first requirement with no evidence, motivation last.
 
     When only one turn is left, or nothing else is open, it is motivation. None when motivation
     has already been asked (the interview is over).
     """
     motivation = find(reqs, "motivation")
+    motivation_done = motivation["asked"] or motivation["level"] != "none"  # answered earlier, unprompted
     if turns_left <= 1:
-        return None if motivation["asked"] else motivation
+        return None if motivation_done else motivation
     for r in reqs:
-        if r["id"] in (exclude, "motivation") or r["level"] != "none":
+        if r["id"] in (exclude, skip, "motivation") or r["level"] != "none":
             continue
         if r["asked"] and r["scores"]:
             continue  # asked and answered without evidence: don't ask the same thing twice
         return r
-    return None if motivation["asked"] else motivation
+    if skip == "motivation":
+        return None
+    return None if motivation_done else motivation
 
 
 def add_evidence(reqs: list[dict], evidence: dict[str, str], *, quote: str, score: Optional[int]) -> None:
@@ -123,13 +127,22 @@ def add_evidence(reqs: list[dict], evidence: dict[str, str], *, quote: str, scor
             r["scores"].append(score)
 
 
-def rule_evidence(req: Optional[dict], digest: dict[str, Any]) -> dict[str, str]:
+def mentions_skill(rid: str, answer: str, digest: dict[str, Any]) -> bool:
+    """A skill requirement only gets evidence from an answer that talks about that skill."""
+    if not rid.lower().startswith("skill:"):
+        return True
+    skill = rid.split(":", 1)[1].strip().lower()
+    return skill in (answer or "").lower() or skill in {t.lower() for t in digest.get("tech", [])}
+
+
+def rule_evidence(req: Optional[dict], digest: dict[str, Any], answer: str = "") -> dict[str, str]:
     """Evidence when the LLM can't judge: from the Answer Agent's digest of the answer."""
     if not req or digest.get("intent") in ("skip", "dont_know") or digest.get("words", 0) < 15:
         return {}
     rel = digest.get("relevance")
     if rel is not None and rel < 0.45:
         return {}
+    # The answer to a skill question counts for that skill (e.g. indexes and EXPLAIN for SQL).
     out = {req["id"]: "some"}
     specific = bool(digest.get("numbers")) + (len(digest.get("star", "")) >= 2) + (digest.get("ownership") == "I")
     if specific >= 2:

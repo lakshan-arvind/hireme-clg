@@ -1,6 +1,28 @@
 # Skill Analyser practice mode: implementation plan (P1–P4)
 
-Status: **draft for review**, nothing implemented yet. Date: 2026-12-13.
+Status (2026-12-13): **P1 done**, P2–P4 not started. Reset tag before P1: `pre-p1-2026-12-13`.
+
+### P1 as built
+
+- **Code:**
+  - `backend/app/services/practice_interviewer.py`: the controller.
+  - `backend/app/agents/coverage.py`: requirements and evidence.
+  - `skill_journey_service.next_practice_turn`, used only by `routers/skill_analysis.py`.
+  - The job studio and the mock interview room still use `interviewer.py`, unchanged.
+- **Decided while testing with the real LLM (gpt-4o-mini):**
+  - Acknowledgements may not open with thanks or praise, and may not be a question. The prompt says so,
+    and `clean_ack` removes them if they slip through.
+  - The LLM gets two topic candidates (`next`, `then`). If the answer already covered the first, it asks about the second.
+  - A rejected reply is retried once, and the retry is told why it was rejected.
+  - A skill gets credit only if the answer names it, or if it was the skill Aria asked about.
+  - An off-topic (redirected) answer still counts as evidence for other requirements, but not for the question asked.
+  - Motivation answered early is not asked again.
+- **UI:**
+  - an "Aria understood: …" line under each answer;
+  - a label on follow-ups, probes, redirects and resume questions;
+  - "Question N · about M more";
+  - a "What the interview found" card in the report.
+- **Tests:** 16 backend tests (`test_practice_interview.py`) and browser test TC-P28. TC-P19 now covers the report card.
 
 The Skill Analyser is the candidate's **practice mode**: they train alone and are the only person who
 sees the report. The goal is an interview that feels like talking to a real interviewer, and a report

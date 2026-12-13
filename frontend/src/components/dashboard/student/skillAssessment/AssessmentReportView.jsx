@@ -7,6 +7,7 @@ import {
   ScoreRing, PerformanceRadar, HorizontalBarChart, ImprovementGapChart, CompanyMatchChart
 } from './AssessmentCharts';
 import IntegrityCard from './IntegrityCard';
+import InterviewCoverageCard from './InterviewCoverageCard';
 import AiDisclaimer from './AiDisclaimer';
 import AiUsageLine from './AiUsageLine';
 
@@ -148,6 +149,7 @@ export default function AssessmentReportView({ report, setCurrentPage }) {
         </div>
       )}
 
+      <InterviewCoverageCard coverage={report.interview_coverage} />
       <IntegrityCard integrity={report.integrity} />
       <AiUsageLine usage={report.ai_usage} />
       <AiDisclaimer kind="report" />

@@ -35,8 +35,8 @@ class FakeLLM:
         self.calls = []
 
     async def __call__(self, *, purpose, system, user, max_tokens, temperature=0.3, validate=None):
-        payload = json.loads(user.rsplit("\n", 1)[0])
-        self.calls.append({"purpose": purpose, "payload": payload})
+        payload = json.loads(user.split("\n", 1)[0])
+        self.calls.append({"purpose": purpose, "payload": payload, "retry_note": "rejected" in user})
         reply = self.replies.pop(0) if self.replies else None
         if callable(reply):
             reply = reply(payload)
@@ -134,7 +134,7 @@ def test_the_next_topic_is_the_biggest_gap(llm):
     fake = llm([turn("next_topic", "Let's talk about React. What did you build with it?",
                      {"background": "strong", "skill:Python": "some"})])
     transcript, state, _ = start()
-    run(transcript, state, GOOD)
+    run(transcript, state, GOOD.replace("with FastAPI", "with Python and FastAPI"))
     assert fake.calls[0]["payload"]["next"]["id"] == "background"   # asked before evidence was known
     reqs = state["requirements"]
     assert coverage.find(reqs, "background")["level"] == "strong"
@@ -155,6 +155,7 @@ def test_an_unusable_reply_is_retried_then_falls_back_without_saying_thanks(llm)
     transcript, state, _ = start()
     payload, state = run(transcript, state, "I made apps.")
     assert len(fake.calls) == 2
+    assert fake.calls[1]["retry_note"]                              # the retry is told what was wrong
     assert not payload["acknowledgement"].lower().startswith("thanks")
     assert payload["kind"] == "probe"                               # short and vague: ask for an example
     assert "concrete example" in payload["question"]
@@ -195,3 +196,67 @@ def test_repeat_request_keeps_the_question_open():
     assert payload["kind"] == "repeat"
     assert "introduce yourself" in payload["question"].lower()
     assert transcript[-1]["score"] is None
+
+
+def test_praise_openers_and_double_questions_are_removed():
+    assert pi.clean_ack("That's a great start, especially the portal! Tell me more?") == ""
+    assert pi.clean_ack("Thank you. So the JWT login was yours too.") == "So the JWT login was yours too."
+    assert pi.clean_ack("Cutting it to 200 ms is a real result.") == "Cutting it to 200 ms is a real result."
+
+
+def test_an_answer_that_already_covers_the_next_topic_moves_to_the_one_after(llm):
+    fake = llm([turn("next_topic", "Tell me how you have used React in a project?", {"background": "strong"}),
+                lambda p: dict(turn("next_topic", "How did you design the SQL schema for the portal?",
+                                    {"skill:Python": "strong"}), topic=p["then"]["id"])])
+    transcript, state, _ = start()
+    run(transcript, state, GOOD)
+    run(transcript, state, GOOD.replace("FastAPI", "Python"))
+    sent = fake.calls[1]["payload"]
+    assert sent["next"]["id"] == "skill:Python" and sent["then"]["id"] == "skill:React"
+    assert transcript[-1]["req"] == "skill:React"
+
+
+def test_motivation_answered_early_is_not_asked_again():
+    reqs = coverage.build(PROFILE, FOCUS, [])
+    for r in reqs:
+        r["level"] = "some"
+    assert coverage.next_target(reqs) is None
+
+
+def test_a_skill_gets_no_credit_from_an_answer_that_never_mentions_it(llm):
+    llm([turn("next_topic", "Tell me how you have used React in a project?", {"background": "strong"}),
+         turn("next_topic", "How did you design the SQL schema for the portal?",
+              {"skill:Python": "strong", "skill:React": "strong"})])
+    transcript, state, _ = start()
+    run(transcript, state, GOOD)
+    run(transcript, state, GOOD.replace("FastAPI", "Python"))       # says Python, never React
+    reqs = state["requirements"]
+    assert coverage.find(reqs, "skill:Python")["level"] == "strong"
+    assert coverage.find(reqs, "skill:React")["level"] == "none"
+
+
+def test_a_redirected_answer_still_counts_for_another_requirement(llm):
+    llm([turn("next_topic", "Tell me about the Placement Portal and your part in it.", {"background": "some"}),
+         turn("redirect", "Coming back to the portal: what did you build in it?",
+              {"background": "strong", "teamwork": "strong"}, score=35)])
+    transcript, state, _ = start()
+    run(transcript, state, GOOD)
+    run(transcript, state, "At Acme two of us changed the same table and missed a deadline. I set up a daily sync "
+                           "and a checklist, and the next release shipped on time.")
+    reqs = state["requirements"]
+    assert coverage.find(reqs, "teamwork")["level"] == "strong"
+    assert coverage.find(reqs, "background")["level"] == "some"   # the question asked: not credited
+    assert pi.clean_ack("It's great to hear about your passion for cricket.") == ""
+    assert pi.clean_ack("That\u2019s an impressive improvement!") == ""
+
+
+def test_the_answer_to_a_skill_question_counts_for_that_skill_without_naming_it(llm):
+    llm([turn("next_topic", "Let's talk about Python. What have you built with it?", {"background": "strong"}),
+         turn("next_topic", "Tell me how you have used React in a project?", {"skill:Python": "strong"})])
+    transcript, state, _ = start()
+    run(transcript, state, GOOD)
+    state["requirements"][1]["level"] = "none"
+    transcript[-1]["req"] = "skill:Python"
+    run(transcript, state, "I wrote the scraper with asyncio and cut the crawl from an hour to six minutes, "
+                           "then added retries so it survived flaky pages.")
+    assert coverage.find(state["requirements"], "skill:Python")["level"] == "strong"
