@@ -9,10 +9,6 @@ const HIGHLIGHT_TEXT = {
   amber: 'text-amber-700 dark:text-amber-300 hover:bg-amber-500/10',
 };
 
-const ACCENT_DOT = {
-  blue: 'bg-blue-500', red: 'bg-rose-500', green: 'bg-emerald-500', amber: 'bg-amber-500',
-};
-
 /**
  * Portal sidebar link. The active item gets an ink pill (white in dark mode) that slides
  * between items via a shared layoutId; featured items carry one of the RGB accents.
@@ -40,7 +36,6 @@ export default function SidebarNavItem({
           transition={{ type: 'spring', stiffness: 420, damping: 34 }}
         />
       )}
-      {active && <span className={`absolute left-1 top-2 bottom-2 w-1 rounded-full ${ACCENT_DOT[accent] || ACCENT_DOT.blue} z-10`} />}
       <Icon className="relative z-10 w-4 h-4 flex-shrink-0 transition-transform group-hover:scale-110" />
       <span className="relative z-10 flex-1 text-left truncate">{label}</span>
       {badge ? (

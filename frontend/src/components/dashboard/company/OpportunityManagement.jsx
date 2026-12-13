@@ -210,7 +210,7 @@ export default function OpportunityManagement() {
                   <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/20 space-y-2">
                     <p className="text-[11px] text-rose-700 dark:text-rose-300">
                       {opp.applicantsCount
-                        ? `Delete "${opp.title}"? It disappears for students, ${opp.applicantsCount} applicant(s) are notified, and their reports stay in your pipeline.`
+                        ? `Delete "${opp.title}"? It disappears for employees, ${opp.applicantsCount} applicant(s) are notified, and their reports stay in your pipeline.`
                         : `Delete "${opp.title}" permanently?`}
                     </p>
                     <div className="flex gap-2">

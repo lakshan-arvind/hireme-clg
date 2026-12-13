@@ -186,7 +186,7 @@ async def update_user_profile(user_id: str, updates: dict) -> Optional[dict]:
 # -------------------------------------------------------------- registration
 def _validate_registration(role: str, password: str) -> None:
     if role not in ROLES:
-        raise AuthError("Registration is only available for students and companies", 400)
+        raise AuthError("Registration is only available for employees and employers", 400)
     if len(password) < 8:
         raise AuthError("Password must be at least 8 characters", 400)
 

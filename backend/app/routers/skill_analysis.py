@@ -74,7 +74,7 @@ async def list_interest_presets(user=Depends(require_roles("student"))):
 @router.post("/sessions")
 async def start_skill_analysis(user=Depends(require_roles("student"))):
     db = await get_database()
-    doc = new_session_doc(user["id"], user.get("name", "Student"))
+    doc = new_session_doc(user["id"], user.get("name", "Employee"))
     result = await db.skill_analysis_sessions.insert_one(doc)
     session_id = str(result.inserted_id)
     return {"session_id": session_id, "step": "interests", "status": "started"}

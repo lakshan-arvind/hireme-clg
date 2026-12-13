@@ -175,10 +175,10 @@ async def login_user(body: UserLogin):
     actual = result["user"]["role"]
     if actual != role:
         await sign_out(result["access_token"])
-        label = "Company" if actual == "company" else "Student"
+        label = "Employer" if actual == "company" else "Employee"
         raise HTTPException(
             status_code=401,
-            detail=f"Wrong role selected. This account is registered as '{actual}'. Use the {label} sign-in.",
+            detail=f"Wrong role selected. This account is registered as an {label}. Use the {label} login.",
         )
     return _session_response(result, "authenticated")
 

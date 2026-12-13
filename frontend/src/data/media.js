@@ -31,17 +31,17 @@ export function imageUrl(key, { w = 800, h, q = 70 } = {}) {
 
 export const MEDIA = {
   hero: [
-    { src: aiRecruitmentOffice, alt: 'AI assistant helping students and a recruiter shortlist candidates' },
-    { src: humanRobotFistBump, alt: 'Student fist-bumping a friendly AI assistant at his desk' },
+    { src: aiRecruitmentOffice, alt: 'AI assistant helping employees and a recruiter shortlist candidates' },
+    { src: humanRobotFistBump, alt: 'Employee fist-bumping a friendly AI assistant at his desk' },
     { key: 'employersHighFive', alt: 'Hiring team celebrating a successful hire' },
     { key: 'graduation', alt: 'Graduates throwing caps in the air' },
   ],
   roles: {
-    student: { key: 'studentsTeam', alt: 'Students working together' },
-    company: { key: 'officeWorkshop', alt: 'Industry team planning in an office' },
+    student: { key: 'studentsTeam', alt: 'Employees working together' },
+    company: { key: 'officeWorkshop', alt: 'Employer team planning in an office' },
   },
-  about: { key: 'guestTalk', alt: 'Industry expert speaking to students' },
-  auth: { key: 'studentsCollaborating', alt: 'Students collaborating on laptops' },
+  about: { key: 'guestTalk', alt: 'Employer speaking to employees' },
+  auth: { key: 'studentsCollaborating', alt: 'Employees collaborating on laptops' },
   authByRole: {
     student: { src: employeeAuth, alt: 'Employee AI Assistant — Find. Prepare. Get Hired.' },
     company: { src: employerAuth, alt: 'Employer AI Assistant — Screen. Shortlist. Hire.' },

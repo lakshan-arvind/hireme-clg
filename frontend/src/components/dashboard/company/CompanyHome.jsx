@@ -1,3 +1,4 @@
+import { openNotificationsPanel } from '../../ui/NotificationBell';
 import React, { useState, useEffect } from 'react';
 import {
   Building2, Briefcase, Users, UserCheck, CheckCircle2,
@@ -61,7 +62,7 @@ export default function CompanyHome({ hiring, setActiveTab, setSelectedCandidate
             </span>
             <div className="space-y-1">
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-500/20 border border-indigo-400/30 text-indigo-300 text-xs font-semibold uppercase tracking-wider">
-                <Building2 className="w-3.5 h-3.5" /> Industry Portal
+                <Building2 className="w-3.5 h-3.5" /> Employer Portal
               </div>
               <h1 className="text-3xl font-extrabold tracking-tight">
                 {companyName}
@@ -264,7 +265,7 @@ export default function CompanyHome({ hiring, setActiveTab, setSelectedCandidate
               <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
                 <Sparkles className="w-4 h-4 text-amber-500" /> Hiring Notifications
               </h3>
-              <button onClick={() => setActiveTab('notifications')} className="text-xs text-indigo-500 hover:underline">
+              <button onClick={openNotificationsPanel} className="text-xs text-indigo-500 hover:underline">
                 View All
               </button>
             </div>

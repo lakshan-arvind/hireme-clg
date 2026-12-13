@@ -417,7 +417,7 @@ export default function PostedJobsDashboard({ setSelectedCandidate, setActiveTab
             {jobs.length ? 'No postings match your filters' : 'No jobs posted yet'}
           </h3>
           <p className="text-sm text-slate-500 dark:text-slate-400 max-w-md mx-auto">
-            Post a full-time job or internship. Students see it right away, upload their resume and take the AI assessment. Their reports show up here.
+            Post a full-time job or internship. Employees see it right away, upload their resume and take the AI assessment. Their reports show up here.
           </p>
           <button
             type="button"
@@ -498,7 +498,7 @@ export default function PostedJobsDashboard({ setSelectedCandidate, setActiveTab
                     <div className="w-full p-3 rounded-xl bg-rose-500/10 border border-rose-500/20 space-y-2">
                       <p className="text-[11px] text-rose-700 dark:text-rose-300">
                         {jobApps.length
-                          ? `Delete "${job.title}"? Students stop seeing it, ${jobApps.length} applicant(s) are notified, and their reports stay in your pipeline.`
+                          ? `Delete "${job.title}"? Employees stop seeing it, ${jobApps.length} applicant(s) are notified, and their reports stay in your pipeline.`
                           : `Delete "${job.title}" permanently?`}
                       </p>
                       <div className="flex gap-2">
@@ -541,7 +541,7 @@ export default function PostedJobsDashboard({ setSelectedCandidate, setActiveTab
                         tone="text-blue-500"
                         items={jobApps}
                         variant="all"
-                        emptyText="No applications yet. Students who upload a resume for this posting appear here."
+                        emptyText="No applications yet. Employees who upload a resume for this posting appear here."
                         {...cardProps}
                       />
                       <CandidateColumn
@@ -551,7 +551,7 @@ export default function PostedJobsDashboard({ setSelectedCandidate, setActiveTab
                         tone="text-emerald-500"
                         items={shortlisted}
                         variant="shortlisted"
-                        emptyText="No shortlisted candidates yet. Students who score 65% or more on the AI assessment appear here."
+                        emptyText="No shortlisted candidates yet. Employees who score 65% or more on the AI assessment appear here."
                         {...cardProps}
                       />
                     </div>

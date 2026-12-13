@@ -4,14 +4,18 @@ Flow
 ----
 1. ``check_email``: is this a returning user (ask for the password) or a new one?
 2. ``send_code``: email a 6-digit code, for ``signup`` (new address) or ``reset`` (forgot password).
-   The page gets back a signed ``challenge`` that holds the email, purpose, portal and a keyed hash of
-   the code. The code itself is only ever in the email.
+   The page gets back a signed ``challenge`` (email, purpose, portal, how the code was sent).
+   The code itself is only ever in the email.
 3. ``verify_code``: checks the code typed on the same page and returns a short-lived ``verified`` token.
 4. ``complete_signup`` (name + password) or ``reset_password`` (new password) use that token, then sign in.
 
-Codes are generated and checked here, so the same flow works in Supabase mode and local mode.
-Emails go out over SMTP (``SMTP_*`` settings). Without SMTP outside production, the code is logged
-and returned to the page as ``dev_code``, so development works without a mail server.
+Who sends the email
+-------------------
+* ``smtp``: ``SMTP_HOST`` is set. This API makes the code and emails it; the challenge holds a keyed hash.
+* ``supabase``: no SMTP, Supabase mode. Supabase Auth makes and emails the code (``/otp`` for sign-up,
+  ``/recover`` for reset) and checks it (``/verify``). Its email templates must show ``{{ .Token }}``.
+* ``test``: automated test servers only (``EXPOSE_SIGNIN_CODES``). The code is returned to the page.
+Otherwise the request fails with a clear "email is not set up" message; a code is never shown on screen.
 """
 from __future__ import annotations
 
@@ -33,6 +37,7 @@ from app.db.supabase_client import SupabaseError, supabase
 from app.services.auth_service import (
     ROLES,
     AuthError,
+    _completeness,
     create_access_token,
     create_user,
     decode_token,
@@ -49,6 +54,7 @@ CODE_DIGITS = 6
 MAX_ATTEMPTS = 5
 RESEND_COOLDOWN_S = 30
 VERIFIED_TTL = timedelta(minutes=15)
+DEFAULT_SECRET = "local-dev-only-secret-change-me"
 
 _last_sent: dict[str, float] = {}
 _attempts: dict[str, int] = {}
@@ -58,6 +64,21 @@ _spent: dict[str, float] = {}  # challenge / verified-token ids already used, wi
 # ------------------------------------------------------------------ helpers
 def _norm(email: str) -> str:
     return (email or "").strip().lower()
+
+
+def _is_registered(doc: Optional[dict]) -> bool:
+    """A finished account. A Supabase sign-up still waiting for its code does not count."""
+    return bool(doc) and not doc.get("signup_pending")
+
+
+def delivery_method() -> Optional[str]:
+    if settings.SMTP_HOST.strip():
+        return "smtp"
+    if using_supabase():
+        return "supabase"
+    if settings.EXPOSE_SIGNIN_CODES and settings.ENVIRONMENT != "production":
+        return "test"
+    return None
 
 
 def _code_hash(code: str, email: str, purpose: str, jti: str) -> str:
@@ -92,10 +113,6 @@ def _validate_password(password: str) -> None:
         raise AuthError("Password must be at least 8 characters", 400)
 
 
-def smtp_configured() -> bool:
-    return bool(settings.SMTP_HOST.strip())
-
-
 def _send_smtp(to: str, subject: str, text: str) -> None:
     message = EmailMessage()
     message["From"] = settings.SMTP_FROM or settings.SMTP_USER
@@ -114,8 +131,7 @@ def _send_smtp(to: str, subject: str, text: str) -> None:
         server.send_message(message)
 
 
-async def _deliver_code(to: str, purpose: str, code: str) -> dict:
-    """Email the code. Returns extra fields for the API answer (``dev_code`` in development only)."""
+async def _email_code(to: str, purpose: str, code: str) -> None:
     minutes = settings.EMAIL_CODE_EXPIRE_MINUTES
     if purpose == "signup":
         subject = f"{code} is your HireMe verification code"
@@ -125,18 +141,29 @@ async def _deliver_code(to: str, purpose: str, code: str) -> dict:
         intro = "We received a request to reset your HireMe password. Enter this code on the sign-in page:"
     text = (f"{intro}\n\n    {code}\n\nThe code works for {minutes} minutes. "
             "If you did not ask for it, you can ignore this email.\n\nHireMe")
-    if smtp_configured():
-        try:
-            await asyncio.to_thread(_send_smtp, to, subject, text)
-        except (OSError, smtplib.SMTPException) as exc:
-            logger.warning("SMTP delivery failed: %s", exc.__class__.__name__)
-            raise AuthError("We could not send the email right now. Please try again shortly.", 502) from exc
-        return {}
-    if settings.ENVIRONMENT == "production":
-        logger.error("SMTP is not configured: verification emails cannot be sent")
-        raise AuthError("Email delivery is not configured on this server.", 503)
-    logger.warning("SMTP is not configured; %s code for %s: %s", purpose, to, code)
-    return {"dev_code": code}
+    try:
+        await asyncio.to_thread(_send_smtp, to, subject, text)
+    except smtplib.SMTPAuthenticationError as exc:
+        logger.error("SMTP login failed: check SMTP_USER / SMTP_PASSWORD")
+        raise AuthError("The email server rejected our login. Please try again later.", 502) from exc
+    except (OSError, smtplib.SMTPException) as exc:
+        logger.warning("SMTP delivery failed: %s", exc.__class__.__name__)
+        raise AuthError("We could not send the email right now. Please try again shortly.", 502) from exc
+
+
+def _supabase_email_error(exc: SupabaseError) -> AuthError:
+    message = str(exc)
+    lowered = message.lower()
+    if exc.status == 429 or "rate limit" in lowered or "security purposes" in lowered:
+        return AuthError(
+            "Too many emails were requested. Wait a minute and try again "
+            "(Supabase's built-in mailer only sends a few emails per hour; add SMTP for more).", 429)
+    if "signups not allowed" in lowered:
+        return AuthError("New sign-ups are switched off in Supabase (Authentication > Sign In / Providers).", 503)
+    if exc.status in (400, 422):
+        return AuthError(message, 400)
+    logger.warning("Supabase could not send the email: %s", exc)
+    return AuthError("We could not send the email right now. Please try again shortly.", 502)
 
 
 def _claims(token: str, kind: str) -> dict:
@@ -151,10 +178,20 @@ def _claims(token: str, kind: str) -> dict:
     return payload
 
 
+def _wrong_code(jti: str, exp: float) -> AuthError:
+    attempts = _attempts.get(jti, 0) + 1
+    _attempts[jti] = attempts
+    left = MAX_ATTEMPTS - attempts
+    if left <= 0:
+        _spend(jti, exp)
+        return AuthError("Too many wrong codes. Request a new one.", 429)
+    return AuthError(f"That code is not right. {left} attempt{'s' if left != 1 else ''} left.", 400)
+
+
 # ------------------------------------------------------------------ steps
 async def check_email(email: str) -> dict:
     doc = await get_user_by_email(_norm(email))
-    if doc:
+    if _is_registered(doc):
         return {"exists": True, "role": normalize_role(doc.get("role"))}
     return {"exists": False, "role": None}
 
@@ -163,60 +200,87 @@ async def send_code(email: str, purpose: str, role: Optional[str] = None) -> dic
     email = _norm(email)
     if purpose not in PURPOSES:
         raise AuthError("Unknown purpose", 400)
-    registered = await get_user_by_email(email)
+    doc = await get_user_by_email(email)
+    registered = _is_registered(doc)
     if purpose == "signup" and registered:
         raise AuthError("This email is already registered. Sign in with your password.", 409)
     if purpose == "reset" and not registered:
         raise AuthError("There is no account with this email. Use New Registration to create one.", 404)
-    if settings.ENVIRONMENT == "production" and settings.SECRET_KEY == "local-dev-only-secret-change-me":
+    if settings.ENVIRONMENT == "production" and settings.SECRET_KEY == DEFAULT_SECRET:
         logger.error("SECRET_KEY is the development default: refusing to issue sign-in codes")
         raise AuthError("Sign-up is not configured on this server yet (SECRET_KEY).", 503)
+    method = delivery_method()
+    if not method:
+        logger.error("No way to email sign-in codes: set SMTP_HOST (or run in Supabase mode)")
+        raise AuthError("Email sending is not set up on this server yet. Please contact the site owner.", 503)
+
     _prune(time.time())
     _throttle(purpose, email)
-
     chosen = normalize_role(role) if normalize_role(role) in ROLES else "student"
     if purpose == "reset":
-        chosen = normalize_role(registered.get("role"))
-    code = f"{secrets.randbelow(10 ** CODE_DIGITS):0{CODE_DIGITS}d}"
+        chosen = normalize_role(doc.get("role"))
     jti = uuid.uuid4().hex
+    claims = {"sub": email, "kind": "otp", "purpose": purpose, "role": chosen, "jti": jti, "via": method}
+    extra: dict = {}
     try:
-        extra = await _deliver_code(email, purpose, code)
+        if method == "supabase":
+            if purpose == "signup":
+                await supabase.send_email_otp(email, {"role": chosen})
+                # The auth trigger made a bare profile for a new address: unfinished until the code is used.
+                db = await get_database()
+                await db.users.update_one({"email": email}, {"$set": {"signup_pending": True, "role": chosen}})
+            else:
+                await supabase.send_recovery_otp(email)
+        else:
+            code = f"{secrets.randbelow(10 ** CODE_DIGITS):0{CODE_DIGITS}d}"
+            claims["h"] = _code_hash(code, email, purpose, jti)
+            if method == "smtp":
+                await _email_code(email, purpose, code)
+            else:
+                extra["dev_code"] = code
+    except SupabaseError as exc:
+        _last_sent.pop(f"{purpose}:{email}", None)
+        raise _supabase_email_error(exc) from exc
     except AuthError:
         _last_sent.pop(f"{purpose}:{email}", None)
         raise
-    challenge = create_access_token(
-        {"sub": email, "kind": "otp", "purpose": purpose, "role": chosen, "jti": jti,
-         "h": _code_hash(code, email, purpose, jti)},
-        timedelta(minutes=settings.EMAIL_CODE_EXPIRE_MINUTES),
-    )
+    challenge = create_access_token(claims, timedelta(minutes=settings.EMAIL_CODE_EXPIRE_MINUTES))
     return {"challenge": challenge, "expires_in": settings.EMAIL_CODE_EXPIRE_MINUTES * 60, **extra}
 
 
 async def verify_code(challenge: str, code: str) -> dict:
     claims = _claims(challenge, "otp")
-    jti = claims["jti"]
-    attempts = _attempts.get(jti, 0)
-    if attempts >= MAX_ATTEMPTS:
+    jti, exp = claims["jti"], float(claims["exp"])
+    if _attempts.get(jti, 0) >= MAX_ATTEMPTS:
         raise AuthError("Too many wrong codes. Request a new one.", 429)
-    expected = claims["h"]
-    given = _code_hash((code or "").strip(), claims["sub"], claims["purpose"], jti)
-    if not hmac.compare_digest(expected, given):
-        _attempts[jti] = attempts + 1
-        left = MAX_ATTEMPTS - attempts - 1
-        if not left:
-            _spend(jti, float(claims["exp"]))
-        raise AuthError(
-            f"That code is not right. {left} attempt{'s' if left != 1 else ''} left." if left else
-            "Too many wrong codes. Request a new one.",
-            400 if left else 429,
-        )
-    _spend(jti, float(claims["exp"]))
+    code = (code or "").strip()
+    email = claims["sub"]
+    uid = None
+
+    if claims.get("via") == "supabase":
+        session = None
+        types = ("email", "signup") if claims["purpose"] == "signup" else ("recovery",)
+        for otp_type in types:
+            try:
+                session = await supabase.verify_email_otp(email, code, otp_type)
+                break
+            except SupabaseError as exc:
+                if exc.status not in (400, 401, 403, 422):
+                    raise
+        if not session:
+            raise _wrong_code(jti, exp)
+        uid = (session.get("user") or {}).get("id")
+    else:
+        if not hmac.compare_digest(claims.get("h", ""), _code_hash(code, email, claims["purpose"], jti)):
+            raise _wrong_code(jti, exp)
+
+    _spend(jti, exp)
     verified = create_access_token(
-        {"sub": claims["sub"], "kind": "verified", "purpose": claims["purpose"], "role": claims["role"],
-         "jti": uuid.uuid4().hex},
+        {"sub": email, "kind": "verified", "purpose": claims["purpose"], "role": claims["role"],
+         "jti": uuid.uuid4().hex, "uid": uid},
         VERIFIED_TTL,
     )
-    return {"verified": True, "token": verified, "purpose": claims["purpose"], "email": claims["sub"],
+    return {"verified": True, "token": verified, "purpose": claims["purpose"], "email": email,
             "role": claims["role"]}
 
 
@@ -228,10 +292,34 @@ async def complete_signup(token: str, name: str, password: str) -> dict:
     if not name:
         raise AuthError("Please enter your name", 400)
     _validate_password(password)
-    email = claims["sub"]
-    if await get_user_by_email(email):
+    email, role = claims["sub"], claims.get("role") or "student"
+    existing = await get_user_by_email(email)
+    if _is_registered(existing):
         raise AuthError("This email is already registered. Sign in with your password.", 409)
-    await create_user(name, email, password, claims.get("role") or "student")
+
+    uid = claims.get("uid")
+    if not uid and existing and using_supabase():
+        uid = str(existing["_id"])  # an earlier Supabase-mailed sign-up left an unconfirmed auth user
+    if uid and using_supabase():
+        # Supabase already made (and has now confirmed) the auth user: give it the password and profile.
+        try:
+            await supabase.admin_update_user(uid, {
+                "password": password, "email_confirm": True, "user_metadata": {"name": name, "role": role},
+            })
+        except SupabaseError as exc:
+            if exc.status in (400, 422):
+                raise AuthError(str(exc), 400) from exc
+            raise
+        now = datetime.now(timezone.utc).isoformat()
+        profile = {
+            "_id": uid, "email": email, "name": name, "role": role, "signup_pending": False,
+            "created_at": (existing or {}).get("created_at") or now, "updated_at": now,
+        }
+        profile["profileCompleteness"] = _completeness(profile)
+        db = await get_database()
+        await db.users.upsert_one(profile)
+    else:
+        await create_user(name, email, password, role)
     _spend(claims["jti"], float(claims["exp"]))
     return await sign_in(email, password)
 
@@ -244,7 +332,7 @@ async def reset_password(token: str, password: str) -> dict:
     email = claims["sub"]
     db = await get_database()
     doc = await db.users.find_one({"email": email})
-    if not doc:
+    if not _is_registered(doc):
         raise AuthError("There is no account with this email.", 404)
     if using_supabase():
         try:

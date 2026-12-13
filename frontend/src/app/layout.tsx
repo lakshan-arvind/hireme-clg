@@ -19,9 +19,9 @@ const poppins = Poppins({
 const mono = JetBrains_Mono({ subsets: ['latin'], variable: '--font-mono', display: 'swap' });
 
 export const metadata: Metadata = {
-  title: 'HireMe – Skill-Based Recruitment for Job Seekers and Employers',
+  title: 'HireMe – Skill-Based Recruitment for Employees and Employers',
   description:
-    'HireMe matches job seekers and employers on verified skills — AI resume analysis, skill assessments, interview practice and recruitment management in one platform.',
+    'HireMe matches employees and employers on verified skills — AI resume analysis, skill assessments, interview practice and recruitment management in one platform.',
 };
 
 export const viewport: Viewport = {

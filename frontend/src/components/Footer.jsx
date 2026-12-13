@@ -9,7 +9,7 @@ const COLUMNS = [
     links: [
       { label: 'How it works', href: '#how-it-works' },
       { label: 'Features', href: '#features' },
-      { label: 'For job seekers', href: '#job-seekers' },
+      { label: 'For employees', href: '#job-seekers' },
       { label: 'For employers', href: '#employers' },
       { label: 'FAQ', href: '#faq' },
     ],
@@ -17,7 +17,7 @@ const COLUMNS = [
   {
     title: 'Get started',
     links: [
-      { label: 'Create a job seeker profile', href: ROUTES.seekerSignup, page: true },
+      { label: 'Create an employee profile', href: ROUTES.seekerSignup, page: true },
       { label: 'Create an employer account', href: ROUTES.employerSignup, page: true },
       { label: 'Sign in', href: ROUTES.signIn, page: true },
     ],
@@ -34,7 +34,7 @@ export default function Footer() {
               <HireMeLogo />
             </a>
             <p className="mt-4 max-w-sm text-sm leading-relaxed text-subtext">
-              HireMe connects job seekers and employers on verified skills, with AI resume review, skill
+              HireMe connects employees and employers on verified skills, with AI resume review, skill
               assessments, interview practice and transparent job matching.
             </p>
           </div>
@@ -55,7 +55,7 @@ export default function Footer() {
           ))}
         </div>
         <div className="mt-12 border-t border-slate-200 pt-6 text-sm text-subtext dark:border-white/10">
-          © {new Date().getFullYear()} HireMe. Skill-based hiring for job seekers and employers.
+          © {new Date().getFullYear()} HireMe. Skill-based hiring for employees and employers.
         </div>
       </div>
     </footer>

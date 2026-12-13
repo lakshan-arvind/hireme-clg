@@ -224,7 +224,7 @@ function ProfileCard({ x, y, w = 196, h = 76 }) {
 export function HeroScene({ className }) {
   return (
     <Svg viewBox="0 0 640 470" className={className}
-      label="A job seeker and a recruiter connected through HireMe's AI, which shows a verified candidate profile">
+      label="An employee and a recruiter connected through HireMe's AI, which shows a verified candidate profile">
       <ellipse cx="320" cy="300" rx="310" ry="160" style={fill('backdrop')} />
       <Leaves x={42} y={410} s={1.1} />
       <Leaves x={612} y={404} s={0.9} flip />
@@ -261,7 +261,7 @@ export function HeroScene({ className }) {
 export function JobSeekerScene({ className }) {
   return (
     <Svg viewBox="0 0 440 320" className={className}
-      label="A job seeker with a laptop next to their verified skill profile and match score">
+      label="An employee with a laptop next to their verified skill profile and match score">
       <ellipse cx="220" cy="190" rx="210" ry="125" style={fill('backdrop')} />
       <Leaves x={30} y={300} s={0.95} />
 

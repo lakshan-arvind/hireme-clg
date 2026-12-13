@@ -53,8 +53,9 @@ class Settings(BaseSettings):
     CORS_ORIGINS: str = "http://localhost:3000,http://127.0.0.1:3000"
 
     # --- Account emails: one-time codes for sign-up and password reset ---------
-    # Sent over SMTP in both Supabase and local mode (e.g. Gmail with an app password, Brevo,
-    # Resend, SendGrid). Without SMTP_HOST outside production the code is logged and shown on the page.
+    # With SMTP_HOST set, the API emails the codes itself (Gmail app password, Brevo, Resend, ...).
+    # Without it, in Supabase mode Supabase Auth emails them: its "Confirm signup", "Magic Link" and
+    # "Reset Password" templates must contain {{ .Token }}. Local mode without SMTP cannot send codes.
     SMTP_HOST: str = ""
     SMTP_PORT: int = 587  # 465 = implicit TLS; anything else uses STARTTLS when SMTP_STARTTLS is on
     SMTP_USER: str = ""
@@ -62,6 +63,8 @@ class Settings(BaseSettings):
     SMTP_FROM: str = ""
     SMTP_STARTTLS: bool = True
     EMAIL_CODE_EXPIRE_MINUTES: int = 10
+    # Automated test servers only (tests/e2e_server.py): return the code to the page. Ignored in production.
+    EXPOSE_SIGNIN_CODES: bool = False
 
     @property
     def supabase_enabled(self) -> bool:

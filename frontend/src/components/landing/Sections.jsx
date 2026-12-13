@@ -123,7 +123,7 @@ export function Audiences() {
     <>
       <Audience
         id="job-seekers"
-        eyebrow="For job seekers"
+        eyebrow="For employees"
         title="Stand out with proof of what you can do"
         lead="Recruiters skim resumes in seconds. A verified skill profile tells them you can do the job."
         points={[
@@ -159,7 +159,7 @@ export function Audiences() {
 /* ──────────────────────────────── FAQ ──────────────────────────────── */
 const FAQS = [
   {
-    q: 'Is HireMe free for job seekers?',
+    q: 'Is HireMe free for employees?',
     a: 'Yes. Creating a profile, getting your resume reviewed and taking skill assessments are free, and no credit card is needed.',
   },
   {

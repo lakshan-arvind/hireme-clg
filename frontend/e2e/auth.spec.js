@@ -23,7 +23,7 @@ async function register(page, { role, email, name, password, viaLink = false }) 
   await page.getByTestId(`sign-in-role-${role}`).click();
   await page.locator('#email').fill(email);
   await page.getByRole('button', { name: viaLink ? /Send verification code/i : /^Continue$/i }).click();
-  await expect(page.getByText(`We sent a 6-digit code to ${email}`)).toBeVisible();
+  await expect(page.getByText(`We sent a verification code to ${email}`)).toBeVisible();
   await enterCode(page);
   await expect(page.getByRole('heading', { name: /Set up your profile/i })).toBeVisible();
   await page.locator('#profile-name').fill(name);

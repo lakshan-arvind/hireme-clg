@@ -5,8 +5,8 @@
 export const ROLES = [
   {
     id: 'student',
-    label: 'Student / Job Seeker',
-    shortLabel: 'Student',
+    label: 'Employee',
+    shortLabel: 'Employee',
     description: 'Showcase your skills, take assessments, practise interviews and apply to matched jobs.',
     gradient: 'from-blue-500 to-cyan-500',
     border: 'border-blue-500/40',
@@ -16,8 +16,8 @@ export const ROLES = [
   },
   {
     id: 'company',
-    label: 'Company / Employer',
-    shortLabel: 'Company',
+    label: 'Employer',
+    shortLabel: 'Employer',
     description: 'Post jobs with required skills, review matched candidates and manage your hiring pipeline.',
     gradient: 'from-indigo-500 to-purple-500',
     border: 'border-indigo-500/40',

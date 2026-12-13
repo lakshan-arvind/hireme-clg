@@ -3,7 +3,7 @@ import { ArrowRight, BadgeCheck, Briefcase, CheckCircle2, ClipboardCheck, FileSe
 import { HeroScene } from './Scenes';
 import { ButtonLink, Container, GlassFrame, IconTile, ROUTES } from './ui';
 
-const TRUST = ['Free for job seekers', 'No credit card required', 'Results you can share'];
+const TRUST = ['Free for employees', 'No credit card required', 'Results you can share'];
 
 const HIGHLIGHTS = [
   { icon: FileSearch, tone: 'blue', title: 'AI resume review', text: 'An ATS score and clear fixes for your resume.' },

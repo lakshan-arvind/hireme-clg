@@ -66,7 +66,7 @@ export default function CandidateSearch({ hiring, setSelectedCandidate, setActiv
 
       {candidates.length === 0 ? (
         <EmptyState icon={Users} title="No applicants yet" action="Post an opportunity" onAction={() => setActiveTab?.('opportunities')}>
-          Candidates appear here as soon as students apply to your postings.
+          Candidates appear here as soon as employees apply to your postings.
         </EmptyState>
       ) : results.length === 0 ? (
         <EmptyState icon={Search} title="No candidates match" action="Clear filters" onAction={clear} />

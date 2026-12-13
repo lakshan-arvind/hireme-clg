@@ -59,6 +59,7 @@ class FakeSupabase:
         self.auth_users: dict[str, dict] = {}
         self.sessions: dict[str, str] = {}
         self.objects: dict[str, bytes] = {}
+        self.mailed_codes: dict[tuple[str, str], str] = {}  # (email, kind) -> code Supabase Auth emailed
 
     # ---------------------------------------------------------- PostgREST
     def _rows(self, table):
@@ -164,6 +165,27 @@ class FakeSupabase:
             "role": metadata.get("role", "student"), "data": {},
         }])
         return user
+
+    async def send_email_otp(self, email, metadata=None):
+        if not any(u["email"] == email for u in self.auth_users.values()):
+            user = {"id": str(uuid.uuid4()), "email": email, "password": None, "user_metadata": metadata or {}}
+            self.auth_users[user["id"]] = user
+            await self.insert("profiles", [{  # the on_auth_user_created trigger
+                "id": user["id"], "email": email, "name": email.split("@")[0],
+                "role": (metadata or {}).get("role", "student"), "data": {},
+            }])
+        self.mailed_codes[(email, "email")] = f"{uuid.uuid4().int % 1_000_000:06d}"
+
+    async def send_recovery_otp(self, email):
+        if any(u["email"] == email for u in self.auth_users.values()):
+            self.mailed_codes[(email, "recovery")] = f"{uuid.uuid4().int % 1_000_000:06d}"
+
+    async def verify_email_otp(self, email, token, otp_type):
+        if self.mailed_codes.get((email, otp_type)) != token:
+            raise SupabaseError("Token has expired or is invalid", 403)
+        del self.mailed_codes[(email, otp_type)]
+        user = next(u for u in self.auth_users.values() if u["email"] == email)
+        return {"access_token": "sb-otp", "user": user}
 
     async def admin_update_user(self, user_id, attributes):
         user = self.auth_users[user_id]
@@ -388,21 +410,30 @@ def test_profile_resume_uses_private_storage(client, fake):
 
 
 def test_email_code_signup_and_password_reset_with_supabase_auth(fake, client):
-    """New address: a code verifies the email, then a Supabase Auth user is created. Reset sets a new password."""
+    """No SMTP: Supabase Auth emails the code and checks it. The code never comes back to the page."""
     email = "new.person@example.com"
     assert client.post("/api/v1/auth/check-email", json={"email": email}).json() == {"exists": False, "role": None}
-    sent = client.post("/api/v1/auth/send-code", json={"email": email, "purpose": "signup", "role": "company"}).json()
-    ok = client.post("/api/v1/auth/verify-code", json={"challenge": sent["challenge"], "code": sent["dev_code"]})
+    sent = client.post("/api/v1/auth/send-code", json={"email": email, "purpose": "signup", "role": "company"})
+    assert sent.status_code == 200, sent.text
+    assert "dev_code" not in sent.json()
+    code = fake.mailed_codes[(email, "email")]
+    # Waiting for the code does not count as an account.
+    assert client.post("/api/v1/auth/check-email", json={"email": email}).json()["exists"] is False
+    wrong = client.post("/api/v1/auth/verify-code", json={"challenge": sent.json()["challenge"], "code": "999999" if code != "999999" else "111111"})
+    assert wrong.status_code == 400 and "attempts left" in wrong.json()["detail"]
+    ok = client.post("/api/v1/auth/verify-code", json={"challenge": sent.json()["challenge"], "code": code})
     assert ok.status_code == 200, ok.text
     done = client.post("/api/v1/auth/complete-signup", json={
         "token": ok.json()["token"], "name": "Priya Nair", "password": "strongpass1"})
     assert done.status_code == 200, done.text
     assert done.json()["role"] == "company" and done.json()["user"]["name"] == "Priya Nair"
-    assert any(u["email"] == email for u in fake.auth_users.values())
     assert client.post("/api/v1/auth/check-email", json={"email": email}).json() == {"exists": True, "role": "company"}
+    assert len([u for u in fake.auth_users.values() if u["email"] == email]) == 1
 
-    reset = client.post("/api/v1/auth/send-code", json={"email": email, "purpose": "reset"}).json()
-    token = client.post("/api/v1/auth/verify-code", json={"challenge": reset["challenge"], "code": reset["dev_code"]}).json()["token"]
+    reset = client.post("/api/v1/auth/send-code", json={"email": email, "purpose": "reset"})
+    assert reset.status_code == 200 and "dev_code" not in reset.json()
+    token = client.post("/api/v1/auth/verify-code", json={
+        "challenge": reset.json()["challenge"], "code": fake.mailed_codes[(email, "recovery")]}).json()["token"]
     assert client.post("/api/v1/auth/reset-password", json={"token": token, "password": "brandnew99"}).status_code == 200
     login = lambda pw: client.post("/api/v1/auth/login", json={"email": email, "password": pw, "role": "company"})
     assert login("strongpass1").status_code == 401 and login("brandnew99").status_code == 200

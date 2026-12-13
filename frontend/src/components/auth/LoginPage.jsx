@@ -5,7 +5,7 @@
  *
  *   1. Portal (Employee / Employer) + email, or "Click here for New Registration".
  *   2a. Returning user: password. "Forgot password?" emails a code -> code -> new password.
- *   2b. New address: a 6-digit code is emailed -> code -> name + password -> dashboard.
+ *   2b. New address: a verification code is emailed -> code -> name + password -> dashboard.
  */
 import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
@@ -176,7 +176,7 @@ export default function LoginPage({ theme, onToggleTheme, initialMode = 'signin'
       setDevCode(res.dev_code || '');
       setCode('');
       setStep('code');
-      setNotice(`We sent a 6-digit code to ${email.trim()}.`);
+      setNotice(`We sent a verification code to ${email.trim()}.`);
     } catch (err) {
       if (err.status === 409) {
         setNotice('This email already has an account. Enter your password to sign in.');
@@ -240,8 +240,8 @@ export default function LoginPage({ theme, onToggleTheme, initialMode = 'signin'
   const handleCodeSubmit = async (e) => {
     e.preventDefault();
     resetMessages();
-    if (!/^\d{6}$/.test(code.trim())) {
-      setError('Enter the 6-digit code from the email');
+    if (!/^\d{6,10}$/.test(code.trim())) {
+      setError('Enter the code from the email');
       return;
     }
     setBusy('verify');
@@ -326,8 +326,8 @@ export default function LoginPage({ theme, onToggleTheme, initialMode = 'signin'
   }[step];
   const sub = {
     email: mode === 'register'
-      ? "Choose your portal and enter your email. We'll send you a 6-digit code to verify it."
-      : 'Skill-based hiring for job seekers and employers.',
+      ? "Choose your portal and enter your email. We'll email you a code to verify it."
+      : 'Skill-based hiring for employees and employers.',
     password: 'Enter your password to continue.',
     code: purpose === 'signup' ? 'Enter the code to verify your email.' : 'Enter the code to reset your password.',
     profile: 'Email verified. Tell us your name and choose a password.',
@@ -497,13 +497,13 @@ export default function LoginPage({ theme, onToggleTheme, initialMode = 'signin'
         {messages}
         {devCode && (
           <p className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-800 dark:text-amber-200">
-            Development server without email (SMTP): your code is{' '}
+            Test server (automated tests only): the code is{' '}
             <strong className="font-mono tracking-widest" data-testid="auth-dev-code">{devCode}</strong>
           </p>
         )}
         <div className="space-y-1.5">
           <label htmlFor="otp-code" className="block text-xs font-semibold text-subtext uppercase tracking-wider">
-            6-digit code
+            Verification code
           </label>
           <div className="relative">
             <KeyRound className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500 dark:text-slate-300 pointer-events-none z-10" />
@@ -512,14 +512,14 @@ export default function LoginPage({ theme, onToggleTheme, initialMode = 'signin'
               ref={focusRef}
               inputMode="numeric"
               autoComplete="one-time-code"
-              maxLength={6}
+              maxLength={10}
               value={code}
-              onChange={(e) => { setCode(e.target.value.replace(/\D/g, '').slice(0, 6)); setError(''); }}
+              onChange={(e) => { setCode(e.target.value.replace(/\D/g, '').slice(0, 10)); setError(''); }}
               placeholder="••••••"
-              className="input-hireme pl-10 pr-4 py-3 font-mono text-lg tracking-[0.5em]"
+              className="input-hireme pl-10 pr-4 py-3 font-mono text-lg tracking-[0.35em]"
             />
           </div>
-          <p className="text-[11px] text-subtext">The code works for 10 minutes. Check your spam folder if you can&apos;t see it.</p>
+          <p className="text-[11px] text-subtext">Check your inbox (and spam folder) for the email from HireMe.</p>
         </div>
         {submitButton('Verify code', 'Checking…', busy === 'verify')}
         <div className="flex justify-center">

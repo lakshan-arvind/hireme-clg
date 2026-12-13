@@ -428,7 +428,7 @@ async def finalize_session(session: dict, jobs: List[dict]) -> dict:
     )
 
     report = await build_detailed_report(
-        session.get("student_name", "Student"),
+        session.get("student_name", "Employee"),
         session.get("interests", []),
         skills,
         section_scores,

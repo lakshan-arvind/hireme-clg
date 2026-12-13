@@ -207,7 +207,7 @@ export default function AssessmentPrepModal({ opportunity, onClose, onApplicatio
           <div className="p-6 max-h-[65vh] overflow-y-auto space-y-5 animate-fadeIn">
             <div className="p-4 rounded-2xl bg-blue-500/10 border border-blue-500/20 flex items-center justify-between">
               <div>
-                <h3 className="text-sm font-bold text-heading">Review Student Information</h3>
+                <h3 className="text-sm font-bold text-heading">Review Employee Information</h3>
                 <p className="text-xs text-subtext">Ensure your academic, contact, and technical credentials are up to date.</p>
               </div>
               <Edit3 className="w-5 h-5 text-blue-400" />

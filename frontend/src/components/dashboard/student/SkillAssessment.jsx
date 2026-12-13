@@ -107,7 +107,7 @@ export default function SkillAssessment({ setCurrentPage }) {
       setSessionId(res.session_id);
       setStep('interests');
     } catch (e) {
-      setError(e.message || 'Could not start session. Log in as a student and ensure the backend is running.');
+      setError(e.message || 'Could not start session. Log in as an employee and ensure the backend is running.');
     } finally {
       setLoading(false);
     }

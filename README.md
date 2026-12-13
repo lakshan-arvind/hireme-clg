@@ -86,7 +86,13 @@ There are no demo users. Sign-in is email-first, and every step happens on `/aut
 2. **Returning user:** enter your password. **Forgot password?** emails a 6-digit code. Enter it, then choose a new password.
 3. **New address:** a 6-digit code is emailed. Enter it, set your name and password, and you land on your dashboard.
 
-The backend generates and checks the codes, and sends them with the `SMTP_*` settings in `backend/.env`. This works the same in Supabase and local mode. Without SMTP in development, the code is logged and shown on the page. Production refuses to issue codes without SMTP and a real `SECRET_KEY`.
+The code is never shown on the page; it is only sent by email.
+
+- **SMTP set** (`SMTP_*` in `backend/.env`, e.g. Gmail with an app password): the API makes and sends the code. This is recommended, and required on Render for local mode.
+- **No SMTP, Supabase mode:** Supabase Auth sends and checks the code. In Supabase, open **Authentication → Emails → Templates**. In **Confirm signup**, **Magic Link** and **Reset Password**, include `{{ .Token }}`, for example `<h2>Your HireMe code</h2><p>Enter this code on the sign-in page:</p><h1>{{ .Token }}</h1>`. Supabase's built-in mailer only sends a few emails per hour. For real traffic, add SMTP, either in Supabase (Authentication → Emails → SMTP Settings) or in `backend/.env`.
+- **Neither:** sign-up and reset show "Email sending is not set up on this server yet".
+
+Production also refuses to issue codes with the default `SECRET_KEY`.
 
 Automated tests create their own accounts (`backend/tests/fixture_users.py`). The Playwright suite runs against `backend/tests/e2e_server.py`.
 

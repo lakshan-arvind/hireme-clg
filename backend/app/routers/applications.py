@@ -349,7 +349,7 @@ async def upload_application_resume(
             await create_notification(
                 app["company_id"],
                 "New Applicant",
-                f"{(app.get('profile') or {}).get('name', 'A student')} applied for {app.get('job_title', 'your opening')}.",
+                f"{(app.get('profile') or {}).get('name', 'An employee')} applied for {app.get('job_title', 'your opening')}.",
                 "Recruitment",
                 {"application_id": application_id, "student_id": user["id"], "stage": "Visited"},
             )
@@ -714,7 +714,7 @@ async def terminate_assessment(
     )
 
     job_title = app.get("job_title", "Role")
-    student_name = (app.get("profile") or {}).get("name", "Student")
+    student_name = (app.get("profile") or {}).get("name", "Employee")
     await create_notification(
         user["id"],
         "Assessment ended early",
@@ -920,7 +920,7 @@ async def finalize_application(application_id: str, user=Depends(require_roles("
 
     profile = app.get("profile", {})
     perf = app.get("performance_report", {})
-    student_name = profile.get("name", "Student")
+    student_name = profile.get("name", "Employee")
     job_title = app.get("job_title", "Role")
     score = perf.get("overall_score", 0)
 

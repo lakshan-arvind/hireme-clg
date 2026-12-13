@@ -100,7 +100,7 @@ class TestAuth:
             json={"email": "student@hireme.ai", "password": "student123", "role": "company"},
         )
         assert res.status_code == 401
-        assert "registered as 'student'" in res.json()["detail"]
+        assert "registered as an Employee" in res.json()["detail"]
 
     def test_removed_portal_roles_cannot_log_in(self, client):
         for role in ("institution", "academician", "admin"):

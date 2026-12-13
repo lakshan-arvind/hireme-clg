@@ -78,7 +78,7 @@ export default function AuthShowcase({ title = 'Your career, accelerated by AI.'
           <blockquote className="text-sm text-slate-100 leading-relaxed">
             “The skill-gap report told me exactly what to learn. Three weeks later I cleared my first technical interview.”
           </blockquote>
-          <figcaption className="mt-2 text-xs text-slate-300">Final-year B.Tech student</figcaption>
+          <figcaption className="mt-2 text-xs text-slate-300">Final-year B.Tech graduate</figcaption>
         </motion.figure>
       </div>
     </motion.aside>

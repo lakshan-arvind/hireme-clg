@@ -13,7 +13,7 @@ const STUDENT_ROUTES = [
   { path: '/student/applications', title: 'Track Applications' },
 ];
 
-const REMOVED_PAGES = ['search', 'activity', 'portfolio', 'documents', 'skill-gaps', 'career-engine', 'learning', 'internships', 'mentorship', 'ai-interview'];
+const REMOVED_PAGES = ['search', 'notifications', 'activity', 'portfolio', 'documents', 'skill-gaps', 'career-engine', 'learning', 'internships', 'mentorship', 'ai-interview'];
 
 test.describe('Student Portal', () => {
   test.beforeEach(async ({ page }) => {
@@ -40,18 +40,25 @@ test.describe('Student Portal', () => {
     await expect(nav.getByRole('button')).toHaveCount(STUDENT_ROUTES.length);
   });
 
-  test('header bell opens notifications in place, with the URL kept in step', async ({ page }) => {
-    await page.goto('/student/dashboard');
-    const bell = page.getByTestId('student-notifications-bell');
-    await expect(bell).toBeVisible();
-    await bell.click();
-    await expect(page).toHaveURL(/\/student\/notifications$/);
-    await expect(page.getByRole('heading', { name: 'Notifications', exact: true }).first()).toBeVisible();
-    await page.locator('aside nav').getByRole('button', { name: 'Resume', exact: true }).click();
+  test('header bell opens a notifications panel without leaving the page', async ({ page }) => {
+    await page.goto('/student/resume');
+    await page.getByTestId('student-notifications-bell').click();
+    const panel = page.getByTestId('notifications-panel');
+    await expect(panel).toBeVisible();
     await expect(page).toHaveURL(/\/student\/resume$/);
+    await panel.getByRole('button', { name: 'Close notifications' }).click();
+    await expect(panel).toHaveCount(0);
+    // Back/Forward still follow in-place page switches.
+    await page.locator('aside nav').getByRole('button', { name: 'Skill Profile', exact: true }).click();
+    await expect(page).toHaveURL(/\/student\/skill-profile$/);
     await page.goBack();
-    await expect(page).toHaveURL(/\/student\/notifications$/);
-    await expect(page.getByRole('heading', { name: 'Notifications', exact: true }).first()).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Resume', exact: true }).first()).toBeVisible();
+  });
+
+  test('says Employee, not Student', async ({ page }) => {
+    await page.goto('/student/dashboard');
+    await expect(page.getByText('Employee portal').first()).toBeVisible();
+    await expect(page.getByText(/Student portal/i)).toHaveCount(0);
   });
 
   test('removed pages fall back to the dashboard', async ({ page }) => {

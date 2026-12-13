@@ -177,6 +177,35 @@ class SupabaseClient:
         )
         return response.json()
 
+    async def send_email_otp(self, email: str, metadata: Optional[dict] = None) -> None:
+        """Supabase Auth emails a one-time code ({{ .Token }} in the "Magic Link" / "Confirm signup"
+        templates). A new address becomes an unconfirmed auth user until the code is verified."""
+        await self._request(
+            "POST",
+            f"{self.base_url}/auth/v1/otp",
+            json={"email": email, "create_user": True, "data": metadata or {}},
+            headers={"apikey": self._anon_key(), "Content-Type": "application/json"},
+        )
+
+    async def send_recovery_otp(self, email: str) -> None:
+        """Supabase Auth emails a password-reset code ({{ .Token }} in the "Reset Password" template)."""
+        await self._request(
+            "POST",
+            f"{self.base_url}/auth/v1/recover",
+            json={"email": email},
+            headers={"apikey": self._anon_key(), "Content-Type": "application/json"},
+        )
+
+    async def verify_email_otp(self, email: str, token: str, otp_type: str) -> dict:
+        """Check a code Supabase emailed. Returns the session (with ``user``) on success."""
+        response = await self._request(
+            "POST",
+            f"{self.base_url}/auth/v1/verify",
+            json={"type": otp_type, "email": email, "token": token},
+            headers={"apikey": self._anon_key(), "Content-Type": "application/json"},
+        )
+        return response.json()
+
     async def admin_update_user(self, user_id: str, attributes: dict) -> dict:
         """Set a user's password / metadata / confirmation with the service-role admin API."""
         response = await self._request(

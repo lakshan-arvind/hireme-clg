@@ -15,6 +15,7 @@ def client(tmp_path, monkeypatch):
     monkeypatch.setattr("app.services.local_store.DATA_DIR", data_dir)
     monkeypatch.setattr(settings, "SMTP_HOST", "")
     monkeypatch.setattr(settings, "ENVIRONMENT", "development")
+    monkeypatch.setattr(settings, "EXPOSE_SIGNIN_CODES", True)  # test server: the code comes back to the test
     account_flow._last_sent.clear()
     from main import app
 
@@ -110,9 +111,27 @@ def test_smtp_delivery_never_shows_the_code(client, monkeypatch):
     assert _verify(client, res.json(), code).status_code == 200
 
 
-def test_production_needs_smtp_and_a_real_secret(monkeypatch):
+def test_without_email_delivery_the_code_is_never_shown(client, monkeypatch):
+    monkeypatch.setattr(settings, "EXPOSE_SIGNIN_CODES", False)
+    res = client.post("/api/v1/auth/send-code", json={"email": "nobody.mails@example.com", "purpose": "signup"})
+    assert res.status_code == 503 and "dev_code" not in res.text
+    assert "not set up" in res.json()["detail"]
+    # Test servers can never expose codes in production.
+    monkeypatch.setattr(settings, "EXPOSE_SIGNIN_CODES", True)
     monkeypatch.setattr(settings, "ENVIRONMENT", "production")
-    monkeypatch.setattr(settings, "SMTP_HOST", "")
+    assert account_flow.delivery_method() is None
+
+
+def test_production_refuses_the_default_secret(client, monkeypatch):
+    monkeypatch.setattr(settings, "ENVIRONMENT", "production")
+    monkeypatch.setattr(settings, "SMTP_HOST", "smtp.example.com")
+    monkeypatch.setattr(account_flow, "_send_smtp", lambda *a: None)
+    monkeypatch.setattr(settings, "SECRET_KEY", account_flow.DEFAULT_SECRET)
+
+    async def no_user(email):
+        return None
+
+    monkeypatch.setattr(account_flow, "get_user_by_email", no_user)  # production has no local store
     with pytest.raises(account_flow.AuthError) as err:
-        asyncio.run(account_flow._deliver_code("p@example.com", "signup", "123456"))
+        asyncio.run(account_flow.send_code("prod@example.com", "signup"))
     assert err.value.status == 503

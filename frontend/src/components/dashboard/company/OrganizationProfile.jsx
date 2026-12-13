@@ -53,7 +53,7 @@ export default function OrganizationProfile() {
 
   return (
     <form onSubmit={handleSave} className="space-y-6 max-w-4xl mx-auto">
-      <PageHeader icon={Building2} title="Company Profile" subtitle="Shown to students on each of your postings.">
+      <PageHeader icon={Building2} title="Company Profile" subtitle="Shown to employees on each of your postings.">
         {error && <span className="text-xs text-rose-600">{error}</span>}
         {saved && (
           <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-300 flex items-center gap-1">

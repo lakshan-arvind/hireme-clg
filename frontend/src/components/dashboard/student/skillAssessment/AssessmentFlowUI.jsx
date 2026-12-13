@@ -138,7 +138,7 @@ export function IntroHero({ onStart, loading, user }) {
           {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : <Sparkles className="w-5 h-5" />}
           Enter the studio
         </button>
-        {!user && <p className="text-xs text-amber-400">Sign in as a student to save your report.</p>}
+        {!user && <p className="text-xs text-amber-400">Sign in as an employee to save your report.</p>}
       </div>
     </motion.div>
   );

@@ -41,11 +41,11 @@ async def build_suggestion_report(app: dict, performance_report: dict, job: Opti
     narrative = performance_report.get("ai_narrative") or await generate_ai_performance_narrative(
         performance_report,
         app.get("job_title", "Role"),
-        profile.get("name", "Student"),
+        profile.get("name", "Employee"),
     )
 
     report_text = _format_report_text(
-        student_name=profile.get("name", "Student"),
+        student_name=profile.get("name", "Employee"),
         institution_name=profile.get("institution_name") or profile.get("college", ""),
         company=app.get("company_name", ""),
         job_title=app.get("job_title", ""),
@@ -83,7 +83,7 @@ def build_congratulations_report(app: dict, performance_report: dict) -> dict:
     profile = app.get("profile", {})
     overall = performance_report.get("overall_score", 0)
     report_text = _format_report_text(
-        student_name=profile.get("name", "Student"),
+        student_name=profile.get("name", "Employee"),
         institution_name=profile.get("institution_name") or profile.get("college", ""),
         company=app.get("company_name", ""),
         job_title=app.get("job_title", ""),
@@ -128,7 +128,7 @@ def _format_report_text(
         "=" * 40,
         f"Generated: {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC')}",
         "",
-        f"Student: {student_name}",
+        f"Employee: {student_name}",
         f"College: {institution_name}",
         f"Company Approached: {company}",
         f"Role: {job_title}",
@@ -180,7 +180,7 @@ def generate_report_docx(report: dict) -> bytes:
     doc = Document()
     doc.add_heading("HireMe AI Placement Report", 0)
     doc.add_paragraph(f"Report Type: {report.get('report_type', 'suggestion').title()}")
-    doc.add_paragraph(f"Student: {report.get('student_name', '')}")
+    doc.add_paragraph(f"Employee: {report.get('student_name', '')}")
     doc.add_paragraph(f"College: {report.get('institution_name', '')}")
     doc.add_paragraph(f"Company: {report.get('company', '')}")
     doc.add_paragraph(f"Role: {report.get('job_title', '')}")

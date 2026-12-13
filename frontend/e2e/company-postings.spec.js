@@ -214,7 +214,10 @@ test('C06 company deletes the posting; applicants are told and it disappears for
 
   await signIn(page, USERS.student);
   // The header bell counts the unread notice.
-  await expect(page.getByTestId('student-notifications-bell').locator('span')).toHaveText(/\d+/, { timeout: 15_000 });
+  await expect(page.getByTestId('student-notifications-bell-count')).toHaveText(/\d+/, { timeout: 15_000 });
+  await page.getByTestId('student-notifications-bell').click();
+  await expect(page.getByTestId('notifications-panel')).toContainText(/removed the posting/);
+  await page.keyboard.press('Escape');
   await page.goto('/student/jobs');
   await page.waitForTimeout(1500);
   await expect(page.getByText(TITLE)).toHaveCount(0);

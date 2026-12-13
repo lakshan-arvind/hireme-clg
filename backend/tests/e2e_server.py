@@ -22,7 +22,7 @@ def main() -> None:
     data_dir.mkdir(parents=True, exist_ok=True)
     os.environ.update({
         "SUPABASE_URL": "", "SUPABASE_SERVICE_ROLE_KEY": "", "OPENAI_API_KEY": "", "SMTP_HOST": "",
-        "ENVIRONMENT": "development", "HIREME_DATA_DIR": str(data_dir / "data_store"),
+        "ENVIRONMENT": "development", "EXPOSE_SIGNIN_CODES": "true", "HIREME_DATA_DIR": str(data_dir / "data_store"),
         "RESUME_UPLOAD_DIR": str(data_dir / "uploads"),
     })
     sys.path[:0] = [str(BACKEND), str(BACKEND / "tests")]
