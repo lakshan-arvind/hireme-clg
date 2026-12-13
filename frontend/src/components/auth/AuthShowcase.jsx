@@ -1,5 +1,5 @@
 import React from 'react';
-import { motion } from 'framer-motion';
+import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { CheckCircle2, Star } from 'lucide-react';
 import SmartImage from '../ui/SmartImage';
 import { MEDIA } from '../../data/media';
@@ -10,8 +10,36 @@ const HIGHLIGHTS = [
   { text: 'Matched jobs, internships & mentors', dot: 'text-emerald-300' },
 ];
 
-/** Photo panel shown beside the sign-in / register forms on large screens. */
-export default function AuthShowcase({ title = 'Your career, accelerated by AI.' }) {
+/** Visual panel shown beside the sign-in / register forms on large screens. */
+export default function AuthShowcase({ title = 'Your career, accelerated by AI.', role }) {
+  const reduced = useReducedMotion();
+  const roleMedia = role ? MEDIA.authByRole?.[role] : null;
+
+  if (roleMedia) {
+    return (
+      <motion.aside
+        initial={reduced ? false : { opacity: 0, x: -24 }}
+        animate={{ opacity: 1, x: 0 }}
+        transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
+        className="hidden lg:flex relative h-[540px] rounded-[2rem] overflow-hidden shadow-2xl ring-1 ring-slate-900/10 dark:ring-white/10 bg-[#fcfcfd] items-center justify-center p-6"
+      >
+        <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-brand z-10" />
+        <AnimatePresence mode="wait">
+          <motion.img
+            key={role}
+            src={roleMedia.src}
+            alt={roleMedia.alt}
+            initial={reduced ? { opacity: 1 } : { opacity: 0, scale: 0.97 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={reduced ? { opacity: 0 } : { opacity: 0, scale: 0.97 }}
+            transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+            className="w-full h-full object-contain select-none"
+          />
+        </AnimatePresence>
+      </motion.aside>
+    );
+  }
+
   return (
     <motion.aside
       initial={{ opacity: 0, x: -24 }}

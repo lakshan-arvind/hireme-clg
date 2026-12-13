@@ -11,10 +11,14 @@ export const CHECKS = {
   speech: { label: 'Talking during the quiz or coding round', limit: null, penalty: 3, blocking: false, vote: [3, 5] },
   identityMismatch: { label: 'Face did not match the one at the start', limit: null, penalty: 20, blocking: false, vote: [2, 3] },
 };
-export const LOOK_AWAY_YAW = 30;
-export const LOOK_AWAY_PITCH = 25;
-/** The identity check runs every this many ticks (seconds), since it is the heaviest model. */
-export const IDENTITY_EVERY_TICKS = 5;
+/**
+ * Phone vote on a low-memory computer, where the phone model runs on alternate seconds: 2 of its
+ * last 3 runs (6 seconds). With 80% of phones found per frame, a phone held up for 6 seconds is
+ * caught about 90% of the time; [3, 5] every second catches about 94% in 5 seconds.
+ * Head and eye limits come from the face scan (facescan.js); how often the identity check runs
+ * depends on the computer (device.js).
+ */
+export const PHONE_VOTE_LOW_TIER = [2, 3];
 /** A flag-only check (looking away, talking) is recorded at most this often. */
 export const FLAG_COOLDOWN_MS = 20000;
 

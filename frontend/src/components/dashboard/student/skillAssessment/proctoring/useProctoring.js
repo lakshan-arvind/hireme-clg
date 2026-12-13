@@ -2,12 +2,15 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { analyzeFaces, phoneScore, PHONE_MIN_SCORE, preloadVision } from './vision';
 import { createVoiceMonitor } from './voice';
 import {
-  averageDescriptor, distance, faceDescriptor, MATCH_THRESHOLD, preloadIdentity,
+  alignedFace, averageDescriptor, faceDescriptor, MATCH_THRESHOLD, preloadIdentity, referenceDistance,
 } from './identity';
 import {
-  CHECKS, FLAG_COOLDOWN_MS, IDENTITY_EVERY_TICKS, LOOK_AWAY_PITCH, LOOK_AWAY_YAW, SlidingVote, localDecision,
-  localIntegrity,
+  CHECKS, FLAG_COOLDOWN_MS, PHONE_VOTE_LOW_TIER, SlidingVote, localDecision, localIntegrity,
 } from './policy';
+import { deviceTier, SLOW_TICK_MS, tierSettings, yieldToBrowser } from './device';
+import {
+  averagePose, awayDirection, makeCalibration, SCAN_POSES, turnReached,
+} from './facescan';
 import { giveProctoringConsent, reportIdentityReference, reportProctorEvent } from '../../../../../services/proctoringService';
 
 /** Phone sightings allowed before the test is terminated (the last one terminates). */
@@ -108,7 +111,28 @@ function stopStream(stream) {
 
 const INITIAL_CHECKS = { face: 'checking', gaze: 'checking', phone: 'checking', voice: 'off', identity: 'checking' };
 const REFERENCE_FRAMES = 3;
-const REFERENCE_TIMEOUT_MS = 20000;
+/** Straight-ahead frames averaged for the calibration (more than for the reference, as pose is noisier). */
+const CENTER_FRAMES = 5;
+/** Frames a turn must be held before the scan step is accepted. */
+const HOLD_FRAMES = 2;
+const SCAN_STEP_TIMEOUT_MS = 20000;
+const THUMB_SIZE = 96;
+const INITIAL_SCAN = { status: 'idle', step: 0, progress: 0, problem: null, captured: [] };
+
+/** A small picture of the aligned face, shown only to the student during the scan. */
+function faceThumb(source, landmarks) {
+  try {
+    const crop = landmarks ? alignedFace(source, landmarks) : null;
+    if (!crop) return null;
+    const c = document.createElement('canvas');
+    c.width = THUMB_SIZE;
+    c.height = THUMB_SIZE;
+    c.getContext('2d').drawImage(crop, 0, 0, THUMB_SIZE, THUMB_SIZE);
+    return c.toDataURL('image/jpeg', 0.7);
+  } catch {
+    return null;
+  }
+}
 
 /**
  * Proctoring Agent for the AI studio: camera + mic + screen share gate, then, while `active`,
@@ -134,8 +158,12 @@ export default function useProctoring({ round = '', context = 'skill', assessmen
   const [checks, setChecks] = useState(INITIAL_CHECKS);
   const [consented, setConsented] = useState(false);
   const [consentError, setConsentError] = useState('');
-  // M8: 'idle' | 'capturing' | 'ready' | 'noface' | 'multiple' | 'unavailable'
+  // M8: 'idle' | 'capturing' | 'ready' | 'noface' | 'multiple' | 'timeout' | 'unavailable'
   const [identity, setIdentity] = useState('idle');
+  // Guided face scan: status 'idle' | 'running' | 'done' | 'failed' | 'unavailable'
+  const [faceScan, setFaceScan] = useState(INITIAL_SCAN);
+  // Live "turn back to the screen" hint: the direction while the head is past its limit.
+  const [gazeHint, setGazeHint] = useState(null);
   const [fullscreenLost, setFullscreenLost] = useState(false);
   const [detectorReady, setDetectorReady] = useState(true);
 
@@ -149,7 +177,9 @@ export default function useProctoring({ round = '', context = 'skill', assessmen
   const lastFlagRef = useRef({});
   const voiceRef = useRef(null);
   const roundRef = useRef(round);
-  const referenceRef = useRef(null); // face descriptor, kept in memory only, never sent anywhere
+  const referenceRef = useRef(null); // face descriptors, kept in memory only, never sent anywhere
+  const calibrationRef = useRef(null); // straight-ahead pose and head limits from the face scan
+  const scanTokenRef = useRef(0);
   const apiRef = useRef({ context, assessmentId });
   roundRef.current = round;
   apiRef.current = { context, assessmentId };
@@ -236,7 +266,8 @@ export default function useProctoring({ round = '', context = 'skill', assessmen
     setRequesting('camera');
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
-        video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: 'user' },
+        // 640x480 is enough for every check; a low-memory computer gets fewer frames per second.
+        video: { width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: tierSettings().frameRate }, facingMode: 'user' },
         audio: true,
       });
       if (!stream.getVideoTracks().length || !stream.getAudioTracks().length) {
@@ -250,8 +281,13 @@ export default function useProctoring({ round = '', context = 'skill', assessmen
       stream.getVideoTracks().forEach((t) => t.addEventListener('ended', () => onTrackEnded('camera')));
       stream.getAudioTracks().forEach((t) => t.addEventListener('ended', () => onTrackEnded('microphone')));
       setPermissions((p) => ({ ...p, camera: true }));
-      preloadVision();
-      preloadIdentity();
+      if (deviceTier() === 'low') {
+        // One model at a time keeps peak memory low: face first (the scan needs it), then the rest.
+        preloadVision({ sequential: true }).then(preloadIdentity);
+      } else {
+        preloadVision();
+        preloadIdentity();
+      }
       return true;
     } catch (err) {
       setPermissionError(
@@ -310,6 +346,7 @@ export default function useProctoring({ round = '', context = 'skill', assessmen
     voiceRef.current?.stop();
     voiceRef.current = createVoiceMonitor(cameraStreamRef.current);
     voiceRef.current?.resume();
+    setFaceScan((sc) => ({ ...sc, captured: [] })); // the scan pictures are not kept past this point
     activeRef.current = true;
     setActive(true);
     return true;
@@ -322,6 +359,7 @@ export default function useProctoring({ round = '', context = 'skill', assessmen
     alertRef.current = null;
     setAlert(null);
     setFullscreenLost(false);
+    setGazeHint(null);
     voiceRef.current?.stop();
     voiceRef.current = null;
     releaseMedia();
@@ -334,7 +372,7 @@ export default function useProctoring({ round = '', context = 'skill', assessmen
   }, []);
 
   /** One confirmed sighting: record it, ask the backend's policy what happens, then act. */
-  const raise = useCallback(async (type) => {
+  const raise = useCallback(async (type, detail = null) => {
     const count = (countsRef.current[type] || 0) + 1;
     countsRef.current = { ...countsRef.current, [type]: count };
     setCounts(countsRef.current);
@@ -358,7 +396,7 @@ export default function useProctoring({ round = '', context = 'skill', assessmen
       alertRef.current = { type, count: decision.count ?? count, limit: decision.limit ?? CHECKS[type].limit };
       setAlert(alertRef.current);
     } else {
-      setNotice({ type, at });
+      setNotice({ type, at, detail });
     }
   }, [recordViolation, terminate, callApi]);
 
@@ -378,35 +416,120 @@ export default function useProctoring({ round = '', context = 'skill', assessmen
     return true;
   }, [callApi]);
 
-  /** M8: take the face reference from a few frames with exactly one face. Only numbers, kept in memory. */
-  const captureReference = useCallback(async () => {
-    setIdentity('capturing');
+  /**
+   * M8 + face scan: the student looks straight ahead, then up, down, left and right. The straight
+   * frames give the face reference and the straight-ahead pose; each turn gives how far this person
+   * turns (which sets the limits during the test) and another reference from that angle.
+   * Only numbers are kept; the small pictures are shown to the student and dropped at the start.
+   */
+  const runFaceScan = useCallback(async () => {
+    scanTokenRef.current += 1;
+    const token = scanTokenRef.current;
+    const cancelled = () => scanTokenRef.current !== token;
+    const wait = tierSettings().tier === 'low' ? 250 : 150;
     referenceRef.current = null;
-    const samples = [];
-    const started = Date.now();
-    let last = 'noface';
+    calibrationRef.current = null;
+    setIdentity('capturing');
+    setFaceScan({ ...INITIAL_SCAN, status: 'running' });
+
+    const centerSamples = [];
+    const centerDescs = [];
+    const poseDescs = [];
+    const turns = {};
+    const signs = {};
+    const captured = [];
+    let base = null;
+    let descriptorsWork = true;
+    const describe = async (video, landmarks) => {
+      if (!descriptorsWork) return null;
+      try {
+        return await faceDescriptor(video, landmarks);
+      } catch {
+        descriptorsWork = false; // recognition model unavailable: keep the scan for the head limits
+        return null;
+      }
+    };
+    const fail = (problem) => {
+      setIdentity(problem === 'multiple' ? 'multiple' : problem === 'noface' ? 'noface' : 'timeout');
+      setFaceScan((sc) => ({ ...sc, status: 'failed', problem }));
+      return false;
+    };
+
     try {
-      while (samples.length < REFERENCE_FRAMES && Date.now() - started < REFERENCE_TIMEOUT_MS) {
-        // eslint-disable-next-line no-await-in-loop
-        await new Promise((r) => { window.setTimeout(r, 400); });
-        const video = cameraProbeRef.current || videoRef.current;
-        // eslint-disable-next-line no-await-in-loop
-        const face = await analyzeFaces(video);
-        if (!face) continue;
-        if (face.faces !== 1) { last = face.faces > 1 ? 'multiple' : 'noface'; setIdentity(last); continue; }
-        // eslint-disable-next-line no-await-in-loop
-        const d = await faceDescriptor(video, face.landmarks);
-        if (d) samples.push(d);
-        setIdentity('capturing');
+      for (let step = 0; step < SCAN_POSES.length; step += 1) {
+        const { pose } = SCAN_POSES[step];
+        setFaceScan((sc) => ({ ...sc, step, progress: 0, problem: null }));
+        const started = Date.now();
+        let hold = 0;
+        let best = null;
+        let problem = null;
+        let done = null; // { face, video } of the frame that completed the step
+        while (!done) {
+          if (cancelled()) return false;
+          if (Date.now() - started > SCAN_STEP_TIMEOUT_MS) return fail(problem || (pose === 'center' ? 'noface' : 'turn'));
+          // eslint-disable-next-line no-await-in-loop
+          await new Promise((r) => { window.setTimeout(r, wait); });
+          const video = cameraProbeRef.current || videoRef.current;
+          // eslint-disable-next-line no-await-in-loop
+          const face = await analyzeFaces(video);
+          if (cancelled()) return false;
+          if (!face) continue;
+          if (face.faces !== 1) {
+            problem = face.faces > 1 ? 'multiple' : 'noface';
+            hold = 0;
+            setFaceScan((sc) => ({ ...sc, problem }));
+            continue;
+          }
+          problem = null;
+          if (pose === 'center') {
+            centerSamples.push(face);
+            if (centerDescs.length < REFERENCE_FRAMES) {
+              // eslint-disable-next-line no-await-in-loop
+              const d = await describe(video, face.landmarks);
+              if (d) centerDescs.push(d);
+            }
+            const need = descriptorsWork ? REFERENCE_FRAMES : 0;
+            const progress = Math.min(centerSamples.length / CENTER_FRAMES, need ? centerDescs.length / need : 1);
+            setFaceScan((sc) => ({ ...sc, progress, problem: null }));
+            if (progress >= 1) {
+              base = averagePose(centerSamples.slice(-CENTER_FRAMES));
+              done = { face, video };
+            }
+          } else {
+            const t = turnReached(pose, face, base, signs);
+            hold = t.ok ? hold + 1 : 0;
+            if (t.ok && (!best || t.reach > best.reach)) best = t;
+            setFaceScan((sc) => ({ ...sc, progress: t.progress, problem: null }));
+            if (hold >= HOLD_FRAMES) {
+              turns[pose] = { sign: best.sign, reach: best.reach };
+              signs[pose] = best.sign;
+              // eslint-disable-next-line no-await-in-loop
+              const d = await describe(video, face.landmarks);
+              if (d) poseDescs.push(d);
+              done = { face, video };
+            }
+          }
+        }
+        captured.push({ pose, thumb: faceThumb(done.video, done.face.landmarks) });
+        setFaceScan((sc) => ({ ...sc, captured: [...captured], progress: 1 }));
       }
     } catch {
+      // The face model could not run here: the test can still go ahead with the default limits.
+      if (cancelled()) return false;
       setIdentity('unavailable');
+      setFaceScan((sc) => ({ ...sc, status: 'unavailable' }));
       return false;
     }
-    if (samples.length < REFERENCE_FRAMES) { setIdentity(last); return false; }
-    referenceRef.current = averageDescriptor(samples);
-    setIdentity('ready');
-    callApi(reportIdentityReference).catch(() => {});
+
+    calibrationRef.current = makeCalibration(base, turns);
+    if (centerDescs.length >= REFERENCE_FRAMES) {
+      referenceRef.current = { center: averageDescriptor(centerDescs), poses: poseDescs };
+      setIdentity('ready');
+      callApi(reportIdentityReference).catch(() => {});
+    } else {
+      setIdentity('unavailable');
+    }
+    setFaceScan((sc) => ({ ...sc, status: 'done', limits: calibrationRef.current.limits }));
     return true;
   }, [callApi]);
 
@@ -455,12 +578,18 @@ export default function useProctoring({ round = '', context = 'skill', assessmen
   // The Proctoring Agent loop: one camera frame and one second of audio per tick, each check voting.
   useEffect(() => {
     if (!active) return undefined;
+    let settings = tierSettings();
+    let tickMs = 0; // running average of how long one second's checks take
     const votes = Object.fromEntries(Object.entries(CHECKS).map(([t, c]) => [t, new SlidingVote(...c.vote)]));
+    // When the phone model runs on alternate seconds, vote over its last 3 runs (6 seconds).
+    if (settings.phoneEvery > 1) votes.phone = new SlidingVote(...PHONE_VOTE_LOW_TIER);
     const canFlag = (type) => Date.now() - (lastFlagRef.current[type] || 0) >= FLAG_COOLDOWN_MS;
     let busy = false;
     let tick = 0;
+    let awayStreak = 0;
+    let raisedThisTick = false; // a tick that reported an event waited on the network, not the models
 
-    const confirm = async (type, seen) => {
+    const confirm = async (type, seen, detail = null) => {
       const vote = votes[type];
       if (!vote.push(seen)) return false;
       vote.reset();
@@ -468,7 +597,8 @@ export default function useProctoring({ round = '', context = 'skill', assessmen
         if (!canFlag(type)) return false;
         lastFlagRef.current[type] = Date.now();
       }
-      await raise(type);
+      raisedThisTick = true;
+      await raise(type, detail);
       return true;
     };
 
@@ -476,37 +606,47 @@ export default function useProctoring({ round = '', context = 'skill', assessmen
       if (busy || alertRef.current || !activeRef.current) return;
       busy = true;
       tick += 1;
+      const started = performance.now();
+      raisedThisTick = false;
       try {
         const video = videoRef.current || cameraProbeRef.current;
         const next = {};
-        try {
-          const found = (await phoneScore(video)) >= PHONE_MIN_SCORE;
-          setDetectorReady(true);
-          next.phone = found ? 'seen' : 'clear';
-          if (await confirm('phone', found)) return;
-        } catch {
-          // Model could not load (e.g. offline) — keep the test running, show status in the HUD.
-          setDetectorReady(false);
-          next.phone = 'unavailable';
+        if (tick % settings.phoneEvery === 0) {
+          try {
+            const found = (await phoneScore(video, { between: yieldToBrowser })) >= PHONE_MIN_SCORE;
+            setDetectorReady(true);
+            next.phone = found ? 'seen' : 'clear';
+            if (await confirm('phone', found)) return;
+          } catch {
+            // Model could not load (e.g. offline) — keep the test running, show status in the HUD.
+            setDetectorReady(false);
+            next.phone = 'unavailable';
+          }
+          await yieldToBrowser();
         }
         try {
           const face = await analyzeFaces(video);
           if (face) {
             next.face = face.faces === 0 ? 'none' : face.faces > 1 ? 'multiple' : 'ok';
-            const away = face.faces === 1
-              && (Math.abs(face.yaw) > LOOK_AWAY_YAW || Math.abs(face.pitch) > LOOK_AWAY_PITCH);
-            next.gaze = face.faces === 1 ? (away ? 'away' : 'ok') : 'checking';
+            // Head past this student's limit (from the face scan), or eyes turned away.
+            const direction = awayDirection(face, calibrationRef.current);
+            const away = Boolean(direction);
+            next.gaze = face.faces === 1 ? (direction || 'ok') : 'checking';
+            awayStreak = away ? awayStreak + 1 : 0;
+            setGazeHint(awayStreak >= 2 ? direction : null);
             if (await confirm('multipleFaces', face.faces > 1)) return;
             if (await confirm('noFace', face.faces === 0)) return;
-            if (await confirm('lookingAway', away)) return;
-            // Identity: every few seconds, when exactly one face faces the camera.
+            if (await confirm('lookingAway', away, direction)) return;
+            // Identity: every few seconds, when exactly one face faces the camera. Offset by one
+            // tick so it never shares a second with the phone model on a low-memory computer.
             if (!referenceRef.current) {
               next.identity = 'unavailable';
-            } else if (tick % IDENTITY_EVERY_TICKS === 0 && face.faces === 1 && !away) {
+            } else if ((tick + 1) % settings.identityEvery === 0 && face.faces === 1 && !away) {
               try {
+                await yieldToBrowser();
                 const d = await faceDescriptor(video, face.landmarks);
                 if (d) {
-                  const mismatch = distance(d, referenceRef.current) > MATCH_THRESHOLD;
+                  const mismatch = referenceDistance(d, referenceRef.current) > MATCH_THRESHOLD;
                   next.identity = mismatch ? 'mismatch' : 'match';
                   if (await confirm('identityMismatch', mismatch)) return;
                 }
@@ -531,14 +671,22 @@ export default function useProctoring({ round = '', context = 'skill', assessmen
         setChecks((prev) => ({ ...prev, ...next }));
       } finally {
         busy = false;
+        // A computer that can't keep up moves to the low tier for the rest of the test.
+        const took = performance.now() - started;
+        if (!raisedThisTick) tickMs = tickMs ? tickMs * 0.8 + took * 0.2 : took;
+        if (settings.tier !== 'low' && tick >= 5 && tickMs > SLOW_TICK_MS) {
+          settings = tierSettings('low');
+          votes.phone = new SlidingVote(...PHONE_VOTE_LOW_TIER);
+        }
       }
     }, DETECT_INTERVAL_MS);
-    return () => window.clearInterval(timer);
+    return () => { window.clearInterval(timer); setGazeHint(null); };
   }, [active, raise]);
 
   // Always release devices when the studio unmounts.
   useEffect(() => () => {
     activeRef.current = false;
+    scanTokenRef.current += 1; // stops a face scan in progress
     voiceRef.current?.stop();
     stopStream(cameraStreamRef.current);
     stopStream(screenStreamRef.current);
@@ -561,7 +709,11 @@ export default function useProctoring({ round = '', context = 'skill', assessmen
     consentError,
     giveConsent,
     identity,
-    captureReference,
+    faceScan,
+    runFaceScan,
+    /** Kept for callers of the earlier one-step reference. */
+    captureReference: runFaceScan,
+    gazeHint,
     phoneAlert: alert?.type === 'phone',
     phoneWarnings: counts.phone || 0,
     fullscreenLost,

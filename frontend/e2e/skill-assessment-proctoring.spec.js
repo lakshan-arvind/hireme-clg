@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { loginAs, clearSession } from './helpers/auth.js';
+import { completeFaceScan } from './helpers/fakeDevices.js';
 
 /**
  * Proctored AI Skill Analysis Studio.
@@ -161,6 +162,7 @@ async function installFakeDevices(page) {
 
     window.__hiremeProctorDetector = async () => ctl.phoneInView;
     window.__hiremeFaceDetector = async () => ctl.face;
+    window.__hiremeDeviceTier = 'normal'; // a test machine's core count must not change the timings
     window.__hiremeVoiceDetector = async () => ctl.speaking;
     window.__hiremeIdentityDetector = async () => ctl.descriptor;
     window.speechSynthesis && (window.speechSynthesis.speak = () => {});
@@ -196,6 +198,7 @@ async function openStudioToProctorGate(page, { consent = true } = {}) {
 
 async function grantAllAndBegin(page) {
   await page.getByRole('button', { name: /Allow camera & mic/i }).click();
+  await completeFaceScan(page);
   await page.getByRole('button', { name: /Share screen/i }).click();
   await page.getByRole('button', { name: /Begin test/i }).click();
   await expect(page.getByText(ASSESSMENT.mcq[0].question)).toBeVisible();
@@ -239,7 +242,7 @@ test.describe('Skill Analysis Studio proctoring', () => {
     await expect(page.getByText(ASSESSMENT.mcq[0].question)).toHaveCount(0);
   });
 
-  test('TC-P03 test stays locked until camera, mic and screen are all granted', async ({ page }) => {
+  test('TC-P03 test stays locked until camera, mic, screen and the face scan are all done', async ({ page }) => {
     await openStudioToProctorGate(page);
     const begin = page.getByRole('button', { name: /Begin test/i });
 
@@ -249,6 +252,10 @@ test.describe('Skill Analysis Studio proctoring', () => {
 
     await page.getByRole('button', { name: /Share screen/i }).click();
     await expect(page.getByText('Granted')).toHaveCount(2);
+    // The face scan needs its own permission click; until it is done the test stays locked.
+    await expect(page.getByTestId('face-scan')).toHaveAttribute('data-status', 'idle');
+    await expect(begin).toBeDisabled();
+    await completeFaceScan(page);
     await expect(begin).toBeEnabled();
 
     expect(await page.evaluate(() => window.__proctorTest.fullscreenRequests)).toBe(0);
@@ -420,14 +427,93 @@ test.describe('Skill Analysis Studio proctoring', () => {
     await expect(hud).toContainText('1 person');
     await expect(hud).toContainText('Integrity 100');
     await page.evaluate(() => { window.__proctorTest.face = { faces: 1, yaw: 45, pitch: 0 }; });
-    await expect(page.getByTestId('proctor-notice')).toContainText('keep your eyes on the screen', { timeout: 7000 });
-    await expect(hud).toContainText('Looking away');
+    await expect(page.getByTestId('proctor-notice')).toContainText('turned too far to the left', { timeout: 7000 });
+    await expect(hud).toContainText('Turned left');
     await expect(hud).toContainText('Integrity 97');
     await page.evaluate(() => { window.__proctorTest.face = { faces: 1, yaw: 0, pitch: 0 }; window.__proctorTest.speaking = true; });
     await expect(page.getByTestId('proctor-notice')).toContainText('talk during the quiz', { timeout: 8000 });
     await expect(hud).toContainText('Integrity 94');
     await expect(page.getByRole('alertdialog')).toHaveCount(0);
     await expect(page.getByText(ASSESSMENT.mcq[0].question)).toBeVisible();
+  });
+
+  test('TC-P24 the face scan asks for permission and walks through five poses', async ({ page }) => {
+    await openStudioToProctorGate(page);
+    await page.getByRole('button', { name: /Allow camera & mic/i }).click();
+    const scan = page.getByTestId('face-scan');
+    await expect(scan).toContainText('Look straight at the screen, then up, down, left and right');
+    // Nothing is scanned until the student clicks the permission button.
+    await page.waitForTimeout(800);
+    await expect(scan).toHaveAttribute('data-status', 'idle');
+    // Hold the head still: the scan takes the straight pose, then waits on "up" and gives a hint.
+    await page.getByRole('button', { name: /Allow face scan/i }).click();
+    await expect(scan).toHaveAttribute('data-pose', 'up', { timeout: 10000 });
+    await expect(page.getByTestId('scan-overlay')).toContainText('Slowly tilt your head up');
+    await expect(page.getByTestId('scan-pose-center')).toHaveAttribute('data-done', 'true');
+    await expect(page.getByTestId('scan-pose-up')).toHaveAttribute('data-done', 'false');
+    // Turning the head the way each step asks finishes the scan.
+    const poses = { up: { pitch: 20 }, down: { pitch: -20 }, left: { yaw: 25 }, right: { yaw: -25 } };
+    for (const [pose, angle] of Object.entries(poses)) {
+      await expect(scan).toHaveAttribute('data-pose', pose, { timeout: 10000 });
+      await page.evaluate((a) => { window.__proctorTest.face = { faces: 1, yaw: 0, pitch: 0, ...a }; }, angle);
+      await expect(page.getByTestId(`scan-pose-${pose}`)).toHaveAttribute('data-done', 'true', { timeout: 10000 });
+      await page.evaluate(() => { window.__proctorTest.face = { faces: 1, yaw: 0, pitch: 0 }; });
+    }
+    await expect(scan).toHaveAttribute('data-status', 'done');
+    // Limits are 70% of each turn, kept between 18 and 30 degrees (14 and 25 up/down).
+    await expect(scan).toContainText('Allowed turn: left 18°, right 18°, up 14°, down 14°.');
+    await expect(page.getByTestId('identity-row')).toContainText('Reference taken');
+  });
+
+  test('TC-P25 a second person during the face scan is called out and the test stays locked', async ({ page }) => {
+    await openStudioToProctorGate(page);
+    await page.getByRole('button', { name: /Allow camera & mic/i }).click();
+    await page.evaluate(() => { window.__proctorTest.face = { faces: 2, yaw: 0, pitch: 0 }; });
+    await page.getByRole('button', { name: /Allow face scan/i }).click();
+    await expect(page.getByTestId('face-scan')).toContainText('More than one person is in view');
+    await page.evaluate(() => { window.__proctorTest.face = { faces: 1, yaw: 0, pitch: 0 }; });
+    await page.getByRole('button', { name: /Share screen/i }).click();
+    await expect(page.getByRole('button', { name: /Begin test/i })).toBeDisabled();
+  });
+
+  test('TC-P26 turning past the scanned limit warns straight away and each direction is named', async ({ page }) => {
+    await openStudioToProctorGate(page);
+    await grantAllAndBegin(page);
+    const hud = page.getByTestId('proctor-hud');
+    // Limits from the fake scan are 18 degrees; 20 degrees up is past it.
+    await page.evaluate(() => { window.__proctorTest.face = { faces: 1, yaw: 0, pitch: 20 }; });
+    await expect(page.getByTestId('gaze-hint')).toContainText('tilted too far up', { timeout: 5000 });
+    await expect(hud).toContainText('Looking up');
+    await page.evaluate(() => { window.__proctorTest.face = { faces: 1, yaw: 0, pitch: 0 }; });
+    await expect(page.getByTestId('gaze-hint')).toHaveCount(0, { timeout: 5000 });
+    await expect(hud).toContainText('On screen');
+    // Within the limit: nothing happens.
+    await page.evaluate(() => { window.__proctorTest.face = { faces: 1, yaw: -15, pitch: 0 }; });
+    await page.waitForTimeout(2500);
+    await expect(page.getByTestId('gaze-hint')).toHaveCount(0);
+    // Eyes turned to the side while the head stays straight.
+    await page.evaluate(() => { window.__proctorTest.face = { faces: 1, yaw: 0, pitch: 0, gaze: { x: 0.3, y: 0 } }; });
+    await expect(hud).toContainText('Eyes away', { timeout: 5000 });
+    await expect(page.getByRole('alertdialog')).toHaveCount(0);
+  });
+
+  test('TC-P27 on a low-memory computer the phone check runs on alternate seconds and still warns', async ({ page }) => {
+    await page.addInitScript(() => { window.__hiremeDeviceTier = 'low'; });
+    const calls = [];
+    await page.exposeFunction('__phoneCall', (t) => { calls.push(t); });
+    await openStudioToProctorGate(page);
+    await page.evaluate(() => {
+      window.__hiremeDeviceTier = 'low';
+      const fake = window.__hiremeProctorDetector;
+      window.__hiremeProctorDetector = async (v) => { window.__phoneCall(Date.now()); return fake(v); };
+    });
+    await grantAllAndBegin(page);
+    await page.waitForTimeout(6500);
+    // About one run every 2 seconds instead of every second.
+    expect(calls.length).toBeGreaterThanOrEqual(2);
+    expect(calls.length).toBeLessThanOrEqual(4);
+    await page.evaluate(() => { window.__proctorTest.phoneInView = true; });
+    await expect(page.getByRole('alertdialog', { name: 'Mobile phone detected' })).toBeVisible({ timeout: 8000 });
   });
 
   test('TC-P18 the real face model runs in the browser and notices an empty camera', async ({ page }) => {
@@ -441,6 +527,7 @@ test.describe('Skill Analysis Studio proctoring', () => {
     await page.getByRole('button', { name: /Allow camera & mic/i }).click();
     await weights;
     await page.evaluate(() => { window.__hiremeIdentityDetector = window.__savedIdentity; });
+    await completeFaceScan(page);
     await page.getByRole('button', { name: /Share screen/i }).click();
     await page.getByRole('button', { name: /Begin test/i }).click();
     await expect(page.getByText(ASSESSMENT.mcq[0].question)).toBeVisible();
@@ -493,6 +580,7 @@ test.describe('Skill Analysis Studio proctoring', () => {
   test('TC-P21 the identity reference is taken at the start and a different face is flagged, not terminated', async ({ page }) => {
     await openStudioToProctorGate(page);
     await page.getByRole('button', { name: /Allow camera & mic/i }).click();
+    await completeFaceScan(page);
     await expect(page.getByTestId('identity-row')).toContainText('Reference taken');
     await page.getByRole('button', { name: /Share screen/i }).click();
     await page.getByRole('button', { name: /Begin test/i }).click();

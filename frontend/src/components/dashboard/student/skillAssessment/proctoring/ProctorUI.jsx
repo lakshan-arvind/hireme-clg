@@ -3,20 +3,22 @@ import { motion, AnimatePresence } from 'framer-motion';
 import {
   Bot, Camera, Mic, MonitorUp, ShieldCheck, ShieldAlert, Smartphone, Maximize,
   CheckCircle2, Loader2, XOctagon, Play, Users, UserX, Eye, AudioLines, ScanFace, FileCheck2, RotateCcw,
+  ArrowUp, ArrowDown, ArrowLeft, ArrowRight, Crosshair,
 } from 'lucide-react';
 import { MAX_PHONE_WARNINGS } from './useProctoring';
 import { CHECKS } from './policy';
+import { AWAY_TEXT, SCAN_POSES } from './facescan';
 
 export const PROCTOR_NOTICE =
   'Your resume has been verified. Your test is about to begin. '
-  + 'To keep this assessment fair, I need access to your camera, your microphone, and your screen. '
-  + 'Please allow all three to continue.';
+  + 'To keep this assessment fair, I need access to your camera, your microphone, and your screen, '
+  + 'and a quick scan of your face. Please allow them to continue.';
 
 const RULES = [
   { icon: ShieldAlert, text: 'Switching tabs or leaving this window ends the test immediately.' },
   { icon: Smartphone, text: `Mobile phones must stay out of view. ${MAX_PHONE_WARNINGS} detections end the test.` },
   { icon: Users, text: `Only you may be on camera, with your face visible. Another person seen ${CHECKS.multipleFaces.limit} times ends the test.` },
-  { icon: Eye, text: 'Looking away for long periods, or talking during the quiz and coding rounds, is flagged for human review. It never ends the test by itself.' },
+  { icon: Eye, text: 'Turning your head or eyes past the limits set by your face scan shows a warning straight away. Doing it for long periods, or talking during the quiz and coding rounds, is flagged for human review. It never ends the test by itself.' },
   { icon: Maximize, text: 'The test runs in full screen. Stay in full screen until you finish.' },
 ];
 
@@ -55,7 +57,8 @@ const CONSENT_SECTIONS = [
   {
     title: 'What is checked during the test',
     items: [
-      'Camera: a phone in view, another person, your face out of view, looking away for long periods, and that the same person takes the whole test.',
+      'Camera: a phone in view, another person, your face out of view, your head or eyes turned away from the screen, and that the same person takes the whole test.',
+      'Face scan: before the test you look straight ahead, then up, down, left and right. This confirms it is you and sets how far you can turn during the test.',
       'Microphone: talking during the quiz and coding rounds. Nothing is recorded.',
       'Screen and browser: your screen is shared, and leaving the test window or tab is detected.',
     ],
@@ -66,6 +69,7 @@ const CONSENT_SECTIONS = [
       'A timeline of flagged events and an integrity score, kept with your report.',
       `A camera or screen snapshot only when a rule is broken (at most 6), deleted after ${RETENTION_DAYS} days.`,
       'Your face is turned into numbers and compared inside your browser. No photo of your face, and no face data, is stored or sent.',
+      'The face scan pictures are shown only to you, and are deleted when the test starts.',
       'No audio or video recording is made.',
     ],
   },
@@ -123,54 +127,134 @@ export function ConsentPanel({ proctor }) {
   );
 }
 
-const IDENTITY_TEXT = {
-  idle: ['Waiting for your camera.', 'text-subtext'],
-  capturing: ['Look at the camera for a moment…', 'text-subtext'],
-  ready: ['Reference taken. Your face is compared with it during the test.', 'text-emerald-600 dark:text-emerald-400'],
-  noface: ['No face found. Sit facing the camera in good light.', 'text-amber-600 dark:text-amber-400'],
-  multiple: ['More than one person is in view. Only you should be on camera.', 'text-amber-600 dark:text-amber-400'],
-  unavailable: ['The identity check could not start on this device. You can still take the test.', 'text-subtext'],
+const SCAN_PROBLEM = {
+  noface: 'No face found. Sit facing the camera in good light.',
+  multiple: 'More than one person is in view. Only you should be on camera.',
+  turn: 'We could not see the turn. Move a little further, slowly, and hold for a moment.',
 };
+const POSE_ICON = { center: Crosshair, up: ArrowUp, down: ArrowDown, left: ArrowLeft, right: ArrowRight };
+const POSE_NAME = { center: 'Straight', up: 'Up', down: 'Down', left: 'Left', right: 'Right' };
 
-function IdentityRow({ proctor }) {
-  const { identity, captureReference } = proctor;
-  const [text, tone] = IDENTITY_TEXT[identity] || IDENTITY_TEXT.idle;
+function PoseChips({ scan }) {
+  const shots = Object.fromEntries((scan.captured || []).map((c) => [c.pose, c.thumb]));
   return (
-    <div data-testid="identity-row" className="flex items-center gap-3 p-4 rounded-2xl border border-slate-200 dark:border-white/10 bg-white/60 dark:bg-white/5">
-      <div className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 bg-emerald-500/15 text-emerald-500">
-        <ScanFace className="w-5 h-5" />
+    <div className="flex gap-2 flex-wrap">
+      {SCAN_POSES.map(({ pose }, i) => {
+        const Icon = POSE_ICON[pose];
+        const done = pose in shots;
+        const current = scan.status === 'running' && scan.step === i;
+        return (
+          <div key={pose} data-testid={`scan-pose-${pose}`} data-done={done} className="flex flex-col items-center gap-1">
+            <div className={`w-12 h-12 rounded-xl overflow-hidden flex items-center justify-center border ${
+              done ? 'border-emerald-500' : current ? 'border-blue-500 animate-pulse' : 'border-slate-200 dark:border-white/10'}`}>
+              {done && shots[pose]
+                ? <img src={shots[pose]} alt={`Face scan: ${POSE_NAME[pose]}`} className="w-full h-full object-cover -scale-x-100" />
+                : <Icon className={`w-5 h-5 ${done ? 'text-emerald-500' : current ? 'text-blue-500' : 'text-subtext'}`} />}
+            </div>
+            <span className="text-[10px] text-subtext">{POSE_NAME[pose]}</span>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Face scan: asks for permission, then guides the student through five poses. */
+function FaceScanRow({ proctor }) {
+  const { identity, faceScan: scan = { status: 'idle' }, runFaceScan } = proctor;
+  const step = SCAN_POSES[scan.step] || SCAN_POSES[0];
+  let text;
+  let tone = 'text-subtext';
+  if (scan.status === 'idle') {
+    text = 'Look straight at the screen, then up, down, left and right. This confirms it is you and sets how far you can turn your head during the test.';
+  } else if (scan.status === 'running') {
+    text = scan.problem ? SCAN_PROBLEM[scan.problem] : `${step.label}. ${step.hint}`;
+    if (scan.problem) tone = 'text-amber-600 dark:text-amber-400';
+  } else if (scan.status === 'done') {
+    const l = scan.limits;
+    text = identity === 'ready'
+      ? 'Reference taken. Your face is compared with it during the test.'
+      : 'Face scan complete. The identity check could not start on this device; you can still take the test.';
+    if (l) text += ` Allowed turn: left ${l.left}°, right ${l.right}°, up ${l.up}°, down ${l.down}°.`;
+    tone = 'text-emerald-600 dark:text-emerald-400';
+  } else if (scan.status === 'failed') {
+    text = SCAN_PROBLEM[scan.problem] || SCAN_PROBLEM.noface;
+    tone = 'text-amber-600 dark:text-amber-400';
+  } else {
+    text = 'The face scan could not start on this device. You can still take the test.';
+  }
+  return (
+    <div data-testid="face-scan" data-status={scan.status} data-pose={scan.status === 'running' ? step.pose : ''}
+      className="p-4 rounded-2xl border border-slate-200 dark:border-white/10 bg-white/60 dark:bg-white/5 space-y-3">
+      <div data-testid="identity-row" className="flex items-center gap-3">
+        <div className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 bg-emerald-500/15 text-emerald-500">
+          <ScanFace className="w-5 h-5" />
+        </div>
+        <div className="flex-1 min-w-0">
+          <p className="text-sm font-bold text-heading">
+            Face scan{scan.status === 'running' ? ` · step ${scan.step + 1} of ${SCAN_POSES.length}` : ''}
+          </p>
+          <p role="status" className={`text-xs ${tone}`}>{text}</p>
+        </div>
+        {scan.status === 'done' && (
+          <span className="flex items-center gap-1 text-xs font-bold text-emerald-500"><CheckCircle2 className="w-4 h-4" /> Ready</span>
+        )}
+        {scan.status === 'running' && <Loader2 className="w-4 h-4 animate-spin text-subtext" />}
+        {scan.status === 'idle' && (
+          <button type="button" onClick={runFaceScan} className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-600 text-white text-xs font-bold">
+            <ScanFace className="w-3.5 h-3.5" /> Allow face scan
+          </button>
+        )}
+        {['failed', 'done'].includes(scan.status) && (
+          <button type="button" onClick={runFaceScan}
+            className={`flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold ${scan.status === 'failed' ? 'bg-blue-600 text-white' : 'border border-slate-300 dark:border-white/15 text-heading'}`}>
+            <RotateCcw className="w-3.5 h-3.5" /> {scan.status === 'failed' ? 'Try again' : 'Scan again'}
+          </button>
+        )}
       </div>
-      <div className="flex-1 min-w-0">
-        <p className="text-sm font-bold text-heading">Identity reference</p>
-        <p className={`text-xs ${tone}`}>{text}</p>
+      {scan.status !== 'idle' && scan.status !== 'unavailable' && <PoseChips scan={scan} />}
+    </div>
+  );
+}
+
+/** Guide drawn over the camera preview while the face scan runs. */
+function ScanOverlay({ scan }) {
+  if (scan?.status !== 'running') return null;
+  const { pose, label } = SCAN_POSES[scan.step] || SCAN_POSES[0];
+  const Icon = POSE_ICON[pose];
+  const place = {
+    center: 'inset-0 items-center justify-center', up: 'top-2 inset-x-0 justify-center', down: 'bottom-10 inset-x-0 justify-center',
+    left: 'left-2 inset-y-0 items-center', right: 'right-2 inset-y-0 items-center',
+  }[pose];
+  return (
+    <div className="absolute inset-0 pointer-events-none keep-dark" data-testid="scan-overlay">
+      <div className={`absolute inset-[18%] rounded-[50%] border-2 border-dashed ${scan.problem ? 'border-amber-400' : 'border-emerald-400/80'}`} />
+      {pose !== 'center' && (
+        <div className={`absolute flex ${place}`}>
+          <span className="w-10 h-10 rounded-full bg-blue-600/90 flex items-center justify-center animate-pulse">
+            <Icon className="w-6 h-6 text-white" />
+          </span>
+        </div>
+      )}
+      <div className="absolute bottom-0 inset-x-0 bg-black/60 px-3 py-1.5">
+        <p className="text-[11px] font-bold text-white text-center">{label}</p>
+        <div className="mt-1 h-1 rounded-full bg-white/20 overflow-hidden">
+          <div className="h-full bg-emerald-400 transition-all duration-150" style={{ width: `${Math.round((scan.progress || 0) * 100)}%` }} />
+        </div>
       </div>
-      {identity === 'ready' && (
-        <span className="flex items-center gap-1 text-xs font-bold text-emerald-500"><CheckCircle2 className="w-4 h-4" /> Ready</span>
-      )}
-      {identity === 'capturing' && <Loader2 className="w-4 h-4 animate-spin text-subtext" />}
-      {['noface', 'multiple'].includes(identity) && (
-        <button type="button" onClick={captureReference} className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-600 text-white text-xs font-bold">
-          <RotateCcw className="w-3.5 h-3.5" /> Try again
-        </button>
-      )}
     </div>
   );
 }
 
 /** Shown after resume verification: consent, then camera/mic/screen permissions and the identity reference. */
 export function ProctorGate({ proctor, onBegin, onSpeak }) {
-  const { permissions, permissionError, requesting, allGranted, attachVideo, consented, identity, captureReference } = proctor;
-  const identityDone = ['ready', 'unavailable'].includes(identity);
-  const canBegin = allGranted && consented && identityDone;
+  const { permissions, permissionError, requesting, allGranted, attachVideo, consented, faceScan } = proctor;
+  const scanDone = ['done', 'unavailable'].includes(faceScan?.status);
+  const canBegin = allGranted && consented && scanDone;
 
   React.useEffect(() => {
     onSpeak?.(PROCTOR_NOTICE);
   }, [onSpeak]);
-
-  // Take the face reference as soon as the camera is on.
-  React.useEffect(() => {
-    if (consented && permissions.camera && identity === 'idle') captureReference();
-  }, [consented, permissions.camera, identity, captureReference]);
 
   return (
     <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="space-y-6" data-testid="proctor-gate">
@@ -183,8 +267,8 @@ export function ProctorGate({ proctor, onBegin, onSpeak }) {
             <CheckCircle2 className="w-4 h-4 text-emerald-500" /> Resume verified — your test is about to begin
           </p>
           <p className="text-sm text-subtext">
-            To keep this assessment fair, I need access to your camera, your microphone, and your screen.
-            Please allow all three to continue.
+            To keep this assessment fair, I need access to your camera, your microphone, and your screen,
+            and a quick scan of your face. Please allow them to continue.
           </p>
         </div>
       </div>
@@ -213,7 +297,7 @@ export function ProctorGate({ proctor, onBegin, onSpeak }) {
             actionLabel="Share screen"
             accent="bg-blue-500/15 text-blue-500"
           />
-          {permissions.camera && <IdentityRow proctor={proctor} />}
+          {permissions.camera && <FaceScanRow proctor={proctor} />}
           {permissionError && (
             <div role="alert" className="flex items-start gap-2 p-3 rounded-xl border border-red-500/30 bg-red-500/10 text-xs text-red-500">
               <ShieldAlert className="w-4 h-4 flex-shrink-0 mt-0.5" />
@@ -221,9 +305,12 @@ export function ProctorGate({ proctor, onBegin, onSpeak }) {
             </div>
           )}
         </div>
-        <div className="rounded-2xl overflow-hidden border border-slate-200 dark:border-white/10 bg-slate-900 aspect-video lg:aspect-auto flex items-center justify-center">
+        <div className="relative rounded-2xl overflow-hidden border border-slate-200 dark:border-white/10 bg-slate-900 aspect-video lg:aspect-auto flex items-center justify-center">
           {permissions.camera ? (
-            <video ref={attachVideo} autoPlay muted playsInline className="w-full h-full object-cover -scale-x-100" aria-label="Camera preview" />
+            <>
+              <video ref={attachVideo} autoPlay muted playsInline className="w-full h-full object-cover -scale-x-100" aria-label="Camera preview" />
+              <ScanOverlay scan={faceScan} />
+            </>
           ) : (
             <span className="keep-dark flex flex-col items-center gap-2 text-xs text-slate-400 p-6 text-center">
               <Camera className="w-6 h-6" /> Camera preview appears here
@@ -250,7 +337,7 @@ export function ProctorGate({ proctor, onBegin, onSpeak }) {
       </button>
       {!canBegin && (
         <p className="text-xs text-subtext">
-          The test starts after you agree to the monitoring terms, allow camera, microphone and screen sharing, and the identity reference is taken.
+          The test starts after you agree to the monitoring terms, allow camera, microphone and screen sharing, and finish the face scan.
         </p>
       )}
     </motion.div>
@@ -259,7 +346,13 @@ export function ProctorGate({ proctor, onBegin, onSpeak }) {
 
 const CHECK_VIEW = {
   face: { label: 'Face', states: { ok: ['1 person', 'ok'], none: ['Not visible', 'bad'], multiple: ['2+ people', 'bad'] } },
-  gaze: { label: 'Eyes', states: { ok: ['On screen', 'ok'], away: ['Looking away', 'warn'] } },
+  gaze: {
+    label: 'Eyes',
+    states: {
+      ok: ['On screen', 'ok'], away: ['Looking away', 'warn'], left: ['Turned left', 'warn'], right: ['Turned right', 'warn'],
+      up: ['Looking up', 'warn'], down: ['Looking down', 'warn'], eyes: ['Eyes away', 'warn'],
+    },
+  },
   phone: { label: 'Phone', states: { clear: ['None seen', 'ok'], seen: ['Phone seen', 'bad'] } },
   voice: { label: 'Voice', states: { quiet: ['Quiet', 'ok'], speaking: ['Talking', 'warn'], off: ['Not checked', 'idle'] } },
   identity: { label: 'Identity', states: { match: ['Same person', 'ok'], mismatch: ['Different face?', 'warn'] } },
@@ -336,13 +429,16 @@ const PERSON_ALERTS = {
   },
 };
 const NOTICES = {
-  lookingAway: { icon: Eye, text: 'Please keep your eyes on the screen. This has been noted for review.' },
+  lookingAway: {
+    icon: Eye,
+    text: (detail) => `${AWAY_TEXT[detail] || 'You looked away from the screen'}. This has been noted for review.`,
+  },
   speech: { icon: AudioLines, text: 'Please don’t talk during the quiz and coding rounds. This has been noted for review.' },
   identityMismatch: { icon: ScanFace, text: 'The face on camera did not match the one at the start. This has been noted for a person to review.' },
 };
 
 export function ProctorAlerts({ proctor }) {
-  const { phoneAlert, phoneWarnings, fullscreenLost, alert, notice } = proctor;
+  const { phoneAlert, phoneWarnings, fullscreenLost, alert, notice, gazeHint } = proctor;
   const person = alert && PERSON_ALERTS[alert.type];
   const note = notice && NOTICES[notice.type];
   return (
@@ -373,7 +469,20 @@ export function ProctorAlerts({ proctor }) {
           exit={{ opacity: 0 }}
           className="fixed top-4 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 px-4 py-2.5 rounded-2xl border border-amber-500/40 bg-amber-50 dark:bg-amber-500/15 text-sm text-amber-800 dark:text-amber-200 shadow-xl"
         >
-          <note.icon className="w-4 h-4 flex-shrink-0" /> {note.text}
+          <note.icon className="w-4 h-4 flex-shrink-0" /> {typeof note.text === 'function' ? note.text(notice.detail) : note.text}
+        </motion.div>
+      )}
+      {gazeHint && !note && !alert && !phoneAlert && (
+        <motion.div
+          key="gaze-hint"
+          role="status"
+          data-testid="gaze-hint"
+          initial={{ opacity: 0, y: -8 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0 }}
+          className="fixed top-4 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 px-4 py-2.5 rounded-2xl border border-red-500/40 bg-red-50 dark:bg-red-500/15 text-sm font-bold text-red-700 dark:text-red-200 shadow-xl"
+        >
+          <Eye className="w-4 h-4 flex-shrink-0" /> {AWAY_TEXT[gazeHint]}. Face the screen.
         </motion.div>
       )}
       {phoneAlert && (

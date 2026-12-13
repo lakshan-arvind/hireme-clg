@@ -77,9 +77,12 @@ Prompt size per interview turn went from about 342 to 168 system tokens and from
 |---|---|---|---|---|
 | COCO-SSD lite (before) | 0.6 | 27% | 0% | 400 |
 | EfficientDet-Lite0 | 0.35 | 48% | 0% | 113 |
-| **EfficientDet-Lite2 (now)** | **0.35** | **73%** | **0%** | 326 |
+| EfficientDet-Lite2, whole frame | 0.35 | 73% | 0% | 326 |
+| **EfficientDet-Lite2, two overlapping halves of a 640x480 frame (now)** | **0.35** | **80%** | **0%** | 620 |
 
-- **With the 3-of-5 vote,** a phone held in view for 5 seconds is caught about 88% of the time. This is an estimate that treats frames as independent.
+- **Why halves:** the model looks at a 448x448 picture, so a phone in a 640x480 camera frame is small. Each half is 62.5% of the width, which makes the phone bigger to the model. The highest score on a photo with no phone was 0.19, well under the 0.35 cut-off. If the first half already finds a phone, the second is skipped.
+- **With the 3-of-5 vote,** a phone held in view for 5 seconds is caught about 94% of the time (88% before). This is an estimate that treats frames as independent.
+- **Low-memory computers** (4 GB or 4 cores or fewer) run the phone check every other second and vote 2 of its last 3 runs, which catches about 90% in 6 seconds.
 - **Limits:** these are photos, not webcam frames, and 60 negatives can't rule out rare false alarms. To measure real conditions, put your own frames in `data/` and run the benchmark again.
 
 ### Face identity (M8): `frontend/scripts/face-benchmark`

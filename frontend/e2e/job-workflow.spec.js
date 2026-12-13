@@ -3,7 +3,7 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { clearSession } from './helpers/auth.js';
-import { installFakeDevices, simulateTabSwitch, liveTrackCount } from './helpers/fakeDevices.js';
+import { installFakeDevices, simulateTabSwitch, liveTrackCount, completeFaceScan } from './helpers/fakeDevices.js';
 
 /**
  * End-to-end recruitment workflow against a real backend:
@@ -99,6 +99,7 @@ async function applyAndEnterStudio(page, title, prefix) {
   await page.getByRole('checkbox', { name: /I have read how this test is monitored/i }).check();
   await page.getByRole('button', { name: /Agree and continue/i }).click();
   await page.getByRole('button', { name: /Allow camera & mic/i }).click();
+  await completeFaceScan(page);
   await page.getByRole('button', { name: /Share screen/i }).click();
   await expect(begin).toBeEnabled();
   await shot(page, `${prefix}-03-proctor-permissions`);

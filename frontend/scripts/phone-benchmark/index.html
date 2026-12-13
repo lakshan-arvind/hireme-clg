@@ -26,6 +26,19 @@ for (const name of ['efficientdet_lite0', 'efficientdet_lite2']) {
   out[name] = images.map(x => Math.max(0, ...d.detect(x.img).detections.flatMap(r => r.categories)
     .filter(c => c.categoryName === 'cell phone').map(c => c.score)));
   out[`${name} ms`] = (performance.now() - t0) / images.length;
+  if (name === 'efficientdet_lite2') {
+    // What the studio runs: a 640x480 camera-sized frame, split into two overlapping halves.
+    const cam = (img) => { const c = document.createElement('canvas'); c.width = 640; c.height = 480;
+      const s = Math.max(640 / img.width, 480 / img.height); const w = img.width * s; const h = img.height * s;
+      c.getContext('2d').drawImage(img, (640 - w) / 2, (480 - h) / 2, w, h); return c; };
+    const half = (src, x) => { const c = document.createElement('canvas'); c.width = 400; c.height = 480;
+      c.getContext('2d').drawImage(src, x, 0, 400, 480, 0, 0, 400, 480); return c; };
+    const score = (el) => Math.max(0, ...d.detect(el).detections.flatMap(r => r.categories)
+      .filter(c => c.categoryName === 'cell phone').map(c => c.score));
+    const t1 = performance.now();
+    out['efficientdet_lite2 halves'] = images.map(x => { const f = cam(x.img); return Math.max(score(half(f, 0)), score(half(f, 240))); });
+    out['efficientdet_lite2 halves ms'] = (performance.now() - t1) / images.length;
+  }
 }
 out.labels = images.map(x => x.label);
 window.__result = out;

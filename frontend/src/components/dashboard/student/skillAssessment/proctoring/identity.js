@@ -11,7 +11,11 @@
  * Tests can replace it: window.__hiremeIdentityDetector = async (source) => number[] | null.
  */
 
+import { deviceTier } from './device.js';
+
 const MODEL_URL = '/models/face-recognition';
+/** On a low-memory computer, GPU memory the network no longer uses is freed past this many bytes. */
+const LOW_TIER_TEXTURE_CACHE = 64 * 1024 * 1024;
 const CROP_SIZE = 150;
 const LEFT_EYE = 33;
 const RIGHT_EYE = 263;
@@ -28,6 +32,7 @@ function faceApi() {
     apiPromise = import('@vladmandic/face-api')
       .then(async (faceapi) => {
         await faceapi.tf.ready();
+        if (deviceTier() === 'low') faceapi.tf.env().set('WEBGL_DELETE_TEXTURE_THRESHOLD', LOW_TIER_TEXTURE_CACHE);
         await faceapi.nets.faceRecognitionNet.loadFromUri(MODEL_URL);
         return faceapi;
       })
@@ -84,6 +89,16 @@ export async function faceDescriptor(source, landmarks) {
 export function distance(a, b) {
   if (!a || !b || a.length !== b.length) return Infinity;
   return Math.sqrt(a.reduce((sum, v, i) => sum + (v - b[i]) ** 2, 0));
+}
+
+/**
+ * Distance to the nearest face reference. `reference` is one descriptor, or the face scan's set
+ * ({ center, poses }), so a head turned slightly still matches the same person.
+ */
+export function referenceDistance(d, reference) {
+  if (!reference) return Infinity;
+  if (Array.isArray(reference)) return distance(d, reference);
+  return Math.min(distance(d, reference.center), ...(reference.poses || []).map((p) => distance(d, p)));
 }
 
 export function averageDescriptor(list) {

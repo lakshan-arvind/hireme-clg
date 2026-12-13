@@ -13,7 +13,7 @@ router = APIRouter()
 
 
 # Bump when the consent text in the studio changes; the version is stored with each consent.
-CONSENT_VERSION = "2026-12-12"
+CONSENT_VERSION = "2026-12-13"
 
 
 class Consent(BaseModel):

@@ -42,7 +42,7 @@ const server = http.createServer((req, res) => {
   const neg = labels.length - pos;
   console.log(`${pos} phone images, ${neg} without a phone\n`);
   console.log('model'.padEnd(30), 'cut-off  found  false alarms  ms/frame  found with 3-of-5 vote*');
-  for (const m of ['coco-ssd lite_mobilenet_v2', 'coco-ssd mobilenet_v2', 'efficientdet_lite0', 'efficientdet_lite2']) {
+  for (const m of ['coco-ssd lite_mobilenet_v2', 'coco-ssd mobilenet_v2', 'efficientdet_lite0', 'efficientdet_lite2', 'efficientdet_lite2 halves']) {
     for (const t of [0.3, 0.35, 0.4, 0.5, 0.6]) {
       const tp = r[m].filter((s, i) => labels[i] && s >= t).length / pos;
       const fp = r[m].filter((s, i) => !labels[i] && s >= t).length / neg;

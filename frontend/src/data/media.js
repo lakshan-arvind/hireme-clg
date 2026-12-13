@@ -4,6 +4,8 @@
  */
 const aiRecruitmentOffice = '/images/landing/ai-recruitment-office.jpg';
 const humanRobotFistBump = '/images/landing/human-robot-fist-bump.jpg';
+const employeeAuth = '/images/auth/employee-login.jpg';
+const employerAuth = '/images/auth/employer-login.jpg';
 
 const PHOTOS = {
   studentsCollaborating: '1522202176988-66273c2fd55f',
@@ -40,4 +42,8 @@ export const MEDIA = {
   },
   about: { key: 'guestTalk', alt: 'Industry expert speaking to students' },
   auth: { key: 'studentsCollaborating', alt: 'Students collaborating on laptops' },
+  authByRole: {
+    student: { src: employeeAuth, alt: 'Employee AI Assistant — Find. Prepare. Get Hired.' },
+    company: { src: employerAuth, alt: 'Employer AI Assistant — Screen. Shortlist. Hire.' },
+  },
 };

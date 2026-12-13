@@ -1,3 +1,4 @@
+import { expect } from '@playwright/test';
 /**
  * Replaces camera, microphone, screen share, fullscreen, speech and the phone detector
  * with controllable fakes so the proctored AI studio runs deterministically in headless Chrome.
@@ -71,6 +72,7 @@ export async function installFakeDevices(page) {
 
     window.__hiremeProctorDetector = async () => ctl.phoneInView;
     window.__hiremeFaceDetector = async () => ctl.face;
+    window.__hiremeDeviceTier = 'normal'; // a test machine's core count must not change the timings
     window.__hiremeVoiceDetector = async () => ctl.speaking;
     window.__hiremeIdentityDetector = async () => ctl.descriptor;
     if (window.speechSynthesis) window.speechSynthesis.speak = () => {};
@@ -88,4 +90,23 @@ export async function liveTrackCount(page) {
   return page.evaluate(() => window.__proctorTest.streams
     .flatMap((s) => s.getTracks())
     .filter((t) => t.readyState === 'live').length);
+}
+
+/** Head poses the fake face detector reports for each step of the face scan. */
+export const SCAN_FACE = {
+  center: { yaw: 0, pitch: 0, gaze: { x: 0, y: 0 } }, up: { yaw: 0, pitch: 20 }, down: { yaw: 0, pitch: -20 },
+  left: { yaw: 25, pitch: 0 }, right: { yaw: -25, pitch: 0 },
+};
+
+/** Click "Allow face scan" and turn the fake head as each step asks, until the scan is done. */
+export async function completeFaceScan(page) {
+  await page.evaluate((poses) => {
+    const ctl = window.__proctorTest;
+    window.__hiremeFaceDetector = async () => {
+      const pose = document.querySelector('[data-testid="face-scan"]')?.dataset.pose;
+      return pose && poses[pose] ? { ...ctl.face, ...poses[pose] } : ctl.face;
+    };
+  }, SCAN_FACE);
+  await page.getByRole('button', { name: /Allow face scan/i }).click();
+  await expect(page.getByTestId('face-scan')).toHaveAttribute('data-status', 'done', { timeout: 30000 });
 }

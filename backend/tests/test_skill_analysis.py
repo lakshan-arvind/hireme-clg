@@ -125,7 +125,8 @@ def test_skill_analysis_flow(client):
     assert "introduce yourself" in question.lower()
 
     completed = False
-    for _ in range(first_turn["total_turns"]):
+    # The practice interview adapts its length (P1); it never runs past max_turns.
+    for _ in range(first_turn["max_turns"]):
         resp = client.post(
             f"/api/v1/skill-analysis/sessions/{session_id}/interview/respond",
             headers=headers,
@@ -145,4 +146,5 @@ def test_skill_analysis_flow(client):
             completed = True
             break
         question = resp.json()["interview"].get("question") or question
-    assert completed, "interview should finish within total_turns answers"
+    assert completed, "interview should finish within max_turns answers"
+    assert report.get("interview_coverage"), "the report lists what the interview found for each requirement"

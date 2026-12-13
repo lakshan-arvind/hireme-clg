@@ -13,8 +13,8 @@ test.describe('Authentication', () => {
     await expect(page.getByRole('heading', { name: /Sign in to HireMe/i })).toBeVisible();
     const roles = page.getByRole('radiogroup').getByRole('radio');
     await expect(roles).toHaveCount(2);
-    await expect(page.getByTestId('sign-in-role-student')).toHaveText(/Student/i);
-    await expect(page.getByTestId('sign-in-role-company')).toHaveText(/Company/i);
+    await expect(page.getByTestId('sign-in-role-student')).toHaveText(/Employee login/i);
+    await expect(page.getByTestId('sign-in-role-company')).toHaveText(/Employer login/i);
   });
 
   test('removed portal login URLs fall back to the sign-in page', async ({ page }) => {

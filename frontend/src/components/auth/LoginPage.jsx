@@ -20,6 +20,7 @@ import { StaggerReveal, StaggerItem } from '../ui/StaggerReveal';
 import { SOFT_UI } from '../../styles/designMode';
 
 const ROLE_ICONS = { student: GraduationCap, company: Building2 };
+const LOGIN_ROLE_LABELS = { student: 'Employee login', company: 'Employer login' };
 
 /** Only return to a path inside the signed-in role's own portal. */
 function safeNextPath(next, role) {
@@ -191,7 +192,7 @@ export default function LoginPage({ theme, onToggleTheme }) {
       </header>
 
       <main className="flex-1 grid lg:grid-cols-2 gap-12 items-center max-w-6xl mx-auto w-full px-4 sm:px-6 py-8 relative z-10">
-        <AuthShowcase title="Welcome back. Let's keep your career moving." />
+        <AuthShowcase role={selectedRole} />
         <div className="flex justify-center">
         <motion.div
           className="w-full max-w-md space-y-6"
@@ -291,7 +292,7 @@ export default function LoginPage({ theme, onToggleTheme }) {
                               }`}
                             >
                               <RoleIcon className={`w-4 h-4 shrink-0 ${active ? 'text-blue-500' : ''}`} />
-                              <span className="min-w-0 text-left leading-tight">{opt.label}</span>
+                              <span className="min-w-0 text-left leading-tight">{LOGIN_ROLE_LABELS[opt.id] || opt.label}</span>
                             </button>
                           );
                         })}

@@ -18,7 +18,7 @@ from app.services.skill_journey_service import (
     build_personalized_assessment,
     finalize_session,
     new_session_doc,
-    next_interview_turn,
+    next_practice_turn,
     strip_hidden_assessment,
 )
 
@@ -272,9 +272,10 @@ async def submit_coding(session_id: str, body: CodingAnswers, user=Depends(requi
         db,
         session_id,
         user["id"],
-        {"answers": answers, "step": "interview", "interview_index": 0, "interview_transcript": []},
+        {"answers": answers, "step": "interview", "interview_index": 0, "interview_transcript": [],
+         "interview_state": None},
     )
-    first = await next_interview_turn(updated, answer_text="")
+    first = await next_practice_turn(updated, answer_text="")
     await _save_session(
         db,
         session_id,
@@ -282,6 +283,7 @@ async def submit_coding(session_id: str, body: CodingAnswers, user=Depends(requi
         {
             "interview_transcript": updated.get("interview_transcript", []),
             "interview_index": updated.get("interview_index", 0),
+            "interview_state": updated.get("interview_state"),
         },
     )
     return {"session_id": session_id, "step": "interview", "interview": first}
@@ -299,10 +301,11 @@ async def interview_respond(session_id: str, body: InterviewAnswer, user=Depends
         transcript[-1]["answer"] = body.transcript
 
     doc["interview_transcript"] = transcript
-    turn = await next_interview_turn(doc, answer_text=body.transcript)
+    turn = await next_practice_turn(doc, answer_text=body.transcript)
     updates = {
         "interview_transcript": doc.get("interview_transcript", []),
         "interview_index": doc.get("interview_index", 0),
+        "interview_state": doc.get("interview_state"),
     }
     if turn.get("completed"):
         updates["step"] = "report_pending"

@@ -251,6 +251,32 @@ async def next_interview_turn(session: dict, answer_text: str = "") -> Dict[str,
     return turn
 
 
+async def next_practice_turn(session: dict, answer_text: str = "") -> Dict[str, Any]:
+    """P1: one turn of the Skill Analyser's practice interview (a real conversation, see practice_interviewer)."""
+    from app.services import practice_interviewer
+
+    assessment = session.get("assessment") or {}
+    profile = session.get("profile") or {}
+    interests = session.get("interests") or []
+    transcript = list(session.get("interview_transcript") or [])
+    focus = [f if isinstance(f, dict) else {"skill": str(f)}
+             for f in (assessment.get("focus_skills") or session.get("focus_skills") or []) if f]
+    turn, state = await practice_interviewer.next_turn(
+        transcript,
+        session.get("interview_state"),
+        answer_text.strip(),
+        candidate_name=session.get("student_name") or profile.get("name") or "",
+        role=interests[0] if interests else "Software Engineer",
+        profile=session.get("resume_profile") or profile,
+        focus=focus,
+        skills=[f["skill"] for f in focus if f.get("skill")] or session.get("resume_skills") or [],
+    )
+    session["interview_transcript"] = transcript
+    session["interview_state"] = state
+    session["interview_index"] = sum(1 for t in transcript if t.get("score") is not None) + (0 if turn["completed"] else 1)
+    return turn
+
+
 async def finalize_session(session: dict, jobs: List[dict]) -> dict:
     assessment = session.get("assessment") or {}
     answers = session.get("answers") or {}
@@ -308,6 +334,9 @@ async def finalize_session(session: dict, jobs: List[dict]) -> dict:
     report["learning_path"] = learning_path
     report["verified_skills"] = skills
     report["integrity"] = integrity(session.get("proctoring"))
+    if (session.get("interview_state") or {}).get("requirements"):
+        from app.agents import coverage
+        report["interview_coverage"] = coverage.summary(session["interview_state"]["requirements"])
     report["ai_usage"] = usage_report(session.get("llm_usage"), assessment.get("quiz_stats"))
     report = enrich_report_with_learning(report, session, settings.ELIGIBILITY_THRESHOLD)
     await sync_profile_from_report(session.get("student_id", ""), report, str(session.get("_id", "")))

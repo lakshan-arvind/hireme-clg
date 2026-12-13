@@ -1,9 +1,11 @@
 /**
  * vision.js — on-device camera analysis for the Proctoring Agent (MediaPipe, runs in the browser).
  *
- * - Phone: EfficientDet-Lite2 object detector (COCO "cell phone"). On a 120-image COCO benchmark it
- *   found 70-77% of phones at a 0.35-0.4 cut-off, against 27% for the COCO-SSD lite model it replaces.
- * - Faces and head pose: Face Landmarker (BlazeFace inside), up to 3 faces, with a head-pose matrix.
+ * - Phone: EfficientDet-Lite2 object detector (COCO "cell phone"), run on two overlapping halves of
+ *   the frame. On a 120-image COCO benchmark (resized to 640x480) it found 80% of phones per frame at
+ *   a 0.35 cut-off with no false alarms, against 72% on the whole frame and 27% for COCO-SSD lite.
+ * - Faces, head pose and eyes: Face Landmarker (BlazeFace inside), up to 3 faces, a head-pose matrix
+ *   and iris points.
  *
  * Model files are served from this site (/models, /mediapipe); frames never leave the browser.
  * Tests can replace the models: window.__hiremeProctorDetector = async (video) => boolean (phone),
@@ -88,10 +90,16 @@ function faceLandmarker() {
 
 const override = (name) => (typeof window !== 'undefined' && typeof window[name] === 'function' ? window[name] : null);
 
-/** Start downloading the models early (while permissions are being granted). */
-export function preloadVision() {
-  if (!override('__hiremeProctorDetector')) phoneDetector().catch(() => {});
-  if (!override('__hiremeFaceDetector')) faceLandmarker().catch(() => {});
+/**
+ * Start downloading the models early (while permissions are being granted). The face model comes
+ * first because the face scan needs it; on a low-memory computer the phone model waits for it, so
+ * two models are never being compiled at the same time.
+ */
+export function preloadVision({ sequential = false } = {}) {
+  const face = override('__hiremeFaceDetector') ? Promise.resolve() : faceLandmarker().catch(() => {});
+  const phone = () => { if (!override('__hiremeProctorDetector')) phoneDetector().catch(() => {}); };
+  if (sequential) face.then(phone); else phone();
+  return face;
 }
 
 /** A playing <video>, a loaded <img> or a drawn <canvas>. */
@@ -100,15 +108,43 @@ const ready = (el) => Boolean(el) && (
 let lastTs = 0;
 const timestamp = () => { lastTs = Math.max(lastTs + 1, Math.round(performance.now())); return lastTs; };
 
-/** @returns {Promise<number>} highest "cell phone" score in the frame (0 if none) */
-export async function phoneScore(video) {
+/**
+ * The phone model sees a 448x448 picture, so a phone held low in a 640x480 frame is only a few
+ * pixels wide. Running it on two overlapping halves (each 62.5% of the width) doubles the phone's
+ * size. On the benchmark this found 80% of phones per frame instead of 72%, still with no false
+ * alarms (the highest score on a phone-free photo was 0.19). See scripts/phone-benchmark.
+ */
+export const PHONE_HALF_WIDTH = 0.625;
+const halves = [null, null];
+
+function half(video, side) {
+  const w = video.videoWidth || video.naturalWidth || video.width;
+  const h = video.videoHeight || video.naturalHeight || video.height;
+  const cw = Math.round(w * PHONE_HALF_WIDTH);
+  if (!halves[side]) halves[side] = document.createElement('canvas');
+  const canvas = halves[side];
+  if (canvas.width !== cw || canvas.height !== h) { canvas.width = cw; canvas.height = h; }
+  canvas.getContext('2d').drawImage(video, side ? w - cw : 0, 0, cw, h, 0, 0, cw, h);
+  return canvas;
+}
+
+const phoneIn = (detector, source) => Math.max(0, ...detector.detectForVideo(source, timestamp()).detections
+  .flatMap((d) => d.categories).filter((c) => c.categoryName === 'cell phone').map((c) => c.score));
+
+/**
+ * @param {{ between?: () => Promise<void> }} [options] `between` runs after the first half, so a slow
+ *   computer can handle clicks and keys before the second.
+ * @returns {Promise<number>} highest "cell phone" score in the frame (0 if none)
+ */
+export async function phoneScore(video, { between } = {}) {
   const fake = override('__hiremeProctorDetector');
   if (fake) return (await fake(video)) ? 1 : 0;
   if (!ready(video)) return 0;
   const detector = await phoneDetector();
-  const { detections } = detector.detectForVideo(video, timestamp());
-  return Math.max(0, ...detections.flatMap((d) => d.categories)
-    .filter((c) => c.categoryName === 'cell phone').map((c) => c.score));
+  const left = phoneIn(detector, half(video, 0));
+  if (left >= PHONE_MIN_SCORE) return left; // already found: skip the second half
+  if (between) await between();
+  return Math.max(left, phoneIn(detector, half(video, 1)));
 }
 
 /** Head yaw/pitch in degrees from a 4x4 column-major facial transformation matrix. */
@@ -121,8 +157,37 @@ export function headPose(matrix) {
   return { yaw, pitch };
 }
 
+// Face Landmarker points (478 with the iris). Eye corners are listed image-left to image-right.
+const EYES = [
+  { from: 33, to: 133, iris: 468, top: 159, bottom: 145 },
+  { from: 362, to: 263, iris: 473, top: 386, bottom: 374 },
+];
+
 /**
- * @returns {Promise<{faces:number, yaw:number, pitch:number, landmarks?: Array}|null>} null when the frame
+ * Where the eyes point inside the head, from the iris position between the eye corners.
+ * x: -0.5..0.5 (0 = centre, sign follows the image), y: iris below (+) or above (-) the corner line,
+ * as a share of the eye's width. null when the eyes are closed or the iris points are missing.
+ */
+export function eyeGaze(landmarks) {
+  if (!landmarks || landmarks.length < 478) return null;
+  const xs = [];
+  const ys = [];
+  for (const e of EYES) {
+    const a = landmarks[e.from];
+    const b = landmarks[e.to];
+    const i = landmarks[e.iris];
+    const width = Math.hypot(b.x - a.x, b.y - a.y);
+    if (!width) return null;
+    const open = Math.hypot(landmarks[e.top].x - landmarks[e.bottom].x, landmarks[e.top].y - landmarks[e.bottom].y) / width;
+    if (open < 0.12) return null; // blinking: the iris points are guesses
+    xs.push((i.x - a.x) / (b.x - a.x) - 0.5);
+    ys.push((i.y - (a.y + b.y) / 2) / width);
+  }
+  return { x: (xs[0] + xs[1]) / 2, y: (ys[0] + ys[1]) / 2 };
+}
+
+/**
+ * @returns {Promise<{faces:number, yaw:number, pitch:number, gaze?: {x:number,y:number}|null, landmarks?: Array}|null>} null when the frame
  *   isn't ready. `landmarks` (normalised points of the first face) feed the identity check.
  */
 export async function analyzeFaces(video) {
@@ -135,6 +200,7 @@ export async function analyzeFaces(video) {
   return {
     faces,
     ...(faces ? headPose(result.facialTransformationMatrixes?.[0]) : { yaw: 0, pitch: 0 }),
+    gaze: faces ? eyeGaze(result.faceLandmarks[0]) : null,
     landmarks: result.faceLandmarks?.[0],
   };
 }
