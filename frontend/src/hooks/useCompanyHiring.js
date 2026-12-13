@@ -4,8 +4,23 @@ import {
   getCompanyApplications, updateApplicationStage, mapApplicationToCandidate,
 } from '../services/applicationService';
 
-/** The hiring stages an application moves through (same list as the API). */
-export const RECRUITMENT_STAGES = ['Applied', 'Screening', 'Shortlisted', 'Interview', 'Selected', 'Rejected', 'Placed'];
+/** The hiring stages an application moves through (same list as the API, job_pipeline.STAGES). */
+export const RECRUITMENT_STAGES = ['Visited', 'Attended', 'Screening', 'Shortlisted', 'Failed', 'Interview', 'Selected', 'Rejected'];
+
+/** Stages the AI sets on its own, then the stages the company decides. */
+export const AUTO_STAGES = ['Visited', 'Attended', 'Screening', 'Shortlisted', 'Failed'];
+export const DECISION_STAGES = ['Interview', 'Selected', 'Rejected'];
+
+export const STAGE_HELP = {
+  Visited: 'Started the application',
+  Attended: 'Taking or took the assessment',
+  Screening: 'Passed, needs a person to check',
+  Shortlisted: 'Passed with no flags',
+  Failed: 'Below the pass mark or ended early',
+  Interview: 'You invited them to interview',
+  Selected: 'You made an offer',
+  Rejected: 'Not moving forward',
+};
 
 const POLL_MS = 20000;
 

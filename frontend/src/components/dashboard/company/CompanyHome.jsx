@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import {
-  Building2, Briefcase, Users, UserCheck, Calendar, CheckCircle2,
+  Building2, Briefcase, Users, UserCheck, CheckCircle2,
   TrendingUp, Sparkles, ArrowUpRight, Clock, MapPin, Globe, Star,
   ChevronRight, Award, FileText, Loader2
 } from 'lucide-react';
@@ -21,25 +21,28 @@ export default function CompanyHome({ hiring, setActiveTab, setSelectedCandidate
 
   const activeOpportunities = postedJobs.filter((j) => j.status === 'Active').length;
   const totalApplications = candidates.length;
-  const shortlistedCount = candidates.filter((c) => c.ai_shortlisted || c.stage === 'Shortlisted').length;
-  const interviewCount = candidates.filter((c) => c.stage === 'Interview').length;
-  const placedCount = candidates.filter((c) => c.stage === 'Placed' || c.stage === 'Selected').length;
+  const countIn = (...stages) => candidates.filter((c) => stages.includes(c.stage)).length;
+  const shortlistedCount = countIn('Shortlisted', 'Interview', 'Selected');
+  const attendedCount = candidates.filter((c) => c.stage !== 'Visited').length;
+  const reviewCount = countIn('Screening');
 
   const stats = [
     { label: 'Jobs Posted', value: loading ? '—' : postedJobs.length, icon: FileText, color: 'from-blue-500 to-indigo-600', targetTab: 'jobs-posted' },
     { label: 'Active Opportunities', value: loading ? '—' : activeOpportunities, icon: Briefcase, color: 'from-blue-500 to-indigo-600', targetTab: 'opportunities' },
     { label: 'Total Applications', value: loading ? '—' : totalApplications, icon: Users, color: 'from-purple-500 to-pink-600', targetTab: 'jobs-posted' },
     { label: 'Shortlisted', value: loading ? '—' : shortlistedCount, icon: UserCheck, color: 'from-emerald-500 to-teal-600', targetTab: 'ai-recommendations' },
-    { label: 'Interviews Scheduled', value: loading ? '—' : interviewCount, icon: Calendar, color: 'from-cyan-500 to-blue-600', targetTab: 'interviews' },
-    { label: 'Offers / Placed', value: loading ? '—' : placedCount, icon: TrendingUp, color: 'from-rose-500 to-red-600', targetTab: 'placements' },
+    { label: 'Attended Assessment', value: loading ? '—' : attendedCount, icon: CheckCircle2, color: 'from-cyan-500 to-blue-600', targetTab: 'pipeline' },
+    { label: 'Needs Your Review', value: loading ? '—' : reviewCount, icon: TrendingUp, color: 'from-rose-500 to-red-600', targetTab: 'pipeline' },
   ];
 
   const topRecommended = candidates
     .filter((c) => c.assessment_completed)
     .sort((a, b) => b.assessmentScore - a.assessmentScore)
     .slice(0, 3);
-  const upcomingInterviews = candidates.filter((c) => c.stage === 'Interview');
-  const interviewNote = (c) => [...(c.timeline || [])].reverse().find((t) => t.status === 'Interview')?.note;
+  const toReview = candidates
+    .filter((c) => c.stage === 'Screening' || c.stage === 'Shortlisted')
+    .sort((a, b) => (a.stage === 'Screening' ? -1 : 1) - (b.stage === 'Screening' ? -1 : 1))
+    .slice(0, 4);
   const companyName = user?.organization || user?.name || 'Your company';
   const companyMeta = [user?.industry, user?.headquarters || user?.location, user?.company_size].filter(Boolean);
   const recentPostings = postedJobs.slice(0, 4);
@@ -230,24 +233,27 @@ export default function CompanyHome({ hiring, setActiveTab, setSelectedCandidate
           <div className="p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
               <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                <Calendar className="w-4 h-4 text-cyan-500" /> Scheduled Interviews
+                <UserCheck className="w-4 h-4 text-cyan-500" /> Waiting for Your Decision
               </h3>
-              <button onClick={() => setActiveTab('interviews')} className="text-xs text-indigo-500 hover:underline">
-                View all
+              <button onClick={() => setActiveTab('pipeline')} className="text-xs text-indigo-500 hover:underline">
+                Open pipeline
               </button>
             </div>
             <div className="space-y-3">
-              {upcomingInterviews.length === 0 ? (
-                <p className="text-xs text-slate-500 text-center py-4">No interviews scheduled yet.</p>
+              {toReview.length === 0 ? (
+                <p className="text-xs text-slate-500 text-center py-4">Nobody is waiting for review.</p>
               ) : (
-                upcomingInterviews.map((cand) => (
-                  <div key={cand.id} className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/70 dark:border-slate-700/50 space-y-1.5">
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold text-slate-800 dark:text-slate-200">{cand.name}</span>
+                toReview.map((cand) => (
+                  <button key={cand.id} type="button" onClick={() => setSelectedCandidate(cand)}
+                    className="w-full text-left p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/70 dark:border-slate-700/50 space-y-1.5 hover:border-indigo-400">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-bold text-slate-800 dark:text-slate-200 truncate">{cand.name}</span>
+                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${cand.stage === 'Screening'
+                        ? 'bg-amber-500/10 text-amber-600' : 'bg-emerald-500/10 text-emerald-600'}`}>{cand.stage}</span>
                     </div>
-                    <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-1">{cand.appliedRole}</p>
-                    {interviewNote(cand) && <p className="text-[11px] text-slate-500 line-clamp-2">{interviewNote(cand)}</p>}
-                  </div>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-1">{cand.appliedRole} · {cand.assessmentScore}%</p>
+                    {cand.decision?.reasons?.[0] && <p className="text-[11px] text-slate-500 line-clamp-2">{cand.decision.reasons[0]}</p>}
+                  </button>
                 ))
               )}
             </div>

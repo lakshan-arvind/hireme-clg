@@ -11,12 +11,14 @@ import {
   submitAssessmentMcq,
   submitAssessmentCoding,
   respondAssessmentInterview,
+  uploadAssessmentAudio,
   finalizeApplication,
   terminateAssessment,
 } from '../../../services/applicationService';
 import { mockGenerateJobAssessment, mockEvaluateJobAssessment } from '../../../services/jobAssessmentMock';
 import { nextInterviewTurn } from '../../../utils/aiInterviewEngine';
 import useInterviewerVoice from '../../interview/useInterviewerVoice';
+import useAnswerRecorder from '../../interview/useAnswerRecorder';
 import {
   saveReportToLocalProfile,
   fetchSkillDashboard,
@@ -76,6 +78,22 @@ export default function JobAssessmentWizard({
   });
   const voice = useInterviewerVoice({ onTranscript: setAnswerDraft });
   const { speak } = voice;
+  // J4: spoken answers are recorded (mic on = recording) and measured on the server, as in the Skill Analyser.
+  // The measures go to the company as information; they are not part of the score.
+  const recorder = useAnswerRecorder(proctor.audioStream);
+  const questionReadyAt = useRef(0);
+  const { start: startRecording, pause: pauseRecording } = recorder;
+  useEffect(() => {
+    if (voice.listening) startRecording(); else pauseRecording();
+  }, [voice.listening, startRecording, pauseRecording]);
+  const readyFor = useRef('');
+  useEffect(() => {
+    const q = interview?.question || '';
+    if (!q || voice.speaking || readyFor.current === q) return;
+    readyFor.current = q;
+    questionReadyAt.current = Date.now();
+    proctor.takeAnswerGaze();
+  }, [interview?.question, voice.speaking, proctor]);
 
   useEffect(() => {
     let cancelled = false;
@@ -235,7 +253,22 @@ export default function JobAssessmentWizard({
     }
     setLoading(true);
     try {
-      const res = await respondAssessmentInterview(applicationId, text, interview?.question || '');
+      voice.stopListening?.();
+      const recording = await recorder.finish();
+      const extra = {
+        gaze: { answer: proctor.takeAnswerGaze(), rounds: proctor.gazeRounds(), glasses: Boolean(proctor.glasses) },
+      };
+      if (recording && recording.seconds >= 1) {
+        const waitMs = questionReadyAt.current ? Math.max(0, recording.startedAt - questionReadyAt.current) : 0;
+        try {
+          const measured = await uploadAssessmentAudio(applicationId, recording.blob, waitMs);
+          extra.speech = measured.speech;
+          extra.speechSig = measured.sig;
+        } catch {
+          extra.speech = { seconds: recording.seconds, wait_ms: waitMs };
+        }
+      }
+      const res = await respondAssessmentInterview(applicationId, text, interview?.question || '', extra);
       const iv = res.interview;
       // Attach what the Answer Agent picked up to the answer just sent.
       setInterviewHistory((prev) => prev.map((h, i) => (i === prev.length - 1 ? { ...h, heard: iv.heard } : h)));
@@ -400,6 +433,8 @@ export default function JobAssessmentWizard({
         stageId={interview.stage}
         turn={interview.turn}
         total={interview.total_turns}
+        approxTotal={Boolean(interview.approx_total)}
+        kind={interview.kind}
         history={interviewHistory}
         answer={answerDraft}
         onAnswer={setAnswerDraft}

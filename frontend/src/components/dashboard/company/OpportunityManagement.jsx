@@ -1,9 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import {
-  Briefcase, Plus, Search, Filter, Calendar, MapPin, Award, CheckCircle2,
-  X, Layers, Sparkles, Send, Trash2, Code2, Tag, BookOpen, Loader2
+  Briefcase, Plus, Search, Trash2, Loader2, Pencil, Users, Lock, Unlock, Target, X,
 } from 'lucide-react';
-import { createJob, getMyPostings, deleteJob, normalizePostedJob } from '../../../services/opportunityService';
+import { getMyPostings, deleteJob, updateJob, normalizePostedJob } from '../../../services/opportunityService';
+import PostingEditor from './PostingEditor';
 
 const CLASSIFICATIONS = [
   'All Classifications',
@@ -15,32 +15,15 @@ const CLASSIFICATIONS = [
   'Training opportunity'
 ];
 
-const EMPTY_FORM = {
-  title: '',
-  classification: 'Entry-level job',
-  category: '',
-  workMode: 'Hybrid',
-  location: '',
-  salaryOrStipend: '',
-  duration: 'Full Time',
-  deadline: '',
-  description: '',
-  responsibilities: '',
-  mandatorySkills: '',
-  preferredSkills: '',
-  proficiencyLevel: 'Intermediate',
-  qualification: '',
-  certifications: '',
-  experience: '',
-  softSkills: '',
-};
-
 export default function OpportunityManagement() {
   const [opportunities, setOpportunities] = useState([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedClassification, setSelectedClassification] = useState('All Classifications');
-  const [isPostModalOpen, setIsPostModalOpen] = useState(false);
+  const [editor, setEditor] = useState(null); // null | { job } (job undefined = create)
+  const [confirmDelete, setConfirmDelete] = useState(null);
+  const [busy, setBusy] = useState('');
+  const [notice, setNotice] = useState('');
 
   useEffect(() => {
     (async () => {
@@ -55,68 +38,50 @@ export default function OpportunityManagement() {
     })();
   }, []);
 
-  // Form State for Structured Posting Form
-  const [formData, setFormData] = useState(EMPTY_FORM);
-
-  const [postSuccess, setPostSuccess] = useState(false);
-  const [postError, setPostError] = useState('');
-
   const filteredOpportunities = opportunities.filter((opp) => {
-    const matchesSearch =
-      opp.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      (opp.category || '').toLowerCase().includes(searchQuery.toLowerCase());
+    const q = searchQuery.toLowerCase();
+    const matchesSearch = (opp.title || '').toLowerCase().includes(q) || (opp.category || '').toLowerCase().includes(q);
     const matchesClass =
       selectedClassification === 'All Classifications' || opp.classification === selectedClassification;
     return matchesSearch && matchesClass;
   });
 
-  const handlePostSubmit = async (e) => {
-    e.preventDefault();
-    if (!formData.title.trim()) return;
+  const onSaved = (job, edited) => {
+    if (!job) return;
+    const fresh = normalizePostedJob(job);
+    setOpportunities((prev) => (edited
+      ? prev.map((o) => (o.id === fresh.id ? { ...o, ...fresh } : o))
+      : [{ ...fresh, applicantsCount: 0 }, ...prev]));
+  };
 
-    setPostError('');
+  const deletePosting = async (opp) => {
+    setBusy(opp.id);
     try {
-        const result = await createJob(formData);
-        const newOpp = normalizePostedJob(result.job || {
-          id: result.job_id,
-          title: formData.title,
-          classification: formData.classification,
-          category: formData.category,
-          workMode: formData.workMode,
-          location: formData.location,
-          salary: formData.salaryOrStipend,
-          deadline: formData.deadline,
-          description: formData.description,
-          status: 'Active',
-          applicantsCount: 0,
-          skill_requirements: {
-            mandatory_skills: formData.mandatorySkills.split(',').map((s) => s.trim()).filter(Boolean),
-            preferred_skills: formData.preferredSkills.split(',').map((s) => s.trim()).filter(Boolean),
-            proficiency_level: formData.proficiencyLevel,
-            qualification: formData.qualification,
-            experience: formData.experience,
-            soft_skills: formData.softSkills.split(',').map((s) => s.trim()).filter(Boolean),
-          },
-        });
-        setOpportunities([newOpp, ...opportunities]);
-        setPostSuccess(true);
-        setTimeout(() => {
-          setPostSuccess(false);
-          setIsPostModalOpen(false);
-          setFormData(EMPTY_FORM);
-        }, 1800);
+      const res = await deleteJob(opp.id);
+      setOpportunities((prev) => prev.filter((o) => o.id !== opp.id));
+      setNotice(res.notified
+        ? `"${opp.title}" removed. ${res.notified} applicant${res.notified === 1 ? ' was' : 's were'} notified; their reports stay in your pipeline.`
+        : `"${opp.title}" deleted.`);
     } catch (err) {
-      setPostError(err.message || 'Failed to post job. Ensure you are logged in as Company.');
+      setNotice(err.message || 'Could not delete the posting.');
+    } finally {
+      setBusy('');
+      setConfirmDelete(null);
     }
   };
 
-  const deletePosting = async (id) => {
+  const toggleStatus = async (opp) => {
+    const status = opp.status === 'Closed' ? 'Active' : 'Closed';
+    setBusy(opp.id);
     try {
-      await deleteJob(id);
-    } catch {
-      return;
+      const res = await updateJob(opp.id, { status });
+      setOpportunities((prev) => prev.map((o) => (o.id === opp.id ? { ...o, status } : o)));
+      setNotice(`"${opp.title}" ${status === 'Closed' ? 'closed' : 're-opened'}${res.notified ? `; ${res.notified} applicant(s) notified` : ''}.`);
+    } catch (err) {
+      setNotice(err.message || 'Could not change the status.');
+    } finally {
+      setBusy('');
     }
-    setOpportunities((prev) => prev.filter((o) => o.id !== id));
   };
 
   if (loading) {
@@ -128,7 +93,7 @@ export default function OpportunityManagement() {
   }
 
   return (
-    <div className="space-y-8 animate-fadeIn max-w-7xl mx-auto">
+    <div className="space-y-6 sm:space-y-8 animate-fadeIn max-w-7xl mx-auto">
       {/* Top Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
         <div>
@@ -141,7 +106,7 @@ export default function OpportunityManagement() {
         </div>
 
         <button
-          onClick={() => setIsPostModalOpen(true)}
+          onClick={() => setEditor({})}
           className="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs shadow-lg shadow-indigo-600/30 transition-all flex items-center gap-2 self-start md:self-auto"
         >
           <Plus className="w-4 h-4" /> Create New Posting
@@ -181,314 +146,109 @@ export default function OpportunityManagement() {
         </div>
       )}
 
+      {notice && (
+        <div role="status" className="p-3 rounded-2xl bg-blue-500/10 border border-blue-500/20 text-xs text-blue-700 dark:text-blue-300 flex items-start justify-between gap-3">
+          <span>{notice}</span>
+          <button type="button" onClick={() => setNotice('')} aria-label="Dismiss" className="shrink-0"><X className="w-4 h-4" /></button>
+        </div>
+      )}
+
       {/* Opportunities Catalog Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        {filteredOpportunities.map((opp) => (
-          <div
-            key={opp.id}
-            className="p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm hover:shadow-xl hover:border-indigo-500/40 transition-all flex flex-col justify-between space-y-4"
-          >
-            <div className="space-y-3">
-              <div className="flex items-center justify-between">
-                <span className="px-3 py-1 rounded-full text-[10px] font-extrabold uppercase bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20">
-                  {opp.classification}
-                </span>
-                <div className="flex items-center gap-2">
-                  <span className="text-xs font-bold text-blue-600 dark:text-blue-400 bg-blue-500/10 px-2.5 py-0.5 rounded-full">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
+        {filteredOpportunities.map((opp) => {
+          const skills = opp.skillRequirements?.mandatorySkills?.length ? opp.skillRequirements.mandatorySkills : (opp.required_skills || []);
+          const closed = opp.status === 'Closed';
+          return (
+            <article
+              key={opp.id}
+              data-testid="posting-card"
+              className="p-4 sm:p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm hover:shadow-xl hover:border-indigo-500/40 transition-all flex flex-col justify-between gap-4"
+            >
+              <div className="space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="px-3 py-1 rounded-full text-[10px] font-extrabold uppercase bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20">
+                    {opp.classification}
+                  </span>
+                  <span className={`text-xs font-bold px-2.5 py-0.5 rounded-full ${closed
+                    ? 'text-slate-600 bg-slate-500/10' : 'text-emerald-600 dark:text-emerald-400 bg-emerald-500/10'}`}>
                     {opp.status}
                   </span>
-                  <button
-                    onClick={() => deletePosting(opp.id)}
-                    className="text-slate-400 hover:text-red-500 transition-colors p-1"
-                    title="Delete Posting"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
+                </div>
+
+                <div>
+                  <h3 className="text-base font-bold text-slate-900 dark:text-white break-words">{opp.title}</h3>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    {[opp.category, opp.location && `${opp.location} (${opp.workMode})`, opp.salary].filter(Boolean).join(' • ')}
+                  </p>
+                </div>
+
+                <p className="text-xs text-slate-600 dark:text-slate-300 line-clamp-2">{opp.description}</p>
+
+                {opp.hiring_need && (
+                  <p className="text-[11px] text-amber-700 dark:text-amber-400 flex items-start gap-1.5">
+                    <Target className="w-3.5 h-3.5 mt-0.5 shrink-0" /> <span className="line-clamp-2">Hiring need: {opp.hiring_need}</span>
+                  </p>
+                )}
+
+                <div className="space-y-1">
+                  <span className="text-[10px] font-bold uppercase text-slate-400">Mandatory Skills:</span>
+                  <div className="flex flex-wrap gap-1.5">
+                    {skills.slice(0, 12).map((sk) => (
+                      <span key={sk} className="px-2 py-0.5 rounded text-[10px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">{sk}</span>
+                    ))}
+                    {skills.length > 12 && <span className="text-[10px] text-slate-400">+{skills.length - 12} more</span>}
+                  </div>
                 </div>
               </div>
 
-              <div>
-                <h3 className="text-base font-bold text-slate-900 dark:text-white">{opp.title}</h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400">{opp.category} • {opp.location} ({opp.workMode})</p>
-              </div>
-
-              <p className="text-xs text-slate-600 dark:text-slate-300 line-clamp-2">
-                {opp.description}
-              </p>
-
-              {/* Skills Tags */}
-              <div className="space-y-1">
-                <span className="text-[10px] font-bold uppercase text-slate-400">Mandatory Skills:</span>
-                <div className="flex flex-wrap gap-1.5">
-                  {(opp.skillRequirements?.mandatorySkills || opp.required_skills || []).map((sk, i) => (
-                    <span key={i} className="px-2 py-0.5 rounded text-[10px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
-                      {sk}
-                    </span>
-                  ))}
+              <div className="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <span className="text-slate-500 font-medium flex items-center gap-1"><Users className="w-3.5 h-3.5" /> Applicants: <strong>{opp.applicantsCount}</strong></span>
+                  <span className="text-slate-400">Deadline: {opp.deadline}</span>
                 </div>
-              </div>
-            </div>
-
-            <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs">
-              <span className="text-slate-500 font-medium">Applicants: <strong>{opp.applicantsCount}</strong></span>
-              <span className="text-slate-400">Deadline: {opp.deadline}</span>
-            </div>
-          </div>
-        ))}
-      </div>
-
-      {/* Structured Opportunity Posting Wizard Modal */}
-      {isPostModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm animate-fadeIn">
-          <div className="w-full max-w-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-2xl space-y-6 relative max-h-[90vh] overflow-y-auto">
-            <button
-              onClick={() => setIsPostModalOpen(false)}
-              className="absolute right-5 top-5 p-2 rounded-full text-slate-400 hover:text-slate-600 dark:hover:text-white"
-            >
-              <X className="w-5 h-5" />
-            </button>
-
-            <div>
-              <h2 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                <Briefcase className="w-5 h-5 text-indigo-500" /> Create Opportunity Posting
-              </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                Post jobs, internships, apprenticeships, or live projects with standardized skill criteria
-              </p>
-            </div>
-
-            {postSuccess ? (
-              <div className="p-6 rounded-2xl bg-blue-500/10 border border-blue-500/20 text-center space-y-2">
-                <CheckCircle2 className="w-8 h-8 text-emerald-500 mx-auto" />
-                <h3 className="text-sm font-bold text-emerald-600 dark:text-emerald-400">Opportunity Published Successfully!</h3>
-                <p className="text-xs text-slate-500">Live on candidate search & AI matching engine.</p>
-              </div>
-            ) : (
-              <form onSubmit={handlePostSubmit} className="space-y-6">
-                {postError && (
-                  <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-600 text-xs">
-                    {postError}
+                {confirmDelete === opp.id ? (
+                  <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/20 space-y-2">
+                    <p className="text-[11px] text-rose-700 dark:text-rose-300">
+                      {opp.applicantsCount
+                        ? `Delete "${opp.title}"? It disappears for students, ${opp.applicantsCount} applicant(s) are notified, and their reports stay in your pipeline.`
+                        : `Delete "${opp.title}" permanently?`}
+                    </p>
+                    <div className="flex gap-2">
+                      <button type="button" onClick={() => deletePosting(opp)} disabled={busy === opp.id}
+                        className="px-3 py-1.5 rounded-lg bg-rose-600 text-white text-[11px] font-bold flex items-center gap-1">
+                        {busy === opp.id && <Loader2 className="w-3 h-3 animate-spin" />} Yes, delete
+                      </button>
+                      <button type="button" onClick={() => setConfirmDelete(null)}
+                        className="px-3 py-1.5 rounded-lg text-[11px] font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">
+                        Keep it
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-3 gap-2">
+                    <button type="button" onClick={() => setEditor({ job: opp })} aria-label={`Edit ${opp.title}`}
+                      className="px-2 py-2 rounded-xl text-[11px] font-bold border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-indigo-400 hover:text-indigo-600 flex items-center justify-center gap-1.5">
+                      <Pencil className="w-3.5 h-3.5" /> Edit
+                    </button>
+                    <button type="button" onClick={() => toggleStatus(opp)} disabled={busy === opp.id}
+                      className="px-2 py-2 rounded-xl text-[11px] font-bold border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-amber-400 hover:text-amber-600 flex items-center justify-center gap-1.5">
+                      {closed ? <Unlock className="w-3.5 h-3.5" /> : <Lock className="w-3.5 h-3.5" />} {closed ? 'Re-open' : 'Close'}
+                    </button>
+                    <button type="button" onClick={() => setConfirmDelete(opp.id)} aria-label={`Delete ${opp.title}`}
+                      title="Delete Posting"
+                      className="px-2 py-2 rounded-xl text-[11px] font-bold border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-rose-400 hover:text-rose-600 flex items-center justify-center gap-1.5">
+                      <Trash2 className="w-3.5 h-3.5" /> Delete
+                    </button>
                   </div>
                 )}
-                {/* Opportunity type: the two primary flows */}
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase mb-2">Opportunity Type</label>
-                  <div role="radiogroup" aria-label="Opportunity type" className="grid grid-cols-2 gap-2 sm:max-w-md">
-                    {[
-                      { id: 'job', label: 'Full-time Job', classification: 'Entry-level job', duration: 'Full Time' },
-                      { id: 'internship', label: 'Internship', classification: 'Internship', duration: '6 Months' },
-                    ].map((t) => {
-                      const active = t.id === 'internship'
-                        ? formData.classification === 'Internship'
-                        : ['Entry-level job', 'Experienced job'].includes(formData.classification);
-                      return (
-                        <button
-                          key={t.id}
-                          type="button"
-                          role="radio"
-                          aria-checked={active}
-                          onClick={() => setFormData({
-                            ...formData,
-                            classification: t.classification,
-                            duration: t.duration,
-                            category: t.id === 'internship' ? 'Software Engineering Internship' : 'Full-time Software Engineering',
-                          })}
-                          className={`px-4 py-2.5 rounded-xl text-xs font-bold border transition-all ${
-                            active
-                              ? 'bg-blue-600 text-white border-blue-600 shadow-md shadow-blue-600/20'
-                              : 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-blue-400'
-                          }`}
-                        >
-                          {t.label}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
+              </div>
+            </article>
+          );
+        })}
+      </div>
 
-                {/* Basic Information */}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div className="md:col-span-2">
-                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase mb-1">Opportunity Title</label>
-                    <input
-                      type="text"
-                      placeholder="e.g. Software Engineer — AI Systems"
-                      value={formData.title}
-                      onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-                      className="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500"
-                      required
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase mb-1">Classification</label>
-                    <select
-                      value={formData.classification}
-                      onChange={(e) => setFormData({ ...formData, classification: e.target.value })}
-                      className="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-200"
-                    >
-                      <option value="Entry-level job">Entry-level job</option>
-                      <option value="Experienced job">Experienced job</option>
-                      <option value="Internship">Internship</option>
-                      <option value="Apprenticeship">Apprenticeship</option>
-                      <option value="Live project">Live project</option>
-                      <option value="Training opportunity">Training opportunity</option>
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase mb-1">Work Mode & Location</label>
-                    <div className="grid grid-cols-2 gap-2">
-                      <select
-                        value={formData.workMode}
-                        onChange={(e) => setFormData({ ...formData, workMode: e.target.value })}
-                        className="px-2 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-semibold"
-                      >
-                        <option value="Hybrid">Hybrid</option>
-                        <option value="On-site">On-site</option>
-                        <option value="Remote">Remote</option>
-                      </select>
-                      <input
-                        type="text"
-                        placeholder="Location"
-                        value={formData.location}
-                        onChange={(e) => setFormData({ ...formData, location: e.target.value })}
-                        className="px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-medium"
-                      />
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase mb-1">Salary / Stipend</label>
-                    <input
-                      type="text"
-                      placeholder="e.g. ₹18 LPA or ₹50,000/mo"
-                      value={formData.salaryOrStipend}
-                      onChange={(e) => setFormData({ ...formData, salaryOrStipend: e.target.value })}
-                      className="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-medium"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase mb-1">Deadline</label>
-                    <input
-                      type="text"
-                      placeholder="e.g. Dec 31, 2026"
-                      value={formData.deadline}
-                      onChange={(e) => setFormData({ ...formData, deadline: e.target.value })}
-                      className="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-medium"
-                    />
-                  </div>
-
-                  <div className="md:col-span-2">
-                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase mb-1">Description & Overview</label>
-                    <textarea
-                      rows={3}
-                      value={formData.description}
-                      onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                      placeholder="Provide job role overview..."
-                      className="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-medium"
-                    />
-                  </div>
-                </div>
-
-                {/* Structured Skill Requirement Builder */}
-                <div className="p-4 rounded-2xl bg-indigo-50/50 dark:bg-indigo-950/20 border border-indigo-200 dark:border-indigo-800/60 space-y-4">
-                  <h3 className="text-xs font-extrabold uppercase tracking-wider text-indigo-600 dark:text-indigo-400 flex items-center gap-1.5">
-                    <Sparkles className="w-4 h-4" /> Standardized Skill Requirement Builder
-                  </h3>
-
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div>
-                      <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 uppercase mb-1">Mandatory Skills (Comma separated)</label>
-                      <input
-                        type="text"
-                        placeholder="e.g. Python, SQL, React"
-                        value={formData.mandatorySkills}
-                        onChange={(e) => setFormData({ ...formData, mandatorySkills: e.target.value })}
-                        className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-medium"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 uppercase mb-1">Preferred Skills (Comma separated)</label>
-                      <input
-                        type="text"
-                        placeholder="e.g. Docker, AWS"
-                        value={formData.preferredSkills}
-                        onChange={(e) => setFormData({ ...formData, preferredSkills: e.target.value })}
-                        className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-medium"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 uppercase mb-1">Proficiency Level</label>
-                      <select
-                        value={formData.proficiencyLevel}
-                        onChange={(e) => setFormData({ ...formData, proficiencyLevel: e.target.value })}
-                        className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-semibold"
-                      >
-                        <option value="Beginner">Beginner</option>
-                        <option value="Intermediate">Intermediate</option>
-                        <option value="Advanced">Advanced</option>
-                        <option value="Expert">Expert</option>
-                      </select>
-                    </div>
-
-                    <div>
-                      <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 uppercase mb-1">Required Qualification</label>
-                      <input
-                        type="text"
-                        placeholder="e.g. B.Tech in CS or related"
-                        value={formData.qualification}
-                        onChange={(e) => setFormData({ ...formData, qualification: e.target.value })}
-                        className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-medium"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 uppercase mb-1">Target Experience</label>
-                      <input
-                        type="text"
-                        placeholder="e.g. 0-2 years"
-                        value={formData.experience}
-                        onChange={(e) => setFormData({ ...formData, experience: e.target.value })}
-                        className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-medium"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 uppercase mb-1">Soft Skills</label>
-                      <input
-                        type="text"
-                        placeholder="e.g. Communication, Teamwork"
-                        value={formData.softSkills}
-                        onChange={(e) => setFormData({ ...formData, softSkills: e.target.value })}
-                        className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-medium"
-                      />
-                    </div>
-                  </div>
-                </div>
-
-                <div className="pt-3 flex justify-end gap-3">
-                  <button
-                    type="button"
-                    onClick={() => setIsPostModalOpen(false)}
-                    className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    className="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs shadow-lg shadow-indigo-600/30"
-                  >
-                    Publish Posting
-                  </button>
-                </div>
-              </form>
-            )}
-          </div>
-        </div>
+      {editor && (
+        <PostingEditor job={editor.job} onClose={() => setEditor(null)} onSaved={onSaved} />
       )}
     </div>
   );

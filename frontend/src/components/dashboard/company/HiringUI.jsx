@@ -62,22 +62,21 @@ export function ErrorNote({ error, onRetry }) {
   );
 }
 
-const STAGE_TONE = {
-  Applied: 'bg-slate-500/10 text-slate-600 dark:text-slate-300 border-slate-500/20',
-  Screening: 'bg-slate-500/10 text-slate-600 dark:text-slate-300 border-slate-500/20',
-  'Assessment Passed': 'bg-blue-500/10 text-blue-700 dark:text-blue-300 border-blue-500/20',
+export const STAGE_TONE = {
+  Visited: 'bg-slate-500/10 text-slate-600 dark:text-slate-300 border-slate-500/20',
+  Attended: 'bg-sky-500/10 text-sky-700 dark:text-sky-300 border-sky-500/20',
+  Screening: 'bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/20',
   Shortlisted: 'bg-blue-500/10 text-blue-700 dark:text-blue-300 border-blue-500/20',
-  Interview: 'bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/20',
+  Failed: 'bg-rose-500/10 text-rose-700 dark:text-rose-300 border-rose-500/20',
+  Interview: 'bg-violet-500/10 text-violet-700 dark:text-violet-300 border-violet-500/20',
   Selected: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/20',
-  Placed: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/20',
   Rejected: 'bg-rose-500/10 text-rose-700 dark:text-rose-300 border-rose-500/20',
-  'Not Shortlisted': 'bg-rose-500/10 text-rose-700 dark:text-rose-300 border-rose-500/20',
 };
 
 export function StageBadge({ stage }) {
-  const s = stage || 'Applied';
+  const s = stage || 'Visited';
   return (
-    <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${STAGE_TONE[s] || STAGE_TONE.Applied}`}>{s}</span>
+    <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border whitespace-nowrap ${STAGE_TONE[s] || STAGE_TONE.Visited}`}>{s}</span>
   );
 }
 

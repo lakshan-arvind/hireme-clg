@@ -101,7 +101,7 @@ export default function AiCandidateRecommendation({ hiring, setSelectedCandidate
                   <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-300 flex items-center gap-1"><Trophy className="w-3 h-3" /> AI shortlisted</span>
                 )}
                 <StageBadge stage={c.stage} />
-                {!['Interview', 'Selected', 'Placed', 'Rejected'].includes(c.stage) && (
+                {!['Interview', 'Selected', 'Rejected', 'Failed'].includes(c.stage) && (
                   <button
                     type="button"
                     disabled={busy === c.id}

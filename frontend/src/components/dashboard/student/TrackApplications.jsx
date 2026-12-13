@@ -9,14 +9,14 @@ import JobAssessmentReportView from './JobAssessmentReportView';
 
 // The hiring path an application moves along (the employer sets the later stages).
 const PIPELINE = ['Applied', 'Assessment', 'Shortlisted', 'Interview', 'Selected'];
-const REJECTED = new Set(['Rejected', 'Not Shortlisted']);
+const REJECTED = new Set(['Rejected', 'Not Shortlisted', 'Failed']);
 
 function pipelineIndex(app) {
   const stage = app.stage || 'Applied';
   if (stage === 'Placed' || stage === 'Selected') return 4;
   if (stage === 'Interview') return 3;
   if (stage === 'Shortlisted' || app.ai_shortlisted) return 2;
-  if (app.assessment_completed || stage === 'Assessment Passed' || stage === 'Screening') return 1;
+  if (app.assessment_completed || ['Attended', 'Assessment Passed', 'Screening', 'Failed'].includes(stage)) return 1;
   return 0;
 }
 
@@ -27,6 +27,7 @@ function statusOf(app) {
   if (stage === 'Rejected') return { label: 'Not selected', tone: 'rose', Icon: XCircle };
   if (stage === 'Interview') return { label: 'Interview', tone: 'blue', Icon: Briefcase };
   if (!app.assessment_completed) return { label: 'Assessment pending', tone: 'amber', Icon: Clock };
+  if (stage === 'Screening') return { label: 'Passed · under review', tone: 'blue', Icon: Clock };
   if (app.ai_shortlisted) return { label: 'Shortlisted', tone: 'emerald', Icon: CheckCircle2 };
   return { label: 'Not shortlisted', tone: 'rose', Icon: XCircle };
 }

@@ -211,7 +211,7 @@ export default function DashboardHome({ setCurrentPage }) {
                       <p className="text-[11px] text-subtext truncate">{[a.company, a.applied_date].filter(Boolean).join(' · ')}</p>
                     </div>
                     <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-white/5 text-heading shrink-0">
-                      {a.stage || 'Applied'}
+                      {a.stage === 'Visited' ? 'Started' : (a.stage || 'Started')}
                     </span>
                   </li>
                 ))}

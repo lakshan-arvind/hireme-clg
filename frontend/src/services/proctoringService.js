@@ -1,7 +1,7 @@
 import { apiRequest } from './apiClient';
 
 /** Must match CONSENT_VERSION in backend/app/routers/proctoring.py; bump when the consent text changes. */
-export const CONSENT_VERSION = '2026-12-13.2';
+export const CONSENT_VERSION = '2026-12-13.3';
 
 const base = (context, id) => `/proctoring/${context}/${id}`;
 

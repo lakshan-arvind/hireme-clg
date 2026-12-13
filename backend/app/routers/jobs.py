@@ -4,12 +4,12 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from app.database import get_database
 from app.dependencies import require_roles, get_optional_user
+from app.agents import jd_agent
+from app.services.notification_service import create_notification
 
 router = APIRouter()
 
-RECRUITMENT_STAGES = [
-    "Applied", "Screening", "Shortlisted", "Interview", "Selected", "Rejected", "Placed"
-]
+from app.services.job_pipeline import STAGES as RECRUITMENT_STAGES, normalize as normalize_stage  # noqa: E402
 
 
 class SkillRequirements(BaseModel):
@@ -37,6 +37,9 @@ class JobUpdate(BaseModel):
     responsibilities: Optional[List[str]] = None
     skill_requirements: Optional["SkillRequirements"] = None
     status: Optional[str] = None
+    # J1: the structured job description (agreed JSON) and the employer's private hiring need.
+    jd: Optional[dict] = None
+    hiring_need: Optional[str] = None
 
 
 JOB_STATUSES = {"Active", "Closed", "Draft"}
@@ -56,6 +59,12 @@ class JobPost(BaseModel):
     deadline: str = ""
     responsibilities: List[str] = []
     skill_requirements: Optional[SkillRequirements] = None
+    jd: Optional[dict] = None
+    hiring_need: str = ""
+
+
+class JDText(BaseModel):
+    text: str
 
 
 def _serialize_job(doc: dict) -> dict:
@@ -96,6 +105,8 @@ def _serialize_job(doc: dict) -> dict:
         "posted_days_ago": _days_since(doc.get("created_at", "")),
         "industry": doc.get("industry", ""),
         "experience": (doc.get("skill_requirements") or {}).get("experience", ""),
+        "jd": doc.get("jd"),
+        "updated_at": doc.get("updated_at", ""),
         # Filled in per student by _attach_match; None means "not computable".
         "match_score": None,
         "matchPercentage": None,
@@ -219,6 +230,8 @@ async def get_job(job_id: str, user=Depends(get_optional_user)):
 @router.post("/jobs")
 async def create_job(job: JobPost, user=Depends(require_roles("company"))):
     db = await get_database()
+    if job.jd:
+        _apply_jd(job, jd_agent.clean(job.jd))
     skill_req = job.skill_requirements.model_dump() if job.skill_requirements else {}
     all_skills = list(job.required_skills)
     if skill_req.get("mandatory_skills"):
@@ -239,6 +252,8 @@ async def create_job(job: JobPost, user=Depends(require_roles("company"))):
         "deadline": job.deadline,
         "responsibilities": job.responsibilities,
         "skill_requirements": skill_req,
+        "jd": job.jd,
+        "hiring_need": (job.hiring_need or "").strip()[:1000],
         "company_id": user["id"],
         "company_name": user.get("organization", user.get("name", "Company")),
         "industry": user.get("industry", ""),
@@ -247,7 +262,43 @@ async def create_job(job: JobPost, user=Depends(require_roles("company"))):
         "created_at": datetime.now(timezone.utc).isoformat(),
     }
     result = await db.jobs.insert_one(doc)
-    return {"status": "created", "job_id": str(result.inserted_id), "job": _serialize_job({**doc, "_id": result.inserted_id})}
+    return {"status": "created", "job_id": str(result.inserted_id),
+            "job": {**_serialize_job({**doc, "_id": result.inserted_id}), "hiring_need": doc.get("hiring_need", "")}}
+
+
+def _apply_jd(job: "JobPost", jd: dict) -> None:
+    """Fill the posting's flat fields from the structured job description (the JSON wins where it has a value)."""
+    fields = jd_agent.job_fields(jd)
+    job.jd = jd
+    job.title = job.title or fields["title"]
+    job.description = job.description or fields["description"]
+    job.required_skills = list(dict.fromkeys([*fields["required_skills"], *job.required_skills]))
+    job.responsibilities = fields["responsibilities"] or job.responsibilities
+    if fields["location"] and job.location in ("", "Remote"):
+        job.location = fields["location"]
+    job.salary = job.salary or fields["salary"]
+    job.skill_requirements = SkillRequirements(**fields["skill_requirements"])
+
+
+@router.post("/jobs/extract-jd")
+async def extract_job_description(body: JDText, user=Depends(require_roles("company"))):
+    """J1: a pasted job description, in any form, as the agreed JSON plus the posting's form fields."""
+    if len(body.text.strip()) < 40:
+        raise HTTPException(status_code=400, detail="Paste the full job description (at least a few lines).")
+    jd = await jd_agent.extract(body.text)
+    return {"jd": jd, "fields": jd_agent.job_fields(jd), "groups": jd_agent.requirement_groups(jd)}
+
+
+async def _notify_applicants(db, job_id: str, title: str, message: str, data: dict) -> int:
+    """Tell everyone who applied to a posting (resume uploaded or further) that it changed."""
+    sent = set()
+    async for app in db.applications.find({"opportunity_id": job_id}):
+        sid = app.get("student_id")
+        if sid and sid not in sent and (app.get("resume_filename") or app.get("assessment_completed")):
+            sent.add(sid)
+            await create_notification(sid, title, message, "Applications", {**data, "opportunity_id": job_id,
+                                                                             "application_id": str(app["_id"])})
+    return len(sent)
 
 
 @router.get("/my-postings")
@@ -256,20 +307,23 @@ async def my_postings(user=Depends(require_roles("company"))):
     # Live counts from applications so the numbers always match the applicant lists.
     counts: dict = {}
     async for app in db.applications.find({"company_id": user["id"]}):
-        if not (app.get("resume_filename") or app.get("assessment_completed") or app.get("submitted")):
+        if not app.get("profile"):
             continue
         c = counts.setdefault(str(app.get("opportunity_id", "")), {"applicants": 0, "shortlisted": 0})
         c["applicants"] += 1
-        if app.get("assessment_completed") and app.get("eligible") and app.get("stage") != "Rejected":
+        if normalize_stage(app) in ("Shortlisted", "Interview", "Selected"):
             c["shortlisted"] += 1
 
     cursor = db.jobs.find({"company_id": user["id"]}).sort("created_at", -1)
     items = []
     async for doc in cursor:
+        if doc.get("status") == "Deleted":
+            continue
         job = _serialize_job(doc)
         c = counts.get(job["id"], {"applicants": 0, "shortlisted": 0})
         job["applicants_count"] = job["applicantsCount"] = c["applicants"]
         job["shortlisted_count"] = job["shortlistedCount"] = c["shortlisted"]
+        job["hiring_need"] = doc.get("hiring_need", "")  # the employer's own, never shown to students
         items.append(job)
     return {"opportunities": items, "total": len(items)}
 
@@ -281,11 +335,15 @@ async def delete_job(job_id: str, user=Depends(require_roles("company"))):
     if not job:
         raise HTTPException(status_code=404, detail="Job not found or not authorized")
     if await db.applications.count_documents({"opportunity_id": job_id}):
-        # Candidates' application history must survive; closing hides the posting instead.
-        raise HTTPException(
-            status_code=409,
-            detail="This posting already has applications. Close it instead of deleting it.",
-        )
+        # Applicants keep their history and reports: the posting is removed from every list instead.
+        now = datetime.now(timezone.utc).isoformat()
+        await db.jobs.update_one({"_id": job_id}, {"$set": {"status": "Deleted", "deleted_at": now, "updated_at": now}})
+        notified = await _notify_applicants(
+            db, job_id, "Job posting removed",
+            f"{job.get('company_name', 'The company')} removed the posting for {job.get('title', 'a role')}. "
+            "Your application history and reports stay in your tracker.",
+            {"change": "deleted"})
+        return {"status": "deleted", "notified": notified}
     result = await db.jobs.delete_one({"_id": job_id, "company_id": user["id"]})
     if result.deleted_count == 0:
         raise HTTPException(status_code=404, detail="Job not found or not authorized")
@@ -299,7 +357,22 @@ async def update_job(job_id: str, body: JobUpdate, user=Depends(require_roles("c
     doc = await db.jobs.find_one({"_id": job_id, "company_id": user["id"]})
     if not doc:
         raise HTTPException(status_code=404, detail="Job not found or not authorized")
+    if doc.get("status") == "Deleted":
+        raise HTTPException(status_code=404, detail="Job not found or not authorized")
+    if body.jd:
+        jd = jd_agent.clean(body.jd)
+        fields = jd_agent.job_fields(jd)
+        body.jd = jd
+        body.required_skills = body.required_skills or fields["required_skills"]
+        body.responsibilities = body.responsibilities if body.responsibilities is not None else fields["responsibilities"]
+        body.skill_requirements = body.skill_requirements or SkillRequirements(**fields["skill_requirements"])
+        body.title = body.title or fields["title"] or None
+        body.description = body.description if body.description is not None else (fields["description"] or None)
+        body.location = body.location or fields["location"] or None
+        body.salary = body.salary or fields["salary"] or None
     updates = body.model_dump(exclude_none=True)
+    if "hiring_need" in updates:
+        updates["hiring_need"] = updates["hiring_need"].strip()[:1000]
     if "status" in updates and updates["status"] not in JOB_STATUSES:
         raise HTTPException(status_code=400, detail=f"Invalid status. Use one of: {sorted(JOB_STATUSES)}")
     if "skill_requirements" in updates:
@@ -311,4 +384,21 @@ async def update_job(job_id: str, body: JobUpdate, user=Depends(require_roles("c
     updates["updated_at"] = datetime.now(timezone.utc).isoformat()
     await db.jobs.update_one({"_id": job_id}, {"$set": updates})
     fresh = await db.jobs.find_one({"_id": job_id})
-    return {"status": "updated", "job": _serialize_job(fresh)}
+    changed = [LABELS[k] for k in updates if k in LABELS and updates[k] != doc.get(k)]
+    notified = 0
+    if changed:
+        what = "closed" if updates.get("status") == "Closed" else ("re-opened" if updates.get("status") == "Active"
+                                                                   and doc.get("status") == "Closed" else "updated")
+        notified = await _notify_applicants(
+            db, job_id, f"Job posting {what}",
+            f"{fresh.get('company_name', 'The company')} {what} the posting for {fresh.get('title', 'a role')}"
+            + (f": {', '.join(c for c in changed if c != 'status')} changed." if what == "updated" else "."),
+            {"change": what, "fields": changed})
+    return {"status": "updated", "job": {**_serialize_job(fresh), "hiring_need": fresh.get("hiring_need", "")},
+            "notified": notified}
+
+
+LABELS = {"title": "title", "description": "description", "required_skills": "required skills",
+          "location": "location", "salary": "salary", "deadline": "deadline", "work_mode": "work mode",
+          "responsibilities": "responsibilities", "skill_requirements": "skill requirements", "jd": "job description",
+          "status": "status", "classification": "classification", "duration": "duration"}

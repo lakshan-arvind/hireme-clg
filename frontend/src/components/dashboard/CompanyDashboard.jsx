@@ -6,7 +6,7 @@ import SidebarNavItem from '../ui/SidebarNavItem';
 import { useRouter } from 'next/navigation';
 import {
   LayoutDashboard, Building2, Briefcase, Users, Sparkles, UserCheck,
-  Calendar, Award, TrendingUp, Bell, LogOut, Menu, X,
+  TrendingUp, Bell, LogOut, Menu, X,
   ChevronDown, FileText
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
@@ -21,8 +21,6 @@ import PostedJobsDashboard from './company/PostedJobsDashboard';
 import CandidateSearch from './company/CandidateSearch';
 import AiCandidateRecommendation from './company/AiCandidateRecommendation';
 import RecruitmentPipelineKanban from './company/RecruitmentPipelineKanban';
-import InterviewManagement from './company/InterviewManagement';
-import PlacementTracker from './company/PlacementTracker';
 import IndustryAnalytics from './company/IndustryAnalytics';
 import CompanyNotifications from './company/CompanyNotifications';
 import CandidateDetailModal from './company/CandidateDetailModal';
@@ -58,8 +56,6 @@ const NAV_GROUPS = [
     label: 'Hiring Operations',
     items: [
       { id: 'pipeline', label: 'Recruitment Pipeline', icon: UserCheck },
-      { id: 'interviews', label: 'Interviews & Scheduling', icon: Calendar },
-      { id: 'placements', label: 'Placements & Offers', icon: Award },
       { id: 'analytics', label: 'Hiring Analytics', icon: TrendingUp },
     ],
   },
@@ -74,8 +70,6 @@ const PAGE_TITLES = {
   candidates: 'Candidate Search',
   'ai-recommendations': 'AI Match Engine',
   pipeline: 'Recruitment Pipeline',
-  interviews: 'Interviews',
-  placements: 'Placements & Offers',
   analytics: 'Hiring Analytics',
 };
 
@@ -298,12 +292,6 @@ export default function CompanyDashboard({ theme, onToggleTheme }) {
             )}
             {activeTab === 'pipeline' && (
               <RecruitmentPipelineKanban hiring={hiring} setSelectedCandidate={setSelectedCandidateModal} setActiveTab={setActiveTab} />
-            )}
-            {activeTab === 'interviews' && (
-              <InterviewManagement hiring={hiring} setSelectedCandidate={setSelectedCandidateModal} setActiveTab={setActiveTab} />
-            )}
-            {activeTab === 'placements' && (
-              <PlacementTracker hiring={hiring} setSelectedCandidate={setSelectedCandidateModal} setActiveTab={setActiveTab} />
             )}
             {activeTab === 'analytics' && <IndustryAnalytics hiring={hiring} setActiveTab={setActiveTab} />}
             {activeTab === 'notifications' && <CompanyNotifications onUnreadChange={onUnreadChange} />}

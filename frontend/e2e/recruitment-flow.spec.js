@@ -59,8 +59,8 @@ test.describe('Recruitment Flow (API + UI)', () => {
 
     await page.getByRole('button', { name: /Create New Posting/i }).click();
     const title = `UI Test Role ${Date.now()}`;
-    await page.locator('input[placeholder*="Senior"], input[type="text"]').first().fill(title);
-    await page.locator('textarea').first().fill('Automated E2E job description for testing recruitment portal.');
+    await page.getByPlaceholder('e.g. Software Engineer — AI Systems').fill(title);
+    await page.getByLabel('Description & Overview').fill('Automated E2E job description for testing recruitment portal.');
 
     const submitBtn = page.getByRole('button', { name: /Publish|Post|Submit|Create/i }).last();
     if (await submitBtn.isVisible().catch(() => false)) {

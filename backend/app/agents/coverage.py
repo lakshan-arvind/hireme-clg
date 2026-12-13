@@ -80,6 +80,103 @@ def build(profile: Optional[dict], focus: Optional[list], skills: Optional[list]
     return reqs
 
 
+JOB_GROUPS = 4          # must-have groups asked about in a job interview (the biggest gaps first)
+CLAIMS = 2              # resume claims checked
+
+
+def build_job(match: dict, jd: Optional[dict], profile: Optional[dict], *, hiring_need: str = "",
+              company: str = "") -> list[dict]:
+    """J4: requirements for a job interview, about 60% from the job description and 40% from the resume.
+
+    Job side: the employer's specific hiring need first, then the must-have groups (gaps and shallow
+    evidence first, at a fair level when the resume doesn't show them), end-to-end delivery when the job
+    asks for it, and teamwork when the responsibilities mention collaboration.
+    Resume side: the candidate's own project or experience, and their strongest claims that matter for
+    the job, each checked ("what exactly did you do, and what was the result?").
+    The order interleaves the two sides, so both are covered even if the interview ends early.
+    """
+    profile = profile or {}
+    jd = jd or {}
+
+    def req(rid: str, label: str, stage: str, goal: str, resume: str = "", side: str = "job") -> dict:
+        return {"id": rid, "label": label, "stage": stage, "goal": goal, "resume": resume, "side": side,
+                "level": "none", "quotes": [], "scores": [], "asked": False}
+
+    job: list[dict] = []
+    if hiring_need.strip():
+        job.append(req("need", "The employer's priority", "technical",
+                       f"the employer's specific need for this hire: {hiring_need.strip()[:300]}. Ask whether and how "
+                       "they have done this, with a concrete example"))
+    order = {"missing": 0, "related": 1, "partial": 2, "met": 3}
+    groups = sorted((g for g in match.get("groups") or [] if g.get("must")), key=lambda g: order.get(g.get("status"), 2))
+    for g in groups[:JOB_GROUPS]:
+        units = g.get("units") or []
+        mine = [u for u in units if u.get("status") == "exact"]
+        names = ", ".join(u["requirement"] for u in units[:5])
+        if mine:
+            best = max(mine, key=lambda u: ("listed", "used", "built", "proven").index(u.get("level", "listed"))
+                       if u.get("level") in ("listed", "used", "built", "proven") else 0)
+            goal = (f"hands-on depth in {g['label']} ({names}): what they built with {best['skill']}, a decision or "
+                    "trade-off they made, and how they would apply it in this role")
+            hint = f"{best['skill']} - {best.get('evidence') or 'listed on the resume'}"
+        else:
+            via = next((u.get("via") for u in units if u.get("via")), "")
+            goal = (f"how they would approach {g['label']} work ({names})"
+                    + (f", building on their background in {via}" if via else "")
+                    + "; check the fundamentals fairly, since the resume doesn't show it")
+            hint = f"Not on the resume{f'; related: {via}' if via else ''}"
+        job.append(req(f"job:{g['id']}", g["label"], "technical", goal, hint))
+    delivery = next((e for e in jd.get("experience_requirements") or []
+                     if any(w in e.lower() for w in ("end-to-end", "deploy", "production"))), "")
+    if delivery:
+        job.append(req("delivery", "End-to-end delivery", "technical",
+                       f"the job asks for: {delivery[:200]} Ask for an application they took end to end: their part, "
+                       "the stack, how it was deployed, what happened in production"))
+    if any("collaborat" in r.lower() or "team" in r.lower() for r in jd.get("responsibilities") or []):
+        job.append(req("teamwork", CORE["teamwork"]["label"], "behavioral", CORE["teamwork"]["goal"]))
+
+    resume: list[dict] = []
+    projects = [p for p in profile.get("projects") or [] if p.get("name")]
+    jobs = [j for j in profile.get("experience") or [] if j.get("role") or j.get("company")]
+    hint = ""
+    if jobs:
+        hint = f"Work: {jobs[0].get('role') or ''} at {jobs[0].get('company') or ''}".strip()
+    elif projects:
+        tech = ", ".join((projects[0].get("technologies") or [])[:4])
+        hint = f"Project: {projects[0]['name']}" + (f" ({tech})" if tech else "")
+    resume.append(req("background", CORE["background"]["label"], "background", CORE["background"]["goal"], hint,
+                      side="resume"))
+    skills = match.get("skills") or {}
+    rank = {"proven": 0, "built": 1, "used": 2, "listed": 3}
+    job_skills = {u["skill"] for g in match.get("groups") or [] for u in g.get("units") or [] if u.get("status") == "exact"}
+    claimed = sorted((s for s, v in skills.items() if v.get("evidence") and v.get("level") in ("built", "proven", "used")),
+                     key=lambda s: (s not in job_skills, rank.get(skills[s]["level"], 4)))
+    for s in claimed[:CLAIMS]:
+        ev = skills[s]["evidence"]
+        resume.append(req(f"claim:{s}", f"Resume claim: {s}", "technical",
+                          f"verify the resume line \"{ev[:160]}\": exactly what they did themselves with {s}, how, and "
+                          "the result; a claim without specifics is weak evidence", f"{s} - {ev[:160]}", side="resume"))
+    if len(resume) < 3:
+        resume.append(req("problem_solving", CORE["problem_solving"]["label"], "technical", CORE["problem_solving"]["goal"],
+                          side="resume"))
+
+    # Interleave 3 job : 2 resume, so the 60/40 balance holds however long the interview runs.
+    ordered: list[dict] = []
+    j = r = 0
+    while j < len(job) or r < len(resume):
+        for _ in range(3):
+            if j < len(job):
+                ordered.append(job[j])
+                j += 1
+        for _ in range(2):
+            if r < len(resume):
+                ordered.append(resume[r])
+                r += 1
+    motivation = req("motivation", CORE["motivation"]["label"], "closing",
+                     f"why this role{' at ' + company if company else ''} interests them, and where they want to grow")
+    return ordered + [motivation]
+
+
 def find(reqs: list[dict], rid: Optional[str]) -> Optional[dict]:
     rid = (rid or "").lower()
     return next((r for r in reqs if r["id"].lower() == rid), None)
@@ -129,7 +226,7 @@ def add_evidence(reqs: list[dict], evidence: dict[str, str], *, quote: str, scor
 
 def mentions_skill(rid: str, answer: str, digest: dict[str, Any]) -> bool:
     """A skill requirement only gets evidence from an answer that talks about that skill."""
-    if not rid.lower().startswith("skill:"):
+    if not rid.lower().startswith(("skill:", "claim:")):
         return True
     skill = rid.split(":", 1)[1].strip().lower()
     return skill in (answer or "").lower() or skill in {t.lower() for t in digest.get("tech", [])}
@@ -164,5 +261,6 @@ def summary(reqs: list[dict]) -> list[dict]:
             "status": {"strong": "Clear evidence", "some": "Some evidence", "none": "Not enough evidence"}[r["level"]],
             "score": round(sum(scores) / len(scores)) if scores and r["level"] != "none" else None,
             "quote": (r.get("quotes") or [""])[-1],
+            **({"side": r["side"]} if r.get("side") else {}),
         })
     return out

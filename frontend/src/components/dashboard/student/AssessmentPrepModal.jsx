@@ -12,6 +12,7 @@ import {
 } from '../../../services/applicationService';
 import { isMockMode } from '../../../services/apiClient';
 import JobAssessmentWizard from './JobAssessmentWizard';
+import JobMatchReview from './JobMatchReview';
 import AnimatedModalShell from '../../ui/AnimatedModalShell';
 
 export default function AssessmentPrepModal({ opportunity, onClose, onApplicationComplete, setCurrentPage }) {
@@ -94,6 +95,7 @@ export default function AssessmentPrepModal({ opportunity, onClose, onApplicatio
         setParsingStepText('Mapping candidate competencies against job requirements...');
         const analysis = await analyzeApplication(appId);
         setParsedData({
+          match: analysis.groups ? analysis : null,
           extractedTechnicalSkills: analysis.resume_skills?.length ? analysis.resume_skills : profile.technicalSkills,
           skillMapping: {
             matchPercentage: analysis.match_percentage,
@@ -421,7 +423,18 @@ export default function AssessmentPrepModal({ opportunity, onClose, onApplicatio
         )}
 
         {/* STEP 4: AI Skill Mapping & Extracted Data Verification */}
-        {step === 4 && parsedData && (
+        {step === 4 && parsedData?.match && (
+          <JobMatchReview
+            applicationId={applicationId}
+            match={parsedData.match}
+            opportunity={opportunity}
+            setCurrentPage={setCurrentPage ? (page) => { onClose?.(); setCurrentPage(page); } : undefined}
+            onConfirm={() => setStep(5)}
+            onReupload={() => setStep(2)}
+          />
+        )}
+
+        {step === 4 && parsedData && !parsedData.match && (
           <div className="p-6 max-h-[65vh] overflow-y-auto space-y-5 animate-fadeIn">
             {/* Skill Match Banner */}
             <div className="p-4 rounded-2xl bg-gradient-to-r from-blue-500/10 via-cyan-500/10 to-blue-500/10 border border-blue-500/20 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">

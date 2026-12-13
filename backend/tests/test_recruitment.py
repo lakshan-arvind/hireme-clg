@@ -528,13 +528,21 @@ class TestAccessControl:
         assert client.get(f"/api/v1/opportunities/jobs/{job_id}", headers=_auth(student)).status_code == 404
         assert client.get(f"/api/v1/opportunities/jobs/{job_id}", headers=_auth(company)).status_code == 200
 
-    def test_job_with_applications_cannot_be_deleted(self, client):
+    def test_job_with_applications_is_removed_but_history_kept_and_applicants_told(self, client):
         company = _login(client, "company", "company@hireme.ai", "company123")
         student = _login(client, "student", "student@hireme.ai", "student123")
         job_id = _post_job(client, company, "Keep History Role")
-        _start_with_resume(client, student, job_id)
+        app_id = _start_with_resume(client, student, job_id)
         res = client.delete(f"/api/v1/opportunities/jobs/{job_id}", headers=_auth(company))
-        assert res.status_code == 409
+        assert res.status_code == 200 and res.json()["notified"] == 1
+        mine = client.get("/api/v1/opportunities/my-postings", headers=_auth(company)).json()["opportunities"]
+        assert job_id not in {j["id"] for j in mine}
+        assert client.get(f"/api/v1/opportunities/jobs/{job_id}", headers=_auth(student)).status_code == 404
+        apps = client.get("/api/v1/applications/my", headers=_auth(student)).json()["applications"]
+        assert app_id in {a["id"] for a in apps}
+        notes = client.get("/api/v1/notifications", headers=_auth(student)).json()
+        notes = notes.get("notifications", notes) if isinstance(notes, dict) else notes
+        assert any("removed the posting" in n.get("message", "") for n in notes)
 
 
 # --- Company applicant view, PDF reports, proctoring termination -------------------------
@@ -588,17 +596,18 @@ class TestCompanyApplicantsAndReports:
         student = _login(client, "student", "student@hireme.ai", "student123")
         job_id = _post_job(client, company, "Visibility Role", "internship")
 
-        # A draft without a resume is not an applicant yet.
+        # J5: a student who started the application is visible at once, in the Visited column.
         draft = client.post("/api/v1/applications/start", headers=_auth(student),
                             json={"opportunity_id": job_id, "name": "Rahul", "email": "student@hireme.ai"})
         assert draft.status_code == 200
-        listing = client.get("/api/v1/applications/company", headers=_auth(company)).json()
-        assert listing["total"] == 0
+        listing = client.get(f"/api/v1/applications/company?opportunity_id={job_id}", headers=_auth(company)).json()
+        assert listing["total"] == 1 and listing["applications"][0]["stage"] == "Visited"
 
-        app_id = _start_with_resume(client, student, job_id)
+        app_id = _start_with_resume(client, student, job_id)  # starting again continues the same application
+        assert app_id == draft.json()["application_id"]
         listing = client.get(f"/api/v1/applications/company?opportunity_id={job_id}", headers=_auth(company)).json()
         assert [a["id"] for a in listing["applications"]] == [app_id]
-        assert listing["applications"][0]["stage"] == "Applied"
+        assert listing["applications"][0]["stage"] == "Visited"
         assert listing["applications"][0]["opportunity_type"] == "internship"
         assert listing["shortlisted"] == []
 
@@ -664,7 +673,9 @@ class TestProctoringTermination:
 
         listing = client.get("/api/v1/applications/company", headers=_auth(company)).json()
         entry = next(a for a in listing["applications"] if a["id"] == app_id)
-        assert entry["stage"] == "Not Shortlisted" and entry["terminated"] is True
+        assert entry["stage"] == "Failed" and entry["terminated"] is True
+        assert "ended by proctoring" in entry["not_shortlisted_reason"]
+        assert any(i["kind"] == "termination" for i in entry["activity"])
         assert entry["ai_shortlisted"] is False and listing["shortlisted"] == []
 
         pdf = client.get(f"/api/v1/applications/{app_id}/report/pdf", headers=_auth(company))

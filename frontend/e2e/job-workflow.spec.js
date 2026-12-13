@@ -60,7 +60,7 @@ async function postOpportunity(page, { title, type, skills }) {
   await page.getByRole('button', { name: /Create New Posting/i }).click();
   await page.getByRole('radio', { name: type }).click();
   await page.getByPlaceholder('e.g. Software Engineer — AI Systems').fill(title);
-  await page.locator('textarea').first().fill(`${title}: build and ship production features with the platform team.`);
+  await page.getByLabel('Description & Overview').fill(`${title}: build and ship production features with the platform team.`);
   await page.getByPlaceholder('e.g. Python, SQL, React').fill(skills);
   await page.getByRole('button', { name: /Publish Posting/i }).click();
   await expect(page.getByText(/Opportunity Published Successfully/i)).toBeVisible({ timeout: 15_000 });

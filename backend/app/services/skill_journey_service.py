@@ -122,15 +122,56 @@ async def build_personalized_assessment(interests: List[str], resume_skills: Lis
     return await _assemble_assessment(skills, role, "Interests: " + ", ".join(interests), focus, profile)
 
 
-async def build_job_assessment(job: dict, resume_skills: List[str]) -> dict:
-    """Same studio format as the skill-analysis journey, focused on a posted job's requirements."""
+JOB_QUIZ_SIZE = 10
+JD_SHARE = 0.6           # J3: 60% of the questions and marks from the job description, 40% from the resume
+
+
+async def build_job_assessment(job: dict, resume_skills: List[str], match: Optional[dict] = None,
+                               profile: Optional[dict] = None) -> dict:
+    """The job studio's rounds, planned 60/40 from the job description and the resume (J3).
+
+    Without a match (older applications) the job's skills are tested at medium difficulty as before.
+    """
     job = job or {}
     required = [s for s in job.get("required_skills") or [] if s]
     skills = list(dict.fromkeys(required + [s for s in resume_skills if s]))[:12] or ["Python", "Problem Solving"]
     role = job.get("title") or "Software Engineer"
     context = f"Role: {role}. {job.get('description', '')}"
-    # No resume-agent levels in the job flow yet: the job's skills are tested at medium difficulty.
-    return await _assemble_assessment(skills, role, context)
+    if not match:
+        return await _assemble_assessment(skills, role, context)
+
+    from app.agents.coding_agent import select_problems
+    from app.agents.job_match_agent import plan_focus
+    from app.agents.question_agent import build_quiz
+    from app.database import get_database
+
+    plan = plan_focus(match, JOB_QUIZ_SIZE)
+    side_of = {s["skill"]: s["side"] for s in plan["slots"]}
+    base = generate_assessment(skills, role, job_description=context)
+    quiz = await build_quiz(await get_database(), plan["focus"], size=JOB_QUIZ_SIZE,
+                            slots=[(s["skill"], s["difficulty"], s["count"]) for s in plan["slots"]])
+    for q in quiz["questions"]:
+        q["side"] = side_of.get(q.get("skill"), "job")
+    base["mcq"] = quiz["questions"]
+    base["quiz_stats"] = quiz["stats"]
+    job_first = [f["skill"] for f in plan["focus"] if f["side"] == "job"]
+    resume_first = [f["skill"] for f in plan["focus"] if f["side"] == "resume"]
+    base["coding"] = select_problems(plan["focus"], profile, per_problem=[job_first, resume_first])
+    for n, c in enumerate(base["coding"]):
+        c["side"] = "job" if n == 0 or len(base["coding"]) == 1 else "resume"
+    base["focus_skills"] = [f["skill"] for f in plan["focus"]]
+    base["plan"] = {"split": plan["split"], "slots": plan["slots"], "jd_share": JD_SHARE}
+    base["total_questions"] = len(base["mcq"]) + len(base["coding"]) + 3
+    return base
+
+
+def weighted_by_side(items: list[dict], value) -> Optional[float]:
+    """J3: the section score with job-description items worth 60% and resume items 40% (when both exist)."""
+    job = [value(i) for i in items if i.get("side") == "job"]
+    resume = [value(i) for i in items if i.get("side") == "resume"]
+    if not job or not resume:
+        return None
+    return round(JD_SHARE * (sum(job) / len(job)) + (1 - JD_SHARE) * (sum(resume) / len(resume)))
 
 
 async def score_coding_section(assessment: dict, coding_answers: dict) -> tuple:
@@ -146,6 +187,8 @@ async def score_coding_section(assessment: dict, coding_answers: dict) -> tuple:
         details.append(
             {
                 "id": qid,
+                "skill": q.get("skill", ""),
+                "side": q.get("side", ""),
                 "title": q.get("title", ""),
                 "question": q.get("question", ""),
                 "score": result["score"],
@@ -155,7 +198,8 @@ async def score_coding_section(assessment: dict, coding_answers: dict) -> tuple:
             }
         )
     section_score = round(sum(scores) / len(scores)) if scores else 0
-    return section_score, details
+    weighted = weighted_by_side(details, lambda d: d["score"])
+    return (weighted if weighted is not None else section_score), details
 
 
 def _interview_from_transcript(transcript: list) -> tuple:
@@ -191,6 +235,13 @@ async def score_job_assessment(assessment: dict, answers: dict, transcript: Opti
         interview_score = report["section_scores"]["interview"]
         interview_details = report["details"]["interview"]
 
+    side = {q["id"]: q.get("side") for q in assessment.get("mcq") or []}
+    for d in report["details"]["mcq"]:
+        if side.get(d["id"]):
+            d["side"] = side[d["id"]]
+    mcq_weighted = weighted_by_side(report["details"]["mcq"], lambda d: 100 if d["correct"] else 0)
+    if mcq_weighted is not None:
+        report["section_scores"]["mcq"] = mcq_weighted
     section_scores = {
         "mcq": report["section_scores"]["mcq"],
         "coding": coding_score,
@@ -228,6 +279,38 @@ async def score_job_assessment(assessment: dict, answers: dict, transcript: Opti
         ),
     })
     return report
+
+
+async def next_job_interview_turn(app: dict, job: Optional[dict], answer_text: str = "") -> Dict[str, Any]:
+    """J4: the job interview, with the P1 interviewer (reads each answer, follows up, redirects) and
+    requirements 60% from the job description and 40% from the resume (coverage.build_job)."""
+    from app.agents import coverage
+    from app.services import practice_interviewer
+
+    job = job or {}
+    match = app.get("resume_analysis") or {}
+    profile = app.get("resume_profile") or {}
+    state = app.get("interview_state")
+    if not state or not match.get("groups"):
+        if not match.get("groups"):
+            return await next_interview_turn(app, answer_text)  # an application from before J2
+        state = {"version": 1, "mode": "job", "followups": 0,
+                 "requirements": coverage.build_job(match, job.get("jd"), profile,
+                                                    hiring_need=job.get("hiring_need", ""),
+                                                    company=app.get("company_name", ""))}
+    transcript = list(app.get("interview_transcript") or [])
+    skills = list(dict.fromkeys([*(app.get("assessment") or {}).get("focus_skills", []), *match.get("matched_skills", [])]))
+    turn, state = await practice_interviewer.next_turn(
+        transcript, state, answer_text.strip(),
+        candidate_name=(app.get("profile") or {}).get("name", ""),
+        role=app.get("job_title") or job.get("title") or "the role",
+        company=app.get("company_name", ""),
+        profile=profile, skills=skills,
+    )
+    app["interview_transcript"] = transcript
+    app["interview_state"] = state
+    app["interview_index"] = sum(1 for t in transcript if t.get("score") is not None) + (0 if turn["completed"] else 1)
+    return turn
 
 
 async def next_interview_turn(session: dict, answer_text: str = "") -> Dict[str, Any]:

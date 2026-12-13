@@ -1,7 +1,9 @@
 import asyncio
+import os
+import tempfile
 from datetime import datetime, timezone
 from typing import Dict, List, Optional
-from fastapi import APIRouter, Depends, HTTPException, UploadFile, File
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import Response
 from pydantic import BaseModel
 from app.agents.report_agent import build_insights, fallback_summary, write_summary
@@ -12,17 +14,17 @@ from app.routers.usage_tracking import track_usage
 track_job_usage = track_usage("applications", "application_id")
 from app.database import get_database
 from app.dependencies import get_current_user, require_roles
-from app.services.ai_assessment_service import (
-    analyze_resume_vs_job,
-    enhance_resume_analysis_with_llm,
-)
 from app.services.skill_profile_service import (
     enrich_application_assessment_report,
     sync_profile_from_report,
 )
+from app.agents import InvalidDocumentError, coaching_agent, jd_agent, job_match_agent, resume_agent
+from app.services import job_pipeline
+from app.services.course_recommendation_service import recommend_courses_for_skill
+from app.services.resume_parser import build_analysis
 from app.services.skill_journey_service import (
     build_job_assessment,
-    next_interview_turn,
+    next_job_interview_turn,
     score_job_assessment,
     strip_hidden_assessment,
 )
@@ -34,12 +36,11 @@ from app.services.placement_suggestion_service import (
 )
 from app.config import settings
 from app.services import resume_storage
-from app.services.resume_parser import parse_resume
 from app.services.candidate_report_pdf import build_candidate_report_pdf
 
 router = APIRouter()
 
-STAGES = ["Applied", "Screening", "Shortlisted", "Interview", "Selected", "Rejected", "Placed"]
+STAGES = job_pipeline.STAGES
 
 
 class ApplicationStart(BaseModel):
@@ -68,6 +69,15 @@ class StepAnswers(BaseModel):
 class InterviewAnswer(BaseModel):
     transcript: str = ""
     question: str = ""
+    # Signed speech measures from /interview/audio, and eye-contact counts (as in the Skill Analyser).
+    speech: Optional[dict] = None
+    speech_sig: str = ""
+    gaze: Optional[dict] = None
+
+
+class MissingSkillAnswers(BaseModel):
+    """J2: for each requirement missing from the resume, "forgot" (I know it) or "dont_know"."""
+    answers: Dict[str, str] = {}
 
 
 class StageUpdate(BaseModel):
@@ -99,12 +109,33 @@ MAX_SNAPSHOT_CHARS = 400_000  # ~300 KB per image once decoded
 
 def _is_ai_shortlisted(doc: dict) -> bool:
     """Passed the AI assessment (score >= threshold) and not rejected by the company."""
-    return bool(doc.get("assessment_completed") and doc.get("eligible") and doc.get("stage") != "Rejected")
+    return bool(doc.get("assessment_completed") and doc.get("eligible")
+                and job_pipeline.normalize(doc) not in ("Rejected", "Failed"))
 
 
 def _is_visible_to_company(doc: dict) -> bool:
-    """A student has approached the job once they upload a resume (drafts without one stay hidden)."""
-    return bool(doc.get("resume_filename") or doc.get("assessment_completed") or doc.get("submitted"))
+    """Everyone who started an application is visible to the company (the Visited column)."""
+    return bool(doc.get("profile"))
+
+
+def _activity(doc: dict) -> list[dict]:
+    """J5: everything the candidate did during the application, in time order, for the company."""
+    items = [{"at": t.get("date", ""), "kind": "stage", "label": t.get("status", ""), "note": t.get("note", "")}
+             for t in doc.get("timeline") or []]
+    proctoring = doc.get("proctoring") or {}
+    if (proctoring.get("consent") or {}).get("at"):
+        items.append({"at": proctoring["consent"]["at"], "kind": "consent", "label": "Agreed to monitoring",
+                      "note": f"Consent version {proctoring['consent'].get('version', '')}"})
+    snaps = {(sn.get("type"), sn.get("at")): sn.get("src") for sn in proctoring.get("snapshots") or []}
+    for e in proctoring.get("events") or []:
+        items.append({"at": e.get("at", ""), "kind": "proctoring", "label": e.get("label") or e.get("type", ""),
+                      "type": e.get("type", ""), "action": e.get("action", ""),
+                      "snapshot": snaps.get((e.get("type"), e.get("at")), "")})
+    t = doc.get("termination")
+    if t:
+        items.append({"at": t.get("at", ""), "kind": "termination", "label": "Assessment ended early",
+                      "note": t.get("reason", ""), "snapshots": [sn.get("src") for sn in t.get("snapshots") or []]})
+    return sorted(items, key=lambda i: str(i.get("at") or ""))
 
 
 def _serialize_application(doc: dict, job: dict = None) -> dict:
@@ -120,8 +151,8 @@ def _serialize_application(doc: dict, job: dict = None) -> dict:
         "student_email": profile.get("email", ""),
         "college": profile.get("college", ""),
         "degree": profile.get("degree", ""),
-        "status": doc.get("stage", "Applied"),
-        "stage": doc.get("stage", "Applied"),
+        "status": job_pipeline.normalize(doc),
+        "stage": job_pipeline.normalize(doc),
         "eligible": doc.get("eligible", False),
         "submitted": doc.get("submitted", False),
         "performance_report": perf,
@@ -147,6 +178,20 @@ def _serialize_application(doc: dict, job: dict = None) -> dict:
         "applied_at": doc.get("applied_at") or doc.get("created_at", ""),
         "terminated": bool(doc.get("termination")),
         "termination": doc.get("termination"),
+        # J2-J5: the resume vs job match, the candidate's answers on missing skills, and full transparency.
+        "resume_match": {k: analysis.get(k) for k in ("score", "verdict", "low_match", "groups", "missing", "experience",
+                                                      "education", "depth", "must_units", "must_matched")
+                         if k in analysis},
+        "missing_answers": doc.get("missing_answers") or {},
+        "declared_skills": doc.get("declared_skills") or [],
+        "claims": perf.get("claims") or [],
+        "decision": doc.get("decision") or {},
+        "not_shortlisted_reason": (doc.get("decision") or {}).get("reason", "") if job_pipeline.normalize(doc) == "Failed" else "",
+        "integrity": perf.get("integrity") or {},
+        "coaching": perf.get("coaching") or {},
+        "interview_coverage": perf.get("interview_coverage") or [],
+        "activity": _activity(doc),
+        "assessment_started": bool(doc.get("assessment")),
     }
 
 
@@ -199,6 +244,14 @@ async def start_application(data: ApplicationStart, user=Depends(require_roles("
     profile_data = data.model_dump()
     if not profile_data.get("college"):
         profile_data["college"] = user.get("college", "")
+    # One open application per student and job: starting again continues it (one card on the company's board).
+    open_app = await db.applications.find_one({
+        "student_id": user["id"], "opportunity_id": data.opportunity_id, "assessment_completed": False,
+    })
+    if open_app:
+        await db.applications.update_one(_app_id_filter(str(open_app["_id"])), {"$set": {
+            "profile": profile_data, "updated_at": datetime.now(timezone.utc).isoformat()}})
+        return {"application_id": str(open_app["_id"]), "status": "draft", "resumed": True}
 
     doc = {
         "student_id": user["id"],
@@ -207,11 +260,12 @@ async def start_application(data: ApplicationStart, user=Depends(require_roles("
         "company_name": job.get("company_name", ""),
         "job_title": job.get("title", ""),
         "profile": profile_data,
-        "stage": "Draft",
+        "stage": "Visited",
         "submitted": False,
         "eligible": False,
         "assessment_completed": False,
-        "timeline": [],
+        "timeline": [{"status": "Visited", "date": datetime.now(timezone.utc).isoformat()[:10],
+                      "note": "Started the application"}],
         "created_at": datetime.now(timezone.utc).isoformat(),
         "updated_at": datetime.now(timezone.utc).isoformat(),
     }
@@ -238,9 +292,11 @@ async def upload_application_resume(
     if not file.filename or not content:
         raise HTTPException(status_code=400, detail="Please upload your resume file")
     try:
-        analysis = await asyncio.to_thread(
-            parse_resume, content, file.filename, target_role=app.get("job_title", "Software Engineer")
-        )
+        # Resume Agent: verify and extract (no LLM), then the older ATS analysis from the same text.
+        result = await asyncio.to_thread(resume_agent.run, content, file.filename)
+        analysis = build_analysis(result.text, result.validation, app.get("job_title", "Software Engineer"))
+    except InvalidDocumentError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except RuntimeError as exc:
@@ -253,6 +309,8 @@ async def upload_application_resume(
         "resume_filename": file.filename,
         "resume_stored": stored.get("stored_filename"),
         "resume_analysis_raw": analysis,
+        "resume_profile": result.profile,
+        "resume_text": result.text[:20000],
         "updated_at": now,
     }}
     first_upload = not app.get("counted_applicant")
@@ -260,8 +318,9 @@ async def upload_application_resume(
         # The student has now approached the company: list them as an applicant.
         update["$set"].update({"counted_applicant": True, "applied_at": now})
         if app.get("stage") in (None, "", "Draft"):
-            update["$set"]["stage"] = "Applied"
-        update["$push"] = {"timeline": {"status": "Applied", "date": now[:10], "note": "Resume submitted"}}
+            update["$set"]["stage"] = "Visited"
+        if not app.get("timeline"):
+            update["$push"] = {"timeline": {"status": "Visited", "date": now[:10], "note": "Resume submitted"}}
     await db.applications.update_one(_app_id_filter(application_id), update)
     if first_upload:
         await db.jobs.update_one(_job_id_filter(app["opportunity_id"]), {"$inc": {"applicants_count": 1}})
@@ -271,41 +330,89 @@ async def upload_application_resume(
                 "New Applicant",
                 f"{(app.get('profile') or {}).get('name', 'A student')} applied for {app.get('job_title', 'your opening')}.",
                 "Recruitment",
-                {"application_id": application_id, "student_id": user["id"], "stage": "Applied"},
+                {"application_id": application_id, "student_id": user["id"], "stage": "Visited"},
             )
     return {"status": "uploaded", "filename": file.filename, "analysis": analysis}
 
 
+async def _match_for(db, app: dict, job: dict) -> dict:
+    """J2: the resume vs job match (job description JSON, resume evidence levels, declared skills)."""
+    jd = await jd_agent.ensure_jd(db, job)
+    groups = jd_agent.requirement_groups(jd, job.get("required_skills"))
+    profile = app.get("resume_profile")
+    if not profile:  # an application from before J2: rebuild the profile from the stored text
+        text = (app.get("resume_analysis_raw") or {}).get("parsed_text_preview", "")
+        profile = resume_agent.extract(text) if text else {}
+    return job_match_agent.match(jd, groups, profile, app.get("resume_text", ""), app.get("declared_skills"))
+
+
+def _guidance(match: dict, answers: dict) -> dict:
+    """For a low match: what each missing requirement needs, by the candidate's answer."""
+    forgot, learn = [], []
+    for req in match.get("missing") or []:
+        answer = answers.get(req)
+        if answer == "forgot":
+            forgot.append(req)
+        elif answer == "dont_know":
+            skill = req.split(" / ")[0]
+            learn.append({"requirement": req, "skill": skill, "courses": recommend_courses_for_skill(skill, limit=2),
+                          "practice": {"page": "skill-assessment", "skill": skill}})
+    return {
+        "forgot": forgot,
+        "reminder": ("Add these to your resume so recruiters and the AI see them next time: " + ", ".join(forgot) + ". "
+                     "They will still be tested in this assessment.") if forgot else "",
+        "learn": learn,
+    }
+
+
 @router.post("/{application_id}/analyze", dependencies=[Depends(track_job_usage, scope="function")])
 async def analyze_application(application_id: str, user=Depends(require_roles("student"))):
+    """J2: how well the resume fits the job, requirement by requirement, with evidence levels."""
     db = await get_database()
     app = await _find_student_application(db, application_id, user["id"])
     if not app:
         raise HTTPException(status_code=404, detail="Application not found")
-
     job = await _get_job(db, app["opportunity_id"])
     if not job:
         raise HTTPException(status_code=404, detail="Job not found")
-
-    raw = app.get("resume_analysis_raw", {})
-    resume_skills = raw.get("skills", []) or raw.get("technical_skills", [])
-    profile = app.get("profile", {})
-    declared = profile.get("technical_skills", [])
-    job_skills = job.get("required_skills", [])
-
-    analysis = analyze_resume_vs_job(resume_skills, declared, job_skills, job.get("description", ""))
-    raw = app.get("resume_analysis_raw", {})
-    raw_text = raw.get("parsed_text_preview", "") or raw.get("raw_text", "")
-    if raw_text:
-        llm_summary = await enhance_resume_analysis_with_llm(
-            raw_text, analysis, app.get("job_title", "Role")
-        )
-        if llm_summary:
-            analysis["ai_summary"] = llm_summary
-            analysis["ai_powered"] = True
+    analysis = await _match_for(db, app, job)
+    analysis["guidance"] = _guidance(analysis, app.get("missing_answers") or {})
     await db.applications.update_one(
         _app_id_filter(application_id),
         {"$set": {"resume_analysis": analysis, "updated_at": datetime.now(timezone.utc).isoformat()}},
+    )
+    return analysis
+
+
+@router.post("/{application_id}/missing-skills")
+async def answer_missing_skills(application_id: str, body: MissingSkillAnswers, user=Depends(require_roles("student"))):
+    """J2: the candidate says, for each requirement missing from the resume, whether they forgot it or don't know it.
+
+    Forgotten skills are added to this application as declared (and tested like any other); the
+    candidate is reminded to update the resume. Unknown skills get courses and a Skill Analyser practice.
+    The company sees every answer next to the candidate's results.
+    """
+    db = await get_database()
+    app = await _find_student_application(db, application_id, user["id"])
+    if not app:
+        raise HTTPException(status_code=404, detail="Application not found")
+    job = await _get_job(db, app["opportunity_id"])
+    if not job:
+        raise HTTPException(status_code=404, detail="Job not found")
+    current = app.get("resume_analysis") or await _match_for(db, app, job)
+    valid = set(current.get("missing") or [])
+    answers = {k: v for k, v in body.answers.items() if k in valid and v in ("forgot", "dont_know")}
+    declared = sorted({s for req, a in answers.items() if a == "forgot" for s in req.split(" / ")[:1]})
+    app["declared_skills"] = declared
+    app["missing_answers"] = answers
+    analysis = await _match_for(db, app, job)
+    analysis["missing_before_answers"] = current.get("missing") or []
+    analysis["guidance"] = _guidance({"missing": current.get("missing") or []}, answers)
+    now = datetime.now(timezone.utc).isoformat()
+    await db.applications.update_one(
+        _app_id_filter(application_id),
+        {"$set": {"resume_analysis": analysis, "missing_answers": answers, "declared_skills": declared,
+                  "updated_at": now}},
     )
     return analysis
 
@@ -326,18 +433,26 @@ async def generate_application_assessment(application_id: str, user=Depends(requ
         raw.get("skills") or raw.get("technical_skills")
         or app.get("profile", {}).get("technical_skills") or []
     )
-    assessment = await build_job_assessment(job, resume_skills)
+    match = app.get("resume_analysis") if (app.get("resume_analysis") or {}).get("groups") else None
+    if match is None and job and (app.get("resume_profile") or app.get("resume_text")):
+        match = await _match_for(db, app, job)
+    assessment = await build_job_assessment(job, resume_skills, match, app.get("resume_profile"))
 
-    await db.applications.update_one(
-        _app_id_filter(application_id),
-        {"$set": {
-            "assessment": assessment,
-            "assessment_answers": {"mcq": {}, "coding": {}, "interview": {}},
-            "interview_transcript": [],
-            "interview_index": 0,
-            "updated_at": datetime.now(timezone.utc).isoformat(),
-        }},
-    )
+    now = datetime.now(timezone.utc).isoformat()
+    update = {"$set": {
+        "assessment": assessment,
+        "assessment_answers": {"mcq": {}, "coding": {}, "interview": {}},
+        "interview_transcript": [],
+        "interview_state": None,
+        "interview_index": 0,
+        "updated_at": now,
+    }}
+    if match is not None and not (app.get("resume_analysis") or {}).get("groups"):
+        update["$set"]["resume_analysis"] = match
+    if job_pipeline.normalize(app) == "Visited":
+        update["$set"]["stage"] = "Attended"
+        update["$push"] = {"timeline": {"status": "Attended", "date": now[:10], "note": "Started the assessment"}}
+    await db.applications.update_one(_app_id_filter(application_id), update)
     # Same as the skill studio: answer keys and hidden tests never reach the browser.
     return strip_hidden_assessment(assessment)
 
@@ -373,17 +488,59 @@ async def submit_assessment_coding(application_id: str, body: StepAnswers, user=
     answers = app.get("assessment_answers") or {"mcq": {}, "coding": {}, "interview": {}}
     answers["coding"] = body.answers
     app["interview_transcript"] = []
-    first = await next_interview_turn(app, answer_text="")
+    app["interview_state"] = None
+    job = await _get_job(db, app["opportunity_id"])
+    first = await next_job_interview_turn(app, job, answer_text="")
     await db.applications.update_one(
         _app_id_filter(application_id),
         {"$set": {
             "assessment_answers": answers,
             "interview_transcript": app.get("interview_transcript", []),
+            "interview_state": app.get("interview_state"),
             "interview_index": app.get("interview_index", 0),
             "updated_at": datetime.now(timezone.utc).isoformat(),
         }},
     )
     return {"application_id": application_id, "step": "interview", "interview": first}
+
+
+_AUDIO_SUFFIX = {"audio/webm": ".webm", "audio/ogg": ".ogg", "audio/mp4": ".m4a", "audio/mpeg": ".mp3", "audio/wav": ".wav"}
+
+
+@router.post("/{application_id}/assessment/interview/audio")
+async def assessment_interview_audio(application_id: str, audio: UploadFile = File(...), wait_ms: int = Form(0),
+                                     user=Depends(require_roles("student"))):
+    """J4: transcribe one spoken answer (Whisper), measure it, delete the audio. Nothing is saved here."""
+    from app.services import transcription
+
+    db = await get_database()
+    app = await _load_assessment_app(db, application_id, user["id"])
+    if not app.get("interview_transcript"):
+        raise HTTPException(status_code=409, detail="The interview is not running")
+    limit = settings.MAX_ANSWER_AUDIO_MB * 1024 * 1024
+    data = await audio.read(limit + 1)
+    if len(data) > limit:
+        raise HTTPException(status_code=413, detail="The recording is too long")
+    if not data:
+        raise HTTPException(status_code=400, detail="Empty recording")
+    fd, path = tempfile.mkstemp(suffix=_AUDIO_SUFFIX.get((audio.content_type or "").split(";")[0].strip(), ".webm"),
+                                prefix="answer-")
+    try:
+        with os.fdopen(fd, "wb") as fh:
+            fh.write(data)
+        del data
+        result = await asyncio.to_thread(transcription.transcribe, path)
+    except transcription.TranscriptionUnavailable as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except Exception as exc:  # noqa: BLE001 - an unreadable recording must not break the interview
+        raise HTTPException(status_code=422, detail="The recording could not be read") from exc
+    finally:
+        try:
+            os.remove(path)
+        except OSError:
+            pass
+    metrics = coaching_agent.speech_metrics(result["words"], result["duration"], max(0, int(wait_ms or 0)))
+    return {"speech": metrics, "sig": coaching_agent.sign(settings.SECRET_KEY, application_id, metrics)}
 
 
 @router.post("/{application_id}/assessment/interview/respond", dependencies=[Depends(track_job_usage, scope="function")])
@@ -399,12 +556,33 @@ async def assessment_interview_respond(
     if not app.get("interview_transcript"):
         raise HTTPException(status_code=400, detail="Submit the coding round first")
 
-    turn = await next_interview_turn(app, answer_text=body.transcript)
+    answer = body.transcript
+    transcript = app["interview_transcript"]
+    # Signed speech measures are kept; Whisper's text replaces the rough live transcript when it was spoken.
+    if coaching_agent.verify(settings.SECRET_KEY, application_id, body.speech, body.speech_sig):
+        transcript[-1]["speech"] = body.speech
+        heard = (body.speech.get("text") or "").strip()
+        if heard and len(heard.split()) >= 0.7 * len(answer.split()):
+            answer = heard
+    else:
+        transcript[-1].pop("speech", None)
+        fallback = coaching_agent.browser_metrics(body.speech)
+        if fallback:
+            transcript[-1]["speech"] = fallback
+    gaze = coaching_agent.clean_gaze(body.gaze)
+    if gaze:
+        if gaze.get("answer"):
+            transcript[-1]["gaze"] = gaze["answer"]
+        app["coaching_gaze"] = {k: v for k, v in gaze.items() if k != "answer"}
+    job = await _get_job(db, app["opportunity_id"])
+    turn = await next_job_interview_turn(app, job, answer_text=answer)
     await db.applications.update_one(
         _app_id_filter(application_id),
         {"$set": {
             "interview_transcript": app.get("interview_transcript", []),
+            "interview_state": app.get("interview_state"),
             "interview_index": app.get("interview_index", 0),
+            "coaching_gaze": app.get("coaching_gaze"),
             "updated_at": datetime.now(timezone.utc).isoformat(),
         }},
     )
@@ -468,6 +646,7 @@ async def terminate_assessment(
     job = await _get_job(db, app["opportunity_id"])
     report = enrich_application_assessment_report(report, app, job)
     report["integrity"] = integrity(app.get("proctoring"), termination)
+    _add_job_sections(report, app)
 
     quit_by_choice = body.type == "quit"
     rule_tip = (
@@ -501,12 +680,15 @@ async def terminate_assessment(
             "performance_report": report,
             "eligible": False,
             "assessment_completed": True,
-            "stage": "Not Shortlisted",
+            "stage": "Failed",
+            "decision": {"stage": "Failed", "reasons": [termination["reason"]], "at": now,
+                         "reason": job_pipeline.not_shortlisted_reason(report, app.get("resume_analysis"),
+                                                                       settings.ELIGIBILITY_THRESHOLD)},
             "termination": termination,
             "suggestion_report": suggestion,
             "updated_at": now,
         }, "$push": {"timeline": {
-            "status": "Assessment ended early", "date": now[:10], "note": termination["reason"],
+            "status": "Failed", "date": now[:10], "note": f"Assessment ended early: {termination['reason']}",
         }}},
     )
 
@@ -525,8 +707,9 @@ async def terminate_assessment(
             "Assessment ended early",
             f"{student_name}'s assessment for {job_title} ended early: {termination['reason']}",
             "Recruitment",
-            {"application_id": application_id, "student_id": user["id"], "stage": "Not Shortlisted"},
+            {"application_id": application_id, "student_id": user["id"], "stage": "Failed"},
         )
+        await _notify_job_insights(db, app.get("opportunity_id"), app.get("company_id"))
     try:
         await sync_profile_from_report(user["id"], report, application_id)
     except Exception:  # noqa: BLE001 - profile sync must not block the report
@@ -569,19 +752,33 @@ async def _complete_assessment(db, app: dict, application_id: str, user: dict, r
     report["ai_learning_summary"] = f"{summary}\n\nWhat to do next:\n{plan}"
     report["narrative"] = report["ai_learning_summary"]
     report["ai_usage"] = usage_report(app.get("llm_usage"), (app.get("assessment") or {}).get("quiz_stats"))
+    _add_job_sections(report, app)
+    if app.get("interview_state") or any(t.get("speech") for t in app.get("interview_transcript") or []):
+        from app.agents import coaching_agent as coach
+        coaching = coach.build(app.get("interview_transcript") or [], app.get("coaching_gaze"))
+        if coaching:
+            coaching["grammar"] = await coach.grammar([a["answer"] for a in coaching["per_answer"]])
+            report["coaching"] = coaching  # for the company: information only, not part of the score
     now = datetime.now(timezone.utc).isoformat()
+    threshold = settings.ELIGIBILITY_THRESHOLD
+    stage, reasons = job_pipeline.decide(report, app.get("resume_analysis"), threshold)
+    reason = (job_pipeline.not_shortlisted_reason(report, app.get("resume_analysis"), threshold)
+              if stage == "Failed" else "; ".join(reasons))
+    report["decision"] = {"stage": stage, "reasons": reasons, "reason": reason}
     update_fields = {
         "assessment_answers": answers,
         "performance_report": report,
         "eligible": report["eligible"],
         "assessment_completed": True,
+        "stage": stage,
+        "decision": {"stage": stage, "reasons": reasons, "reason": reason, "at": now},
         "updated_at": now,
     }
+    timeline_entry = {"status": stage, "date": now[:10], "note": f"Assessment {report['overall_score']}%: {reason}"[:300]}
 
     if not report["eligible"]:
         job = await _get_job(db, app["opportunity_id"])
         suggestion = await build_suggestion_report(app, report, job)
-        update_fields["stage"] = "Not Shortlisted"
         update_fields["suggestion_report"] = suggestion
         job_title = app.get("job_title", "Role")
         company_name = app.get("company_name", "Company")
@@ -599,15 +796,59 @@ async def _complete_assessment(db, app: dict, application_id: str, user: dict, r
                 "missing_skills": suggestion.get("missing_skills", []),
             },
         )
-    else:
-        update_fields["stage"] = "Assessment Passed"
-
     await db.applications.update_one(
         _app_id_filter(application_id),
-        {"$set": update_fields},
+        {"$set": update_fields, "$push": {"timeline": timeline_entry}},
     )
+    if app.get("company_id"):
+        name = profile.get("name", "A candidate")
+        await create_notification(
+            app["company_id"],
+            f"Assessment completed: {stage}",
+            f"{name} attended {app.get('job_title', 'your posting')}: {report['overall_score']}%, moved to {stage}. "
+            + (reason if stage != "Shortlisted" else "No flags."),
+            "Recruitment",
+            {"application_id": application_id, "student_id": user["id"], "stage": stage,
+             "score": report["overall_score"]},
+        )
+        await _notify_job_insights(db, app.get("opportunity_id"), app.get("company_id"))
     await sync_profile_from_report(user["id"], report, application_id)
     return report
+
+
+def _add_job_sections(report: dict, app: dict) -> None:
+    """J5: resume match, claims checked against the test, interview coverage, and missing-skill answers."""
+    match = app.get("resume_analysis") or {}
+    if match.get("groups"):
+        report["resume_match"] = {k: match.get(k) for k in ("score", "verdict", "low_match", "groups", "missing",
+                                                            "experience", "education", "depth")}
+        report["claims"] = job_pipeline.claims(report, match)
+        for c in report["claims"]:
+            c["verdict_text"] = job_pipeline.VERDICT_TEXT.get(c["verdict"], "")
+    if app.get("missing_answers"):
+        report["missing_answers"] = app["missing_answers"]
+    state = app.get("interview_state") or {}
+    if state.get("requirements"):
+        from app.agents import coverage
+        report["interview_coverage"] = coverage.summary(state["requirements"])
+    plan = (app.get("assessment") or {}).get("plan")
+    if plan:
+        report["question_plan"] = plan.get("split")
+
+
+async def _notify_job_insights(db, opportunity_id: Optional[str], company_id: Optional[str]) -> None:
+    """J5: an AI suggestion for the company each time a candidate finishes (numbers computed, nothing invented)."""
+    if not opportunity_id or not company_id:
+        return
+    job = await _get_job(db, opportunity_id)
+    if not job:
+        return
+    apps = [a async for a in db.applications.find({"opportunity_id": opportunity_id}) if _is_visible_to_company(a)]
+    info = job_pipeline.job_insights(job, apps, settings.ELIGIBILITY_THRESHOLD)
+    if info["suggestions"]:
+        await create_notification(company_id, f"AI suggestion: {job.get('title', 'your posting')}",
+                                  f"{info['headline']}. " + " ".join(info["suggestions"][:2]), "Recruitment",
+                                  {"opportunity_id": opportunity_id, "kind": "insights"})
 
 
 @router.get("/{application_id}/report")
@@ -636,16 +877,19 @@ async def finalize_application(application_id: str, user=Depends(require_roles("
         raise HTTPException(status_code=400, detail="Complete assessment first")
     if not app.get("eligible"):
         raise HTTPException(status_code=400, detail="Performance does not meet eligibility threshold (65%)")
+    stage = job_pipeline.normalize(app)
+    if stage not in ("Screening", "Shortlisted"):
+        stage = "Shortlisted"
     if app.get("submitted"):
-        return {"status": "submitted", "application_id": application_id, "stage": app.get("stage", "Shortlisted")}
+        return {"status": "submitted", "application_id": application_id, "stage": stage}
 
     now = datetime.now(timezone.utc).isoformat()
-    timeline_entry = {"status": "Shortlisted", "date": now[:10], "note": "AI assessment passed — candidate shortlisted"}
+    timeline_entry = {"status": stage, "date": now[:10], "note": "Application submitted to the company"}
     await db.applications.update_one(
         _app_id_filter(application_id),
         {"$set": {
             "submitted": True,
-            "stage": "Shortlisted",
+            "stage": stage,
             "updated_at": now,
         }, "$push": {"timeline": timeline_entry}},
     )
@@ -667,28 +911,28 @@ async def finalize_application(application_id: str, user=Depends(require_roles("
 
     await create_notification(
         app["company_id"],
-        "Candidate Shortlisted",
-        f"{student_name} was shortlisted for {job_title} with {score}% AI assessment score.",
+        "Application submitted",
+        f"{student_name} submitted the application for {job_title} ({score}%, {stage}).",
         "Recruitment",
-        {"application_id": application_id, "student_id": user["id"], "score": score, "stage": "Shortlisted"},
+        {"application_id": application_id, "student_id": user["id"], "score": score, "stage": stage},
     )
 
     await create_notification(
         user["id"],
-        "Congratulations — You Are Shortlisted!",
-        f"Great news! You have been shortlisted for {job_title} at {app.get('company_name')} "
-        f"with {score}% AI assessment score.",
+        "Congratulations — You Are Shortlisted!" if stage == "Shortlisted" else "Application submitted",
+        (f"Great news! You have been shortlisted for {job_title} at {app.get('company_name')} "
+         f"with {score}% AI assessment score.") if stage == "Shortlisted" else
+        (f"You passed the assessment for {job_title} ({score}%). {app.get('company_name', 'The company')} "
+         "will review your application before shortlisting."),
         "Placement",
         {
             "application_id": application_id,
             "report_type": "congratulations",
-            "stage": "Shortlisted",
+            "stage": stage,
             "overall_score": score,
         },
     )
-
-
-    return {"status": "submitted", "application_id": application_id, "stage": "Shortlisted"}
+    return {"status": "submitted", "application_id": application_id, "stage": stage}
 
 
 @router.get("/{application_id}/suggestion-report")
@@ -748,6 +992,23 @@ async def company_applications(
         "total": len(items),
         "shortlisted_total": len(shortlisted),
     }
+
+
+@router.get("/company/insights")
+async def company_insights(user=Depends(require_roles("company"))):
+    """J5: per posting, applicants by stage, strong matches and AI suggestions."""
+    db = await get_database()
+    by_job: dict = {}
+    async for a in db.applications.find({"company_id": user["id"]}):
+        if _is_visible_to_company(a):
+            by_job.setdefault(str(a.get("opportunity_id", "")), []).append(a)
+    out = []
+    async for job in db.jobs.find({"company_id": user["id"]}):
+        if job.get("status") == "Deleted":
+            continue
+        out.append(job_pipeline.job_insights(job, by_job.get(str(job["_id"]), []), settings.ELIGIBILITY_THRESHOLD))
+    totals = {s: sum(i["counts"][s] for i in out) for s in job_pipeline.STAGES}
+    return {"jobs": out, "totals": totals, "stages": job_pipeline.STAGES, "stage_help": job_pipeline.STAGE_HELP}
 
 
 @router.get("/{application_id}/report/pdf")

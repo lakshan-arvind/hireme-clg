@@ -4,6 +4,7 @@ import {
   ShieldAlert, TrendingUp,
 } from 'lucide-react';
 import InterviewTranscript from '../../interview/InterviewTranscript';
+import CandidateEvidence from './CandidateEvidence';
 import { downloadCandidateReportPdf, downloadApplicationResume } from '../../../services/applicationService';
 import { isMockMode } from '../../../services/apiClient';
 
@@ -138,10 +139,14 @@ export default function CandidateDetailModal({ candidate, onClose, onUpdateStage
             <p className="text-2xl font-black text-slate-900 dark:text-white mt-1">{candidate.aiInterviewScore ?? 0}%</p>
           </div>
           <div className="p-4 rounded-2xl bg-emerald-50/60 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-800/60 text-center">
-            <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400 uppercase">Placement Readiness</span>
-            <p className="text-sm font-black text-emerald-700 dark:text-emerald-300 mt-2">{candidate.readinessStatus || 'Under Review'}</p>
+            <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400 uppercase">Resume Match</span>
+            <p className="text-2xl font-black text-slate-900 dark:text-white mt-1">
+              {typeof candidate.resume_match?.score === 'number' ? `${candidate.resume_match.score}%` : (candidate.readinessStatus || 'Under Review')}
+            </p>
           </div>
         </div>
+
+        <CandidateEvidence candidate={candidate} />
 
         {improvements.length > 0 && (
           <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 space-y-2">
@@ -208,7 +213,7 @@ export default function CandidateDetailModal({ candidate, onClose, onUpdateStage
         <div className="pt-4 border-t border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-xs font-bold text-slate-500 w-full sm:w-auto">Move Candidate:</span>
-            {['Screening', 'Shortlisted', 'Interview', 'Selected', 'Placed', 'Rejected'].map((stg) => (
+            {['Screening', 'Shortlisted', 'Interview', 'Selected', 'Rejected'].map((stg) => (
               <button
                 key={stg}
                 type="button"

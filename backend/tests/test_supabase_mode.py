@@ -307,8 +307,8 @@ def test_recruitment_flow_on_tables(client, fake):
     )
     assert up.status_code == 200, up.text
     app_row = fake.tables["applications"][app_id]
-    assert app_row["stage"] == "Applied" and app_row["student_id"]
-    assert app_row["data"]["timeline"][0]["status"] == "Applied"
+    assert app_row["stage"] == "Visited" and app_row["student_id"]
+    assert app_row["data"]["timeline"][0]["status"] == "Visited"
     assert fake.tables["jobs"][job_id]["data"]["applicants_count"] == 1
     assert any(k.startswith("resumes/") for k in fake.objects)
 
@@ -335,7 +335,8 @@ def test_recruitment_flow_on_tables(client, fake):
     closed = client.patch(f"/api/v1/opportunities/jobs/{job_id}", headers=company, json={"status": "Closed"})
     assert closed.status_code == 200
     assert fake.tables["jobs"][job_id]["status"] == "Closed"
-    assert client.delete(f"/api/v1/opportunities/jobs/{job_id}", headers=company).status_code == 409
+    removed = client.delete(f"/api/v1/opportunities/jobs/{job_id}", headers=company)
+    assert removed.status_code == 200 and fake.tables["jobs"][job_id]["status"] == "Deleted"  # history kept
 
 
 def test_profile_resume_uses_private_storage(client, fake):

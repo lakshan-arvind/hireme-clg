@@ -61,7 +61,21 @@ export async function createJob(jobData) {
       soft_skills: (jobData.softSkills || '').split(',').map((s) => s.trim()).filter(Boolean),
     },
   };
+  if (jobData.jd) payload.jd = jobData.jd;
+  if (jobData.hiring_need !== undefined) payload.hiring_need = jobData.hiring_need;
   const result = await apiRequest('/opportunities/jobs', { method: 'POST', body: payload });
+  announceOpportunitiesChanged();
+  return result;
+}
+
+/** J1: a pasted job description (any form) as the structured JSON plus the posting's fields. */
+export async function extractJobDescription(text) {
+  return apiRequest('/opportunities/jobs/extract-jd', { method: 'POST', body: { text } });
+}
+
+/** Edit a posting (applicants are notified of what changed). Only the fields given are sent. */
+export async function updateJob(jobId, changes) {
+  const result = await apiRequest(`/opportunities/jobs/${jobId}`, { method: 'PATCH', body: changes });
   announceOpportunitiesChanged();
   return result;
 }

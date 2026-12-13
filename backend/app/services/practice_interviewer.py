@@ -308,6 +308,25 @@ def target_question(target: Optional[dict], role: str) -> str:
                 "What was the situation, what did you do, and how did it end?")
     if rid == "motivation":
         return f"To finish: why does a {role} role interest you, and where do you want to grow in the next two years?"
+    # J4: job interview requirements
+    if rid == "need":
+        return ("This team has a specific need: " + target["goal"].split(":", 1)[-1].split(". Ask", 1)[0].strip()
+                + ". Have you done something like this? Walk me through it.")
+    if rid.startswith("job:"):
+        if hint.startswith("Not on the resume"):
+            return (f"The role involves {target['label'].lower()}. You haven't listed it, so tell me how you would "
+                    "approach it, or anything close you've worked with.")
+        skill = hint.split(" - ", 1)[0] or target["label"]
+        return (f"Let's talk about {target['label'].lower()}. What have you built with {skill}, and what was one "
+                "decision or trade-off you made?")
+    if rid == "delivery":
+        return ("Tell me about an application you took from idea to deployment. What was your part, how was it "
+                "deployed, and what happened once it was live?")
+    if rid.startswith("claim:"):
+        skill = target["label"].split(":", 1)[-1].strip()
+        line = hint.split(" - ", 1)[-1]
+        return (f"Your resume says: \"{_words(line, 20)}\". What exactly did you do yourself with {skill}, "
+                "and what was the result?")
     return ""
 
 
@@ -445,8 +464,11 @@ async def next_turn(transcript: list[dict], state: Optional[dict], answer: str, 
         "coverage": _coverage_map(reqs),
     }
 
+    job_mode = state.get("mode") == "job"
+    system_turn = SYSTEM_PROMPT.replace("spoken practice interview", "spoken job interview") if job_mode else SYSTEM_PROMPT
+    system_final = FINAL_PROMPT.replace("practice interview", "job interview") if job_mode else FINAL_PROMPT
     if is_last:
-        result = await _call("interview.practice_final", FINAL_PROMPT, json.dumps(base, ensure_ascii=False) +
+        result = await _call("interview.practice_final", system_final, json.dumps(base, ensure_ascii=False) +
                              f"\n{FINAL_FORMAT}", FINAL_MAX_TOKENS, _validate_final)
         action = "wrap_up"
     else:
@@ -466,7 +488,7 @@ async def next_turn(transcript: list[dict], state: Optional[dict], answer: str, 
                            "turns_left": turns_left}, ensure_ascii=False) + f"\n{TURN_FORMAT}"
         asked = [t.get("question", "") for t in transcript]
         topics = [target["id"]] + ([then["id"]] if then else [])
-        result = await _call("interview.practice_turn", SYSTEM_PROMPT, user, TURN_MAX_TOKENS,
+        result = await _call("interview.practice_turn", system_turn, user, TURN_MAX_TOKENS,
                              _validate_turn(allowed, asked, topics))
         action = result["action"] if result else _fallback_action(allowed, digest, linked)
         if result and action == "next_topic" and then and result.get("topic") == then["id"]:

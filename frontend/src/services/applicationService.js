@@ -1,4 +1,4 @@
-import { apiRequest, apiFetch, uploadFile, ApiError } from './apiClient';
+import { apiRequest, apiFetch, postForm, uploadFile, ApiError } from './apiClient';
 
 export async function startApplication(opportunityId, profile) {
   return apiRequest('/applications/start', {
@@ -44,11 +44,32 @@ export async function submitAssessmentCoding(applicationId, answers) {
   });
 }
 
-export async function respondAssessmentInterview(applicationId, transcript, question = '') {
+export async function respondAssessmentInterview(applicationId, transcript, question = '', extra = {}) {
   return apiRequest(`/applications/${applicationId}/assessment/interview/respond`, {
     method: 'POST',
-    body: { transcript, question },
+    body: {
+      transcript,
+      question,
+      speech: extra.speech || null,
+      speech_sig: extra.speechSig || '',
+      gaze: extra.gaze || null,
+    },
   });
+}
+
+/** J4: send one spoken answer for transcription and speech measures (the audio is deleted after). */
+export async function uploadAssessmentAudio(applicationId, audio, waitMs = 0) {
+  return postForm(`/applications/${applicationId}/assessment/interview/audio`, { audio, wait_ms: Math.round(waitMs) });
+}
+
+/** J2: for each requirement missing from the resume, "forgot" or "dont_know". */
+export async function answerMissingSkills(applicationId, answers) {
+  return apiRequest(`/applications/${applicationId}/missing-skills`, { method: 'POST', body: { answers } });
+}
+
+/** J5: per posting, applicants by stage, strong matches and AI suggestions. */
+export async function getCompanyInsights() {
+  return apiRequest('/applications/company/insights');
 }
 
 /** Proctoring ended the test (violation) or the candidate quit: store evidence and get the report. */
@@ -149,7 +170,7 @@ export function mapApplicationToCandidate(app) {
     location: app.college || '',
     headline: [app.degree, app.job_title].filter(Boolean).join(' • '),
     appliedRole: app.job_title || '',
-    stage: app.stage || 'Applied',
+    stage: app.stage || 'Visited',
     aiMatchScore: app.overall_score || app.match_score || 0,
     assessmentScore: perf.overall_score || app.overall_score || 0,
     aiInterviewScore: perf.interview_score || perf.section_scores?.interview || 0,
@@ -175,5 +196,18 @@ export function mapApplicationToCandidate(app) {
     opportunity_id: app.opportunity_id,
     applied_date: app.applied_date || '',
     timeline: app.timeline || [],
+    resume_match: app.resume_match || {},
+    missing_answers: app.missing_answers || {},
+    declared_skills: app.declared_skills || [],
+    claims: app.claims || perf.claims || [],
+    decision: app.decision || {},
+    not_shortlisted_reason: app.not_shortlisted_reason || '',
+    integrity: app.integrity || perf.integrity || {},
+    coaching: app.coaching || perf.coaching || {},
+    interview_coverage: app.interview_coverage || perf.interview_coverage || [],
+    activity: app.activity || [],
+    terminated: Boolean(app.terminated),
+    termination: app.termination || null,
+    assessment_started: Boolean(app.assessment_started),
   };
 }

@@ -10,8 +10,6 @@ const COMPANY_TABS = [
   'Candidate Search',
   'AI Match Engine',
   'Recruitment Pipeline',
-  'Interviews & Scheduling',
-  'Placements & Offers',
   'Hiring Analytics',
 ];
 
@@ -36,4 +34,9 @@ test.describe('Company / Industry Portal', () => {
       assertNoErrors(errors);
     });
   }
+
+  test('interviews and placements pages are gone', async ({ page }) => {
+    await expect(page.getByRole('button', { name: /Interviews & Scheduling/i })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /Placements & Offers/i })).toHaveCount(0);
+  });
 });

@@ -207,14 +207,16 @@ def _slots(focus: list[dict[str, Any]], size: int) -> list[tuple[str, str, int]]
             for i, f in enumerate(skills)]
 
 
-async def build_quiz(db, focus: list[dict[str, Any]], size: int = QUIZ_SIZE, rng: random.Random | None = None) -> dict[str, Any]:
+async def build_quiz(db, focus: list[dict[str, Any]], size: int = QUIZ_SIZE, rng: random.Random | None = None,
+                     slots: list[tuple[str, str, int]] | None = None) -> dict[str, Any]:
+    """`slots` (job applications): exact (skill, difficulty, count) to ask, from job_match_agent.plan_focus."""
     rng = rng or random.Random()
     picked: list[dict[str, Any]] = []
     used: set[str] = set()
     gaps: dict[tuple[str, str], int] = {}
     pools: dict[tuple[str, str], list[dict]] = {}
 
-    for skill, difficulty, count in _slots(focus, size):
+    for skill, difficulty, count in (slots or _slots(focus, size)):
         pool = [q for q in await bank_questions(db, skill, difficulty) if q["question"] not in used]
         pools[(skill, difficulty)] = pool
         for q in rng.sample(pool, min(count, len(pool))):

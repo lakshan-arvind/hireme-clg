@@ -70,7 +70,7 @@ const CONSENT_SECTIONS = [
       `A camera or screen snapshot only when a rule is broken (at most 6), deleted after ${RETENTION_DAYS} days.`,
       'Your face is turned into numbers and compared inside your browser. No photo of your face, and no face data, is stored or sent.',
       'The face scan pictures are shown only to you, and are deleted when the test starts.',
-      'Skill Analyser interview: each spoken answer is recorded, turned into text on our server to measure pace, pauses and filler words, and the audio is deleted immediately. No video is recorded.',
+      'Interviews (Skill Analyser and job applications): each spoken answer is recorded, turned into text on our server to measure pace, pauses and filler words, and the audio is deleted immediately. No video is recorded.',
     ],
   },
   {
@@ -79,7 +79,7 @@ const CONSENT_SECTIONS = [
       'Questions, the interview and scores are produced with AI and automated checks, which can be wrong.',
       'Answers are judged on content only, never on emotion, personality, accent or appearance.',
       'Flags are reviewed by a person. Hiring decisions are made by people, not by this system.',
-      'For job applications, the hiring company sees your report, integrity score and any snapshots.',
+      'For job applications, the hiring company sees everything about this test: your answers, interview transcript, speaking measures, resume match, integrity events and any snapshots, and the reason if you are not shortlisted.',
     ],
   },
 ];
