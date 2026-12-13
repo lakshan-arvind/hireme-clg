@@ -1,7 +1,6 @@
 """Orchestrates student skill-analysis sessions (interests → resume → assessment → report)."""
 import asyncio
 import copy
-import random
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 

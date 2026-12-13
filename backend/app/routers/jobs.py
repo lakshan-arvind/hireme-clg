@@ -9,7 +9,7 @@ from app.services.notification_service import create_notification
 
 router = APIRouter()
 
-from app.services.job_pipeline import STAGES as RECRUITMENT_STAGES, normalize as normalize_stage  # noqa: E402
+from app.services.job_pipeline import normalize as normalize_stage  # noqa: E402
 
 
 class SkillRequirements(BaseModel):
