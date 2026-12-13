@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Brain, AlertCircle, Loader2 } from 'lucide-react';
 import { useAuth } from '../../../context/AuthContext';
@@ -13,6 +13,7 @@ import {
   submitMcq,
   submitCoding,
   respondInterview,
+  uploadAnswerAudio,
   finalizeReport,
 } from '../../../services/skillAnalysisService';
 import { saveReportToLocalProfile } from '../../../services/skillProfileService';
@@ -29,6 +30,7 @@ import {
 } from './skillAssessment/AssessmentFlowUI';
 import useProctoring from './skillAssessment/proctoring/useProctoring';
 import useInterviewerVoice from '../../interview/useInterviewerVoice';
+import useAnswerRecorder from '../../interview/useAnswerRecorder';
 import {
   ProctorGate,
   ProctorHud,
@@ -72,6 +74,22 @@ export default function SkillAssessment({ setCurrentPage }) {
     assessmentId: sessionId,
   });
   const voice = useInterviewerVoice({ onTranscript: setAnswerDraft });
+  // P2: spoken answers are recorded (mic on = recording) and transcribed on the server for coaching.
+  const recorder = useAnswerRecorder(proctor.audioStream);
+  const questionReadyAt = useRef(0);
+  const { start: startRecording, pause: pauseRecording } = recorder;
+  useEffect(() => {
+    if (voice.listening) startRecording(); else pauseRecording();
+  }, [voice.listening, startRecording, pauseRecording]);
+  // A question is "ready" once Aria has finished saying it: thinking time and eye contact count from here.
+  const readyFor = useRef('');
+  useEffect(() => {
+    const q = interview?.question || '';
+    if (!q || voice.speaking || readyFor.current === q) return;
+    readyFor.current = q;
+    questionReadyAt.current = Date.now();
+    proctor.takeAnswerGaze();
+  }, [interview?.question, voice.speaking, proctor]);
   const { speak } = voice;
 
   useEffect(() => {
@@ -214,7 +232,23 @@ export default function SkillAssessment({ setCurrentPage }) {
     setLoading(true);
     setError('');
     try {
-      const res = await respondInterview(sessionId, answerDraft, interview?.question || '');
+      voice.stopListening?.();
+      const recording = await recorder.finish();
+      const extra = {
+        gaze: { answer: proctor.takeAnswerGaze(), rounds: proctor.gazeRounds(), glasses: Boolean(proctor.glasses) },
+      };
+      if (recording && recording.seconds >= 1) {
+        const waitMs = questionReadyAt.current ? Math.max(0, recording.startedAt - questionReadyAt.current) : 0;
+        try {
+          const measured = await uploadAnswerAudio(sessionId, recording.blob, waitMs);
+          extra.speech = measured.speech;
+          extra.speech_sig = measured.sig;
+        } catch {
+          // Transcription unavailable: the recording length still gives a speaking pace.
+          extra.speech = { seconds: recording.seconds, wait_ms: waitMs };
+        }
+      }
+      const res = await respondInterview(sessionId, answerDraft, interview?.question || '', extra);
       const iv = res.interview;
       setInterviewHistory((prev) => [...prev, {
         acknowledgement: interview?.acknowledgement, question: interview?.question, answer: answerDraft.trim(),

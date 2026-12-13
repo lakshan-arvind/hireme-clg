@@ -8,6 +8,7 @@ import {
 } from './AssessmentCharts';
 import IntegrityCard from './IntegrityCard';
 import InterviewCoverageCard from './InterviewCoverageCard';
+import CommunicationCoaching from './CommunicationCoaching';
 import AiDisclaimer from './AiDisclaimer';
 import AiUsageLine from './AiUsageLine';
 
@@ -150,6 +151,7 @@ export default function AssessmentReportView({ report, setCurrentPage }) {
       )}
 
       <InterviewCoverageCard coverage={report.interview_coverage} />
+      <CommunicationCoaching coaching={report.coaching} />
       <IntegrityCard integrity={report.integrity} />
       <AiUsageLine usage={report.ai_usage} />
       <AiDisclaimer kind="report" />

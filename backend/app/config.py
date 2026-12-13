@@ -47,6 +47,11 @@ class Settings(BaseSettings):
     ELIGIBILITY_THRESHOLD: int = 65
     # Proctoring evidence (violation snapshots) is deleted this many days after the test (M9).
     PROCTORING_RETENTION_DAYS: int = 30
+    # P2: spoken practice-interview answers are transcribed on this server (faster-whisper), then deleted.
+    # base.en uses about 300 MB of RAM; small.en is more accurate and uses about 1 GB.
+    WHISPER_MODEL: str = "base.en"
+    WHISPER_COMPUTE_TYPE: str = "int8"
+    MAX_ANSWER_AUDIO_MB: int = 15
     CORS_ORIGINS: str = "http://localhost:3000,http://127.0.0.1:3000"
 
     @property

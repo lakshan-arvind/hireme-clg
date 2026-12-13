@@ -174,6 +174,17 @@ export async function uploadFile(path, file, query = {}) {
   return handle(response, 'Upload failed', Boolean(getAuthToken()));
 }
 
+/** POST multipart/form-data with several named fields (files and plain values). */
+export async function postForm(path, fields) {
+  const formData = new FormData();
+  Object.entries(fields).forEach(([key, value]) => {
+    if (value instanceof Blob) formData.append(key, value, value.name || `${key}.webm`);
+    else if (value !== undefined && value !== null) formData.append(key, String(value));
+  });
+  const response = await apiFetch(path, { method: 'POST', body: formData });
+  return handle(response, 'Upload failed', Boolean(getAuthToken()));
+}
+
 /** Resolve an API-relative file link (local mode) or pass through an absolute signed URL. */
 export function getFileUrl(relativePath) {
   if (!relativePath) return null;

@@ -1,8 +1,10 @@
 import asyncio
+import os
+import tempfile
 from datetime import datetime, timezone
-from typing import List
+from typing import List, Optional
 
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from pydantic import BaseModel, Field
 
 from app.database import get_database
@@ -41,6 +43,10 @@ class CodingAnswers(BaseModel):
 class InterviewAnswer(BaseModel):
     transcript: str = ""
     question: str = ""
+    # P2: the measures /interview/audio returned for this answer, with their signature, and eye contact.
+    speech: Optional[dict] = None
+    speech_sig: str = ""
+    gaze: Optional[dict] = None
 
 
 async def _find_session(db, session_id: str, student_id: str):
@@ -289,6 +295,51 @@ async def submit_coding(session_id: str, body: CodingAnswers, user=Depends(requi
     return {"session_id": session_id, "step": "interview", "interview": first}
 
 
+_AUDIO_SUFFIX = {"audio/webm": ".webm", "audio/ogg": ".ogg", "audio/mp4": ".m4a", "audio/mpeg": ".mp3", "audio/wav": ".wav"}
+
+
+@router.post("/sessions/{session_id}/interview/audio")
+async def interview_audio(session_id: str, audio: UploadFile = File(...), wait_ms: int = Form(0),
+                          user=Depends(require_roles("student"))):
+    """P2: transcribe one spoken answer and measure how it was said. The audio is deleted right away.
+
+    Nothing is saved here; the browser sends the signed measures back with the answer, so they are
+    stored in the same write as the transcript.
+    """
+    from app.agents import coaching_agent
+    from app.services import transcription
+
+    db = await get_database()
+    doc = await _find_session(db, session_id, user["id"])
+    if not doc:
+        raise HTTPException(status_code=404, detail="Session not found")
+    if doc.get("step") != "interview":
+        raise HTTPException(status_code=409, detail="The interview is not running")
+    data = await audio.read(settings.MAX_ANSWER_AUDIO_MB * 1024 * 1024 + 1)
+    if len(data) > settings.MAX_ANSWER_AUDIO_MB * 1024 * 1024:
+        raise HTTPException(status_code=413, detail="The recording is too long")
+    if not data:
+        raise HTTPException(status_code=400, detail="Empty recording")
+    content_type = (audio.content_type or "").split(";")[0].strip()
+    fd, path = tempfile.mkstemp(suffix=_AUDIO_SUFFIX.get(content_type, ".webm"), prefix="answer-")
+    try:
+        with os.fdopen(fd, "wb") as fh:
+            fh.write(data)
+        del data
+        result = await asyncio.to_thread(transcription.transcribe, path)
+    except transcription.TranscriptionUnavailable as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except Exception as exc:  # noqa: BLE001 - an unreadable recording must not break the interview
+        raise HTTPException(status_code=422, detail="The recording could not be read") from exc
+    finally:
+        try:
+            os.remove(path)
+        except OSError:
+            pass
+    metrics = coaching_agent.speech_metrics(result["words"], result["duration"], max(0, int(wait_ms or 0)))
+    return {"speech": metrics, "sig": coaching_agent.sign(settings.SECRET_KEY, session_id, metrics)}
+
+
 @router.post("/sessions/{session_id}/interview/respond", dependencies=[Depends(track_llm_usage, scope="function")])
 async def interview_respond(session_id: str, body: InterviewAnswer, user=Depends(require_roles("student"))):
     db = await get_database()
@@ -296,16 +347,38 @@ async def interview_respond(session_id: str, body: InterviewAnswer, user=Depends
     if not doc:
         raise HTTPException(status_code=404, detail="Session not found")
 
+    from app.agents import coaching_agent
+
     transcript = doc.get("interview_transcript") or []
     if transcript and body.transcript:
         transcript[-1]["answer"] = body.transcript
+    if transcript:
+        # Signed measures from /interview/audio are kept; otherwise only the recording length is trusted.
+        if coaching_agent.verify(settings.SECRET_KEY, session_id, body.speech, body.speech_sig):
+            transcript[-1]["speech"] = body.speech
+            # Whisper hears a spoken answer better than the browser's live recognition, so Aria reads
+            # its text, unless most of the answer was typed rather than spoken.
+            heard = (body.speech.get("text") or "").strip()
+            if heard and len(heard.split()) >= 0.7 * len((body.transcript or "").split()):
+                transcript[-1]["answer"] = heard
+        else:
+            transcript[-1].pop("speech", None)
+            fallback = coaching_agent.browser_metrics(body.speech)
+            if fallback:
+                transcript[-1]["speech"] = fallback
+        gaze = coaching_agent.clean_gaze(body.gaze)
+        if gaze:
+            if gaze.get("answer"):
+                transcript[-1]["gaze"] = gaze["answer"]
+            doc["coaching_gaze"] = {k: v for k, v in gaze.items() if k != "answer"}
 
     doc["interview_transcript"] = transcript
-    turn = await next_practice_turn(doc, answer_text=body.transcript)
+    turn = await next_practice_turn(doc, answer_text=(transcript[-1].get("answer") if transcript else "") or body.transcript)
     updates = {
         "interview_transcript": doc.get("interview_transcript", []),
         "interview_index": doc.get("interview_index", 0),
         "interview_state": doc.get("interview_state"),
+        "coaching_gaze": doc.get("coaching_gaze"),
     }
     if turn.get("completed"):
         updates["step"] = "report_pending"

@@ -277,6 +277,29 @@ async def next_practice_turn(session: dict, answer_text: str = "") -> Dict[str, 
     return turn
 
 
+async def _coaching(session: dict) -> dict:
+    """P2: Communication coaching for a practice interview, compared with the student's last session."""
+    from app.agents import coaching_agent
+    from app.database import get_database
+
+    previous = None
+    try:
+        db = await get_database()
+        earlier = await db.skill_analysis_sessions.find({"student_id": session.get("student_id")}).to_list(length=50)
+        done = [d for d in earlier if d.get("_id") != session.get("_id")
+                and ((d.get("report") or {}).get("coaching") or {}).get("summary")]
+        if done:
+            done.sort(key=lambda d: d.get("updated_at") or d.get("created_at") or "")
+            previous = done[-1]["report"]["coaching"]["summary"]
+    except Exception:  # noqa: BLE001 - progress is a nice-to-have
+        previous = None
+    transcript = session.get("interview_transcript") or []
+    coaching = coaching_agent.build(transcript, session.get("coaching_gaze"), previous)
+    if coaching:
+        coaching["grammar"] = await coaching_agent.grammar([a["answer"] for a in coaching["per_answer"]])
+    return coaching
+
+
 async def finalize_session(session: dict, jobs: List[dict]) -> dict:
     assessment = session.get("assessment") or {}
     answers = session.get("answers") or {}
@@ -334,6 +357,8 @@ async def finalize_session(session: dict, jobs: List[dict]) -> dict:
     report["learning_path"] = learning_path
     report["verified_skills"] = skills
     report["integrity"] = integrity(session.get("proctoring"))
+    if session.get("interview_state"):
+        report["coaching"] = await _coaching(session)
     if (session.get("interview_state") or {}).get("requirements"):
         from app.agents import coverage
         report["interview_coverage"] = coverage.summary(session["interview_state"]["requirements"])
