@@ -4,14 +4,18 @@
  * the server can't be reached.
  */
 export const CHECKS = {
-  phone: { label: 'Mobile phone seen on camera', limit: 3, penalty: 15, blocking: true, vote: [3, 5] },
-  multipleFaces: { label: 'More than one person on camera', limit: 3, penalty: 15, blocking: true, vote: [3, 5] },
+  phone: { label: 'Mobile phone seen on camera', limit: 3, penalty: 15, blocking: true, vote: [2, 3] },
+  multipleFaces: { label: 'More than one person on camera', limit: 3, penalty: 15, blocking: true, vote: [2, 3] },
   noFace: { label: 'Face not visible on camera', limit: 5, penalty: 6, blocking: true, vote: [3, 5] },
   lookingAway: { label: 'Looking away from the screen', limit: null, penalty: 3, blocking: false, vote: [4, 5] },
   speech: { label: 'Talking during the quiz or coding round', limit: null, penalty: 3, blocking: false, vote: [3, 5] },
   identityMismatch: { label: 'Face did not match the one at the start', limit: null, penalty: 20, blocking: false, vote: [2, 3] },
 };
 /**
+ * P3, quick and accurate: a phone or a second person seen in 2 of 3 seconds raises a warning (was 3 of 5),
+ * and a phone the model is sure of (PHONE_SURE_SCORE) raises it at once. A face out of view keeps 3 of 5,
+ * so glancing down at the keyboard doesn't trigger it.
+ *
  * Phone vote on a low-memory computer, where the phone model runs on alternate seconds: 2 of its
  * last 3 runs (6 seconds). With 80% of phones found per frame, a phone held up for 6 seconds is
  * caught about 90% of the time; [3, 5] every second catches about 94% in 5 seconds.

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { analyzeFaces, phoneScore, PHONE_MIN_SCORE, preloadVision } from './vision';
+import { analyzeFaces, detectPhone, PHONE_MIN_SCORE, PHONE_SURE_SCORE, preloadVision } from './vision';
+import { playAlert, unlockAlertSound } from './alertSound';
 import { createVoiceMonitor } from './voice';
 import {
   alignedFace, averageDescriptor, faceDescriptor, MATCH_THRESHOLD, preloadIdentity, referenceDistance,
@@ -53,15 +54,24 @@ export const VIOLATION_LABELS = {
 const MAX_SNAPSHOTS = 4;
 const SNAPSHOT_WIDTH = 360;
 
-/** Grab the current frame of a playing <video> as a small JPEG data URL (null if not ready). */
-function grabFrame(video) {
+/**
+ * Grab the current frame of a playing <video> as a small JPEG data URL (null if not ready).
+ * `box` (0-1 of the frame) is drawn on it in red: the phone the detector found, as evidence.
+ */
+function grabFrame(video, box = null) {
   try {
     if (!video || !video.videoWidth || !video.videoHeight) return null;
     const scale = Math.min(1, SNAPSHOT_WIDTH / video.videoWidth);
     const canvas = document.createElement('canvas');
     canvas.width = Math.round(video.videoWidth * scale);
     canvas.height = Math.round(video.videoHeight * scale);
-    canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
+    const g = canvas.getContext('2d');
+    g.drawImage(video, 0, 0, canvas.width, canvas.height);
+    if (box) {
+      g.strokeStyle = '#ef4444';
+      g.lineWidth = 3;
+      g.strokeRect(box.x * canvas.width, box.y * canvas.height, box.w * canvas.width, box.h * canvas.height);
+    }
     return canvas.toDataURL('image/jpeg', 0.6);
   } catch {
     return null;
@@ -166,6 +176,10 @@ export default function useProctoring({ round = '', context = 'skill', assessmen
   const [gazeHint, setGazeHint] = useState(null);
   const [fullscreenLost, setFullscreenLost] = useState(false);
   const [detectorReady, setDetectorReady] = useState(true);
+  // P3: the candidate says whether they wear glasses; the eye check is then more lenient.
+  const [glasses, setGlasses] = useState(false);
+  const glassesRef = useRef(false);
+  glassesRef.current = glasses;
 
   const cameraStreamRef = useRef(null);
   const screenStreamRef = useRef(null);
@@ -176,6 +190,8 @@ export default function useProctoring({ round = '', context = 'skill', assessmen
   const countsRef = useRef({});
   const lastFlagRef = useRef({});
   const voiceRef = useRef(null);
+  // P2: eye contact, counted once a second: per round, and for the interview answer in progress.
+  const gazeRef = useRef({ rounds: {}, answer: { ticks: 0, facing: 0 } });
   const roundRef = useRef(round);
   const referenceRef = useRef(null); // face descriptors, kept in memory only, never sent anywhere
   const calibrationRef = useRef(null); // straight-ahead pose and head limits from the face scan
@@ -342,6 +358,7 @@ export default function useProctoring({ round = '', context = 'skill', assessmen
   const begin = useCallback(async () => {
     if (!cameraStreamRef.current || !screenStreamRef.current || terminatedRef.current || !consented) return false;
     await enterFullscreen();
+    unlockAlertSound(); // the click allows warning sounds for the rest of the test
     // Created inside the click so the browser lets the audio context run.
     voiceRef.current?.stop();
     voiceRef.current = createVoiceMonitor(cameraStreamRef.current);
@@ -377,7 +394,8 @@ export default function useProctoring({ round = '', context = 'skill', assessmen
     countsRef.current = { ...countsRef.current, [type]: count };
     setCounts(countsRef.current);
     const at = new Date().toISOString();
-    const snapshot = grabFrame(videoRef.current) || grabFrame(cameraProbeRef.current) || '';
+    const box = type === 'phone' ? detail : null;
+    const snapshot = grabFrame(videoRef.current, box) || grabFrame(cameraProbeRef.current, box) || '';
     let decision = null;
     try {
       decision = await callApi(reportProctorEvent, { type, at, snapshot });
@@ -388,15 +406,20 @@ export default function useProctoring({ round = '', context = 'skill', assessmen
     setIntegrity(decision.integrity ?? localIntegrity(countsRef.current));
     if (!activeRef.current) return;
     if (decision.action === 'terminate') {
+      playAlert('final');
       terminate(VIOLATIONS[type], type);
       return;
     }
     recordViolation(type === 'phone' ? 'phoneWarning' : type, { camera: true });
     if (decision.action === 'warn') {
-      alertRef.current = { type, count: decision.count ?? count, limit: decision.limit ?? CHECKS[type].limit };
+      const alertCount = decision.count ?? count;
+      const limit = decision.limit ?? CHECKS[type].limit;
+      alertRef.current = { type, count: alertCount, limit, snapshot, shownAt: Date.now() };
       setAlert(alertRef.current);
+      playAlert(limit - alertCount <= 1 ? 'final' : 'warn');
     } else {
-      setNotice({ type, at, detail });
+      playAlert('soft');
+      setNotice({ type, at, detail, count });
     }
   }, [recordViolation, terminate, callApi]);
 
@@ -589,9 +612,10 @@ export default function useProctoring({ round = '', context = 'skill', assessmen
     let awayStreak = 0;
     let raisedThisTick = false; // a tick that reported an event waited on the network, not the models
 
-    const confirm = async (type, seen, detail = null) => {
+    const confirm = async (type, seen, detail = null, sure = false) => {
       const vote = votes[type];
-      if (!vote.push(seen)) return false;
+      // A detection the model is sure of skips the vote (still counted toward it otherwise).
+      if (!vote.push(seen) && !(seen && sure)) return false;
       vote.reset();
       if (!CHECKS[type].blocking) {
         if (!canFlag(type)) return false;
@@ -613,10 +637,11 @@ export default function useProctoring({ round = '', context = 'skill', assessmen
         const next = {};
         if (tick % settings.phoneEvery === 0) {
           try {
-            const found = (await phoneScore(video, { between: yieldToBrowser })) >= PHONE_MIN_SCORE;
+            const { score, box } = await detectPhone(video, { between: yieldToBrowser });
+            const found = score >= PHONE_MIN_SCORE;
             setDetectorReady(true);
             next.phone = found ? 'seen' : 'clear';
-            if (await confirm('phone', found)) return;
+            if (await confirm('phone', found, box, score >= PHONE_SURE_SCORE)) return;
           } catch {
             // Model could not load (e.g. offline) — keep the test running, show status in the HUD.
             setDetectorReady(false);
@@ -629,11 +654,21 @@ export default function useProctoring({ round = '', context = 'skill', assessmen
           if (face) {
             next.face = face.faces === 0 ? 'none' : face.faces > 1 ? 'multiple' : 'ok';
             // Head past this student's limit (from the face scan), or eyes turned away.
-            const direction = awayDirection(face, calibrationRef.current);
+            const direction = awayDirection(face, calibrationRef.current, { glasses: glassesRef.current });
             const away = Boolean(direction);
             next.gaze = face.faces === 1 ? (direction || 'ok') : 'checking';
             awayStreak = away ? awayStreak + 1 : 0;
             setGazeHint(awayStreak >= 2 ? direction : null);
+            const facing = face.faces === 1 && !away;
+            const g = gazeRef.current;
+            const r = g.rounds[roundRef.current] || { ticks: 0, facing: 0, awayRun: 0, longest_away: 0 };
+            r.ticks += 1;
+            r.facing += facing ? 1 : 0;
+            r.awayRun = facing ? 0 : r.awayRun + 1;
+            r.longest_away = Math.max(r.longest_away, r.awayRun);
+            g.rounds[roundRef.current] = r;
+            g.answer.ticks += 1;
+            g.answer.facing += facing ? 1 : 0;
             if (await confirm('multipleFaces', face.faces > 1)) return;
             if (await confirm('noFace', face.faces === 0)) return;
             if (await confirm('lookingAway', away, direction)) return;
@@ -693,8 +728,24 @@ export default function useProctoring({ round = '', context = 'skill', assessmen
     leaveFullscreen();
   }, []);
 
+  /** P2: eye-contact counts since the last call (one interview answer), then starts counting afresh. */
+  const takeAnswerGaze = useCallback(() => {
+    const { answer } = gazeRef.current;
+    gazeRef.current.answer = { ticks: 0, facing: 0 };
+    return answer;
+  }, []);
+  const gazeRounds = useCallback(() => Object.fromEntries(Object.entries(gazeRef.current.rounds)
+    .map(([k, v]) => [k, { ticks: v.ticks, facing: v.facing, longest_away: v.longest_away }])), []);
+  /** The proctoring microphone, so the interview can record a spoken answer without asking again. */
+  const audioStream = useCallback(() => cameraStreamRef.current, []);
+
   return {
+    takeAnswerGaze,
+    gazeRounds,
+    audioStream,
     permissions,
+    glasses,
+    setGlasses,
     permissionError,
     requesting,
     allGranted: permissions.camera && permissions.screen,

@@ -59,7 +59,7 @@ const CONSENT_SECTIONS = [
     items: [
       'Camera: a phone in view, another person, your face out of view, your head or eyes turned away from the screen, and that the same person takes the whole test.',
       'Face scan: before the test you look straight ahead, then up, down, left and right. This confirms it is you and sets how far you can turn during the test.',
-      'Microphone: talking during the quiz and coding rounds. Nothing is recorded.',
+      'Microphone: talking during the quiz and coding rounds. In the Skill Analyser interview, spoken answers are recorded for coaching (see below).',
       'Screen and browser: your screen is shared, and leaving the test window or tab is detected.',
     ],
   },
@@ -70,7 +70,7 @@ const CONSENT_SECTIONS = [
       `A camera or screen snapshot only when a rule is broken (at most 6), deleted after ${RETENTION_DAYS} days.`,
       'Your face is turned into numbers and compared inside your browser. No photo of your face, and no face data, is stored or sent.',
       'The face scan pictures are shown only to you, and are deleted when the test starts.',
-      'No audio or video recording is made.',
+      'Skill Analyser interview: each spoken answer is recorded, turned into text on our server to measure pace, pauses and filler words, and the audio is deleted immediately. No video is recorded.',
     ],
   },
   {
@@ -213,6 +213,31 @@ function FaceScanRow({ proctor }) {
         )}
       </div>
       {scan.status !== 'idle' && scan.status !== 'unavailable' && <PoseChips scan={scan} />}
+      <GlassesChoice proctor={proctor} />
+    </div>
+  );
+}
+
+/** P3: glasses stay on (removing them mid-test would look like cheating); the eye check then allows more. */
+function GlassesChoice({ proctor }) {
+  const { glasses, setGlasses } = proctor;
+  if (!setGlasses) return null;
+  return (
+    <div data-testid="glasses-choice" className="flex flex-wrap items-center gap-2 pt-1 border-t border-slate-200/70 dark:border-white/10">
+      <p className="text-xs font-bold text-heading mr-1">Do you wear glasses?</p>
+      {[[false, 'No'], [true, 'Yes, I wear glasses']].map(([value, label]) => (
+        <button key={label} type="button" onClick={() => setGlasses(value)} aria-pressed={glasses === value}
+          className={`px-3 py-1 rounded-lg text-xs font-bold border ${glasses === value
+            ? 'bg-blue-600 text-white border-blue-600' : 'border-slate-300 dark:border-white/15 text-heading'}`}>
+          {label}
+        </button>
+      ))}
+      {glasses && (
+        <p className="w-full text-[11px] text-subtext" data-testid="glasses-advice">
+          Keep them on for the whole test and do the face scan with them on. Tilt the screen slightly to cut reflections.
+          The eye check allows a little more movement, and eye contact in your report is marked lower confidence.
+        </p>
+      )}
     </div>
   );
 }
@@ -395,7 +420,7 @@ export function ProctorHud({ proctor }) {
   );
 }
 
-function Modal({ children, label }) {
+function Modal({ children, label, tone = 'border-slate-200 dark:border-white/10' }) {
   return (
     <motion.div
       initial={{ opacity: 0 }}
@@ -409,7 +434,7 @@ function Modal({ children, label }) {
         aria-label={label}
         initial={{ scale: 0.95 }}
         animate={{ scale: 1 }}
-        className="w-full max-w-md rounded-3xl bg-white dark:bg-[#0E1220] border border-slate-200 dark:border-white/10 p-6 space-y-4 text-center shadow-2xl"
+        className={`w-full max-w-md rounded-3xl bg-white dark:bg-[#0E1220] border-2 ${tone} p-6 space-y-4 text-center shadow-2xl`}
       >
         {children}
       </motion.div>
@@ -417,14 +442,18 @@ function Modal({ children, label }) {
   );
 }
 
-/** Blocking alerts raised while the test is active. */
-const PERSON_ALERTS = {
+/** Blocking alerts raised while the test is active. All share one style (P3). */
+const BLOCKING_ALERTS = {
+  phone: {
+    icon: Smartphone, title: 'Mobile phone detected', button: 'I have put my phone away',
+    text: 'A mobile phone was seen on your camera (marked in red). Phones are not allowed during the test. Put it out of view now.',
+  },
   multipleFaces: {
-    icon: Users, title: 'Another person detected',
+    icon: Users, title: 'Another person detected', button: 'I understand',
     text: 'More than one person was seen on your camera. You must take this test alone.',
   },
   noFace: {
-    icon: UserX, title: 'Face not visible',
+    icon: UserX, title: 'Face not visible', button: 'I understand',
     text: 'We could not see your face. Sit facing the camera in good light, and keep your face in view.',
   },
 };
@@ -437,28 +466,64 @@ const NOTICES = {
   identityMismatch: { icon: ScanFace, text: 'The face on camera did not match the one at the start. This has been noted for a person to review.' },
 };
 
+/** Seconds before an alert can be dismissed, so it is read rather than clicked away. */
+const READ_DELAY_MS = 2000;
+
+const TONES = {
+  first: { ring: 'border-amber-500/60', icon: 'bg-amber-500/15 text-amber-500', text: 'text-amber-600 dark:text-amber-300', dot: 'bg-amber-500' },
+  second: { ring: 'border-red-500/60', icon: 'bg-red-500/15 text-red-500', text: 'text-red-500', dot: 'bg-red-500' },
+  final: { ring: 'border-red-600 ring-4 ring-red-500/30', icon: 'bg-red-600 text-white', text: 'text-red-600 dark:text-red-400', dot: 'bg-red-600' },
+};
+
+/** One warning: escalating colour, a counter of what's left, the camera evidence, and a short read delay. */
+function WarningModal({ alert, info, onDismiss }) {
+  const left = alert.limit - alert.count;
+  const tone = left <= 1 ? TONES.final : alert.count >= 2 ? TONES.second : TONES.first;
+  const [ready, setReady] = React.useState(false);
+  React.useEffect(() => {
+    setReady(false);
+    const t = setTimeout(() => setReady(true), READ_DELAY_MS);
+    return () => clearTimeout(t);
+  }, [alert.count, alert.type]);
+  const Icon = info.icon;
+  return (
+    <Modal key={alert.type} label={info.title} tone={tone.ring}>
+      <div className={`w-14 h-14 mx-auto rounded-2xl flex items-center justify-center ${tone.icon} ${left <= 1 ? 'animate-pulse' : ''}`}>
+        <Icon className="w-7 h-7" />
+      </div>
+      <h3 className="text-lg font-extrabold text-heading">{info.title}</h3>
+      {alert.snapshot && (
+        <img
+          src={alert.snapshot}
+          alt="What the camera saw"
+          data-testid="alert-snapshot"
+          className="w-full max-w-xs mx-auto aspect-video object-cover rounded-xl border border-slate-200 dark:border-white/10 -scale-x-100"
+        />
+      )}
+      <p className="text-sm text-subtext">{info.text}</p>
+      <div className="flex items-center justify-center gap-1.5" data-testid="warning-dots" aria-hidden="true">
+        {Array.from({ length: alert.limit }, (_, i) => (
+          <span key={i} className={`w-2.5 h-2.5 rounded-full ${i < alert.count ? tone.dot : 'bg-slate-300 dark:bg-white/15'}`} />
+        ))}
+      </div>
+      <p className={`text-xs font-bold ${tone.text}`} data-testid="warning-count">
+        Warning {alert.count} of {alert.limit} —{' '}
+        {left <= 1 ? 'final warning: one more will end your test.' : `${left} more will end your test.`}
+      </p>
+      <button type="button" onClick={onDismiss} disabled={!ready} className="btn-brand !px-6 !py-2.5 disabled:opacity-50 disabled:cursor-not-allowed">
+        {info.button}
+      </button>
+    </Modal>
+  );
+}
+
 export function ProctorAlerts({ proctor }) {
-  const { phoneAlert, phoneWarnings, fullscreenLost, alert, notice, gazeHint } = proctor;
-  const person = alert && PERSON_ALERTS[alert.type];
+  const { fullscreenLost, alert, notice, gazeHint } = proctor;
+  const info = alert && BLOCKING_ALERTS[alert.type];
   const note = notice && NOTICES[notice.type];
   return (
     <AnimatePresence>
-      {person && (
-        <Modal key={alert.type} label={person.title}>
-          <div className="w-14 h-14 mx-auto rounded-2xl bg-red-500/15 flex items-center justify-center">
-            <person.icon className="w-7 h-7 text-red-500" />
-          </div>
-          <h3 className="text-lg font-extrabold text-heading">{person.title}</h3>
-          <p className="text-sm text-subtext">{person.text}</p>
-          <p className="text-xs font-bold text-red-500">
-            Warning {alert.count} of {alert.limit} —{' '}
-            {alert.limit - alert.count === 1 ? 'one more will terminate your test.' : `${alert.limit - alert.count} more will terminate your test.`}
-          </p>
-          <button type="button" onClick={proctor.dismissAlert} className="btn-brand !px-6 !py-2.5">
-            I understand
-          </button>
-        </Modal>
-      )}
+      {info && <WarningModal key={alert.type} alert={alert} info={info} onDismiss={proctor.dismissAlert} />}
       {note && !alert && (
         <motion.div
           key="proctor-notice"
@@ -467,12 +532,13 @@ export function ProctorAlerts({ proctor }) {
           initial={{ opacity: 0, y: -8 }}
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0 }}
-          className="fixed top-4 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 px-4 py-2.5 rounded-2xl border border-amber-500/40 bg-amber-50 dark:bg-amber-500/15 text-sm text-amber-800 dark:text-amber-200 shadow-xl"
+          className="fixed top-4 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 px-4 py-2.5 rounded-2xl border-2 border-amber-500/60 bg-amber-50 dark:bg-amber-500/15 text-sm font-semibold text-amber-800 dark:text-amber-200 shadow-xl"
         >
           <note.icon className="w-4 h-4 flex-shrink-0" /> {typeof note.text === 'function' ? note.text(notice.detail) : note.text}
+          {notice.count > 1 && <span className="ml-1 text-[11px] font-bold opacity-80">({notice.count} so far)</span>}
         </motion.div>
       )}
-      {gazeHint && !note && !alert && !phoneAlert && (
+      {gazeHint && !note && !alert && (
         <motion.div
           key="gaze-hint"
           role="status"
@@ -480,33 +546,13 @@ export function ProctorAlerts({ proctor }) {
           initial={{ opacity: 0, y: -8 }}
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0 }}
-          className="fixed top-4 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 px-4 py-2.5 rounded-2xl border border-red-500/40 bg-red-50 dark:bg-red-500/15 text-sm font-bold text-red-700 dark:text-red-200 shadow-xl"
+          className="fixed top-4 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 px-4 py-2.5 rounded-2xl border-2 border-amber-500/60 bg-amber-50 dark:bg-amber-500/15 text-sm font-bold text-amber-800 dark:text-amber-200 shadow-xl"
         >
-          <Eye className="w-4 h-4 flex-shrink-0" /> {AWAY_TEXT[gazeHint]}. Face the screen.
+          <Eye className="w-4 h-4 flex-shrink-0 animate-pulse" /> {AWAY_TEXT[gazeHint]}. Face the screen
+          {proctor.glasses && gazeHint === 'eyes' ? ' (glasses mode: a little more lenient)' : ''}.
         </motion.div>
       )}
-      {phoneAlert && (
-        <Modal key="phone" label="Mobile phone detected">
-          <div className="w-14 h-14 mx-auto rounded-2xl bg-red-500/15 flex items-center justify-center">
-            <Smartphone className="w-7 h-7 text-red-500" />
-          </div>
-          <h3 className="text-lg font-extrabold text-heading">Mobile phone detected</h3>
-          <p className="text-sm text-subtext">
-            A mobile phone was detected on your camera. Taking photos of the test or using a phone is not allowed.
-            Put it away now.
-          </p>
-          <p className="text-xs font-bold text-red-500">
-            Warning {phoneWarnings} of {MAX_PHONE_WARNINGS} —{' '}
-            {MAX_PHONE_WARNINGS - phoneWarnings === 1
-              ? 'one more detection will terminate your test.'
-              : `${MAX_PHONE_WARNINGS - phoneWarnings} more detections will terminate your test.`}
-          </p>
-          <button type="button" onClick={proctor.dismissPhoneAlert} className="btn-brand !px-6 !py-2.5">
-            I have put my phone away
-          </button>
-        </Modal>
-      )}
-      {!phoneAlert && fullscreenLost && (
+      {!alert && fullscreenLost && (
         <Modal key="fullscreen" label="Full screen required">
           <div className="w-14 h-14 mx-auto rounded-2xl bg-amber-500/15 flex items-center justify-center">
             <Maximize className="w-7 h-7 text-amber-500" />

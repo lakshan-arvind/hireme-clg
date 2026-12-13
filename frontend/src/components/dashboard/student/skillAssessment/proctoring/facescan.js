@@ -33,6 +33,8 @@ export const LIMIT_SHARE = 0.7;
  * about 0.25 of the eye's width at its widest, so 0.2 means the eyes are near their corner.
  */
 export const EYE_LIMIT = 0.2;
+/** With glasses, lens reflections move the iris points, so the eye check allows a little more. */
+export const EYE_LIMIT_GLASSES = 0.28;
 
 const axisOf = (pose) => (pose === 'left' || pose === 'right' ? 'yaw' : 'pitch');
 const OPPOSITE = { up: 'down', down: 'up', left: 'right', right: 'left' };
@@ -80,7 +82,7 @@ export function makeCalibration(base, turns = {}) {
  * Without a calibration it uses the default limits around a straight pose (the old behaviour).
  * @returns {null | 'left' | 'right' | 'up' | 'down' | 'eyes'}
  */
-export function awayDirection(face, calibration) {
+export function awayDirection(face, calibration, { glasses = false } = {}) {
   if (!face || face.faces !== 1) return null;
   const base = calibration?.base || { yaw: 0, pitch: 0, gaze: null };
   const limits = calibration?.limits || limitsFrom();
@@ -95,7 +97,8 @@ export function awayDirection(face, calibration) {
   const pitchOver = Math.abs(dp) - limits[pitchDir];
   if (yawOver > 0 || pitchOver > 0) return yawOver / limits[yawDir] >= pitchOver / limits[pitchDir] ? yawDir : pitchDir;
   // Eyes only once the head is facing the screen, and only with a straight-ahead reference.
-  if (face.gaze && base.gaze && Math.abs(face.gaze.x - base.gaze.x) > EYE_LIMIT) return 'eyes';
+  const eyeLimit = glasses ? EYE_LIMIT_GLASSES : EYE_LIMIT;
+  if (face.gaze && base.gaze && Math.abs(face.gaze.x - base.gaze.x) > eyeLimit) return 'eyes';
   return null;
 }
 

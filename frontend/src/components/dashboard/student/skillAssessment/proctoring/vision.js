@@ -16,6 +16,11 @@ const WASM_PATH = '/mediapipe';
 const PHONE_MODEL = '/models/efficientdet_lite2.tflite';
 const FACE_MODEL = '/models/face_landmarker.task';
 export const PHONE_MIN_SCORE = 0.35;
+/**
+ * A single frame this sure is warned about at once, without waiting for the vote. On the benchmark no
+ * phone-free photo scored above 0.19, so 0.6 leaves a wide margin.
+ */
+export const PHONE_SURE_SCORE = 0.6;
 
 let filesetPromise = null;
 
@@ -128,23 +133,50 @@ function half(video, side) {
   return canvas;
 }
 
-const phoneIn = (detector, source) => Math.max(0, ...detector.detectForVideo(source, timestamp()).detections
-  .flatMap((d) => d.categories).filter((c) => c.categoryName === 'cell phone').map((c) => c.score));
+/** Best "cell phone" detection in one half, with its box as a share of the whole frame. */
+function phoneIn(detector, video, side) {
+  const canvas = half(video, side);
+  const w = video.videoWidth || video.naturalWidth || video.width;
+  const h = video.videoHeight || video.naturalHeight || video.height;
+  const offset = side ? w - canvas.width : 0;
+  let best = { score: 0, box: null };
+  for (const d of detector.detectForVideo(canvas, timestamp()).detections) {
+    const phone = d.categories.find((c) => c.categoryName === 'cell phone');
+    if (phone && phone.score > best.score) {
+      const b = d.boundingBox || {};
+      best = {
+        score: phone.score,
+        box: b.width ? { x: (b.originX + offset) / w, y: b.originY / h, w: b.width / w, h: b.height / h } : null,
+      };
+    }
+  }
+  return best;
+}
 
 /**
  * @param {{ between?: () => Promise<void> }} [options] `between` runs after the first half, so a slow
  *   computer can handle clicks and keys before the second.
- * @returns {Promise<number>} highest "cell phone" score in the frame (0 if none)
+ * @returns {Promise<{score: number, box: {x,y,w,h}|null}>} the most likely phone in the frame; box is
+ *   relative to the frame (0-1), for drawing it on the warning.
  */
-export async function phoneScore(video, { between } = {}) {
+export async function detectPhone(video, { between } = {}) {
   const fake = override('__hiremeProctorDetector');
-  if (fake) return (await fake(video)) ? 1 : 0;
-  if (!ready(video)) return 0;
+  if (fake) {
+    const seen = await fake(video);
+    return seen ? { score: 1, box: typeof seen === 'object' ? seen : { x: 0.6, y: 0.55, w: 0.15, h: 0.3 } } : { score: 0, box: null };
+  }
+  if (!ready(video)) return { score: 0, box: null };
   const detector = await phoneDetector();
-  const left = phoneIn(detector, half(video, 0));
-  if (left >= PHONE_MIN_SCORE) return left; // already found: skip the second half
+  const left = phoneIn(detector, video, 0);
+  if (left.score >= PHONE_MIN_SCORE) return left; // already found: skip the second half
   if (between) await between();
-  return Math.max(left, phoneIn(detector, half(video, 1)));
+  const right = phoneIn(detector, video, 1);
+  return right.score > left.score ? right : left;
+}
+
+/** @returns {Promise<number>} highest "cell phone" score in the frame (0 if none) */
+export async function phoneScore(video, options) {
+  return (await detectPhone(video, options)).score;
 }
 
 /** Head yaw/pitch in degrees from a 4x4 column-major facial transformation matrix. */

@@ -1,6 +1,6 @@
 # Skill Analyser practice mode: implementation plan (P1–P4)
 
-Status (2026-12-13): **P1 done**, P2–P4 not started. Reset tag before P1: `pre-p1-2026-12-13`.
+Status (2026-12-13): **P1, P2 and P3 done**. P4 skipped for now (P2's Whisper measures cover it). Reset tag before P1: `pre-p1-2026-12-13`.
 
 ### P1 as built
 
@@ -23,6 +23,58 @@ Status (2026-12-13): **P1 done**, P2–P4 not started. Reset tag before P1: `pre
   - "Question N · about M more";
   - a "What the interview found" card in the report.
 - **Tests:** 16 backend tests (`test_practice_interview.py`) and browser test TC-P28. TC-P19 now covers the report card.
+
+### P2 as built
+
+- **Speech:** spoken answers are recorded from the proctoring microphone while the mic button is on
+  (`frontend/src/components/interview/useAnswerRecorder.js`).
+  - On send, the audio goes to `POST /skill-analysis/sessions/{id}/interview/audio`, which transcribes it
+    with faster-whisper (`services/transcription.py`, `base.en`, int8, CPU; about 1 s per answer when warm).
+  - The temp file is deleted in `finally`. Nothing is saved by that call.
+  - The measures come back signed (HMAC with `SECRET_KEY`), and the browser sends them with the answer.
+    They are stored on the same turn, in one write. Unsigned or tampered measures are dropped; only the
+    recording length is kept.
+  - If Whisper is unavailable (503), the answer still goes through with the recording length only.
+- **Coaching:** `backend/app/agents/coaching_agent.py`.
+  - It measures pace, answer length, thinking time, long pauses (over 3 s), filler words per minute,
+    repeated words, hedging and eye contact while answering.
+  - Targets are as agreed. Each measure becomes a card; the 3 biggest misses become the top tips.
+  - Each answer shows the fillers and repeated words marked.
+  - It compares with the student's previous session.
+  - One lenient LLM grammar pass at the end gives at most 5 fixes. A fix is kept only if the quoted words
+    really are in the answers.
+- **Eye contact:** `useProctoring` counts, once a second, whether the student faces the screen.
+  - This is counted per round and per answer, from when Aria finishes the question.
+  - Quiz and coding focus are shown for information only; looking at the keyboard is normal.
+- **Report:** a "Communication coaching" section (`CommunicationCoaching.jsx`). There is no emotion or
+  personality wording; a test checks this.
+- **Consent:** the text now says spoken interview answers are transcribed and the audio deleted.
+  `CONSENT_VERSION` is `2026-12-13.2`.
+- **Tests:** 6 backend tests (`test_coaching.py`). TC-P19 covers the report section.
+
+### P3 as built
+
+- **Phone:**
+  - `vision.detectPhone` returns the score and the phone's box, mapped from the half-frame back to the
+    whole frame.
+  - The warning shows the camera snapshot with the phone boxed in red.
+  - A detection scoring 0.6 or more warns at once (the benchmark's highest phone-free score was 0.19).
+    Otherwise the vote is 2 of 3 seconds (was 3 of 5).
+- **Another person:** the vote is now 2 of 3. Face not visible stays 3 of 5, so glancing at the keyboard
+  doesn't trigger it.
+- **Warnings, one style:** amber for the first, red for the second, a pulsing "final warning" for the
+  last before termination.
+  - Dots show warnings used, and a sound plays (`alertSound.js`, Web Audio, no files).
+  - The button is enabled after 2 s, so the warning is read rather than clicked away.
+  - Look-away and talking notices and the live eye/head banner use the same amber style, with a soft tone
+    and a running count.
+- **Glasses:** the face scan asks "Do you wear glasses?". If yes:
+  - it advises keeping them on;
+  - the eye limit goes from 0.2 to 0.28 (`EYE_LIMIT_GLASSES`);
+  - eye contact in the coaching report is marked lower confidence.
+- **Unchanged:** terminations stay strict (3 phone warnings, 3 other-person warnings, 5 face-not-visible,
+  tab/window/screen-share rules).
+- **Tests:** TC-P29 (evidence, fast path, read delay) and TC-P30 (glasses).
 
 The Skill Analyser is the candidate's **practice mode**: they train alone and are the only person who
 sees the report. The goal is an interview that feels like talking to a real interviewer, and a report

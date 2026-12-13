@@ -35,6 +35,19 @@ const REPORT = {
       quote: 'I built the placement portal backend with FastAPI.' },
     { id: 'teamwork', label: 'Teamwork and setbacks', level: 'none', status: 'Not enough evidence', score: null, quote: '' },
   ],
+  coaching: {
+    answers: 2, spoken_answers: 1,
+    top_tips: ['You said "um" 6 times. Try a short pause instead; silence sounds more confident than a filler.'],
+    cards: [
+      { id: 'pace', label: 'Speaking pace', value: 172, unit: 'words/min', target: '120-160', status: 'work_on', tip: 'Slow down a little.', note: '' },
+      { id: 'eye_contact', label: 'Eye contact while answering', value: 72, unit: '% facing the screen', target: 'over 60%', status: 'good', tip: '', note: '' },
+    ],
+    per_answer: [{ question: 'Tell me about a project.', answer: 'So, um, I I built the portal.', spoken: true, words: 7, seconds: 4, wpm: 105,
+      fillers: { um: 1 }, repeats: ['i i'] }],
+    progress: [{ label: 'Filler words per minute', before: 6.2, now: 3.1 }],
+    grammar: [{ said: 'I have did the API', better: 'I did the API', why: 'past tense' }],
+    summary: {},
+  },
   structured_insights: { readiness_level: 'Interview-ready', top_3_actions: ['Revise SQL and retake the quiz'], skill_focus: ['SQL'] },
   integrity: {
     score: 82, level: 'Medium', flagged_for_review: true, reasons: ['Looking away from the screen (1x)'],
@@ -123,6 +136,7 @@ async function installFakeDevices(page) {
       streams: [],
     };
     window.__proctorTest = ctl;
+    window.__hiremeMuteAlerts = true;
 
     const videoTrackStream = () => {
       const canvas = document.createElement('canvas');
@@ -544,6 +558,35 @@ test.describe('Skill Analysis Studio proctoring', () => {
     await expect(page.getByText('Let me come back to it: what are you studying')).toBeVisible();
   });
 
+  test('TC-P29 a phone warning shows the camera evidence, warns at once and must be read before closing', async ({ page }) => {
+    await openStudioToProctorGate(page);
+    await grantAllAndBegin(page);
+    const t0 = Date.now();
+    await page.evaluate(() => { window.__proctorTest.phoneInView = true; });
+    const alert = page.getByRole('alertdialog', { name: 'Mobile phone detected' });
+    await expect(alert).toBeVisible({ timeout: 4000 });
+    expect(Date.now() - t0).toBeLessThan(4000);                // a sure detection skips the vote
+    await expect(alert.getByTestId('alert-snapshot')).toBeVisible();
+    await expect(alert.getByTestId('warning-dots').locator('span')).toHaveCount(3);
+    const button = alert.getByRole('button', { name: /I have put my phone away/i });
+    await expect(button).toBeDisabled();
+    await expect(button).toBeEnabled({ timeout: 3000 });
+    await page.evaluate(() => { window.__proctorTest.phoneInView = false; });
+    await button.click();
+    await expect(alert).toHaveCount(0);
+  });
+
+  test('TC-P30 the face scan asks about glasses and gives advice', async ({ page }) => {
+    await openStudioToProctorGate(page);
+    await page.getByRole('button', { name: /Allow camera & mic/i }).click();
+    const choice = page.getByTestId('glasses-choice');
+    await expect(choice).toContainText('Do you wear glasses?');
+    await choice.getByRole('button', { name: /Yes, I wear glasses/i }).click();
+    await expect(page.getByTestId('glasses-advice')).toContainText('Keep them on for the whole test');
+    await choice.getByRole('button', { name: /^No$/ }).click();
+    await expect(page.getByTestId('glasses-advice')).toHaveCount(0);
+  });
+
   test('TC-P18 the real face model runs in the browser and notices an empty camera', async ({ page }) => {
     // MediaPipe's routine start-up logs must not show up as console errors.
     const noisy = [];
@@ -586,6 +629,17 @@ test.describe('Skill Analysis Studio proctoring', () => {
     await expect(page.getByTestId('coverage-background')).toContainText('I built the placement portal backend');
     await expect(page.getByTestId('coverage-teamwork')).toContainText('Not enough evidence');
     await expect(page.getByTestId('ai-disclaimer-report')).toContainText('never emotion or personality');
+    const coaching = page.getByTestId('communication-coaching');
+    await expect(coaching).toContainText('Communication coaching');
+    await expect(coaching).toContainText('recordings were deleted after transcription');
+    await expect(page.getByTestId('coaching-pace')).toContainText('Work on this');
+    await expect(page.getByTestId('coaching-eye_contact')).toContainText('On target');
+    await expect(page.getByTestId('coaching-tips')).toContainText('"um" 6 times');
+    await expect(page.getByTestId('coaching-progress')).toContainText('6.2 → 3.1');
+    await expect(page.getByTestId('coaching-grammar')).toContainText('I did the API');
+    await page.getByTestId('coaching-answers').getByRole('button').first().click();
+    await expect(page.getByTestId('marked-filler')).toHaveText('um,');
+    await expect(page.getByTestId('marked-repeat')).toHaveText('I');
     const usage = page.getByTestId('ai-usage');
     await expect(usage).toContainText('AI used in this test: 6 AI calls · 2.3k tokens · 6 of 6 quiz questions reused');
     await expect(usage).toContainText('Before the agents, the same test used 12 calls and 4,025 tokens.');
