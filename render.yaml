@@ -6,7 +6,7 @@ services:
     name: hireme-api
     runtime: python
     rootDir: backend
-    plan: starter
+    plan: free # free: sleeps after 15 min idle; starter ($7/mo) stays awake
     buildCommand: pip install -r requirements.txt
     startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT --timeout-keep-alive 75
     healthCheckPath: /health
