@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { clearSession } from './helpers/auth.js';
+import { clearSession, signInWith } from './helpers/auth.js';
 
 /**
  * J1–J5 in the browser:
@@ -32,12 +32,7 @@ test.setTimeout(120_000);
 async function signIn(page, user) {
   await page.goto('/');
   await clearSession(page);
-  await page.goto(`/auth?role=${user.role}`);
-  await page.getByTestId(`sign-in-role-${user.role}`).click();
-  await page.locator('#email').fill(user.email);
-  await page.locator('#password').fill(user.password);
-  await page.getByRole('button', { name: /^Sign in$/i }).click();
-  await page.waitForURL(`**${user.dashboard}**`, { timeout: 20_000 });
+  await signInWith(page, user);
 }
 
 async function openTab(page, label) {
@@ -184,6 +179,29 @@ test('C05 company pages fit phones and tablets', async ({ page }) => {
   }
 });
 
+test('C05b Jobs Posted page: edit, close and re-open a posting', async ({ page }) => {
+  await signIn(page, USERS.company);
+  await openTab(page, 'Jobs Posted');
+  const card = page.locator('div.rounded-3xl').filter({ hasText: TITLE }).filter({ has: page.getByTestId('posted-job-actions') }).first();
+  await expect(card).toBeVisible({ timeout: 15_000 });
+  await card.getByRole('button', { name: /^Close$/ }).click();
+  await expect(page.getByRole('status')).toContainText(/closed/, { timeout: 15_000 });
+  await expect(card.getByRole('button', { name: /Re-open/ })).toBeVisible();
+  let mine = await api(page, 'GET', '/api/v1/opportunities/my-postings');
+  expect((mine.json.opportunities || []).find((j) => j.title === TITLE)?.status).toBe('Closed');
+  await card.getByRole('button', { name: /Re-open/ }).click();
+  await expect(card.getByRole('button', { name: /^Close$/ })).toBeVisible({ timeout: 15_000 });
+
+  await card.getByRole('button', { name: `Edit ${TITLE}` }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toBeVisible();
+  await dialog.getByPlaceholder('e.g. Dec 31, 2026').fill('Mar 31, 2027');
+  await dialog.getByRole('button', { name: /Save changes/i }).click();
+  await expect(dialog).toHaveCount(0, { timeout: 15_000 });
+  mine = await api(page, 'GET', '/api/v1/opportunities/my-postings');
+  expect((mine.json.opportunities || []).find((j) => j.title === TITLE)?.deadline).toBe('Mar 31, 2027');
+});
+
 test('C06 company deletes the posting; applicants are told and it disappears for students', async ({ page }) => {
   await signIn(page, USERS.company);
   await openTab(page, 'Opportunity Management');
@@ -195,6 +213,8 @@ test('C06 company deletes the posting; applicants are told and it disappears for
   await expect(page.getByTestId('posting-card').filter({ hasText: TITLE })).toHaveCount(0);
 
   await signIn(page, USERS.student);
+  // The header bell counts the unread notice.
+  await expect(page.getByTestId('student-notifications-bell').locator('span')).toHaveText(/\d+/, { timeout: 15_000 });
   await page.goto('/student/jobs');
   await page.waitForTimeout(1500);
   await expect(page.getByText(TITLE)).toHaveCount(0);

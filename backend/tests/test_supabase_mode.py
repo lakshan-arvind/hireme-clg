@@ -46,6 +46,13 @@ class FakeSupabase:
     """Just enough PostgREST / GoTrue / Storage behaviour for the backend."""
 
     UUID_COLUMNS = {"id", "user_id", "student_id", "company_id", "opportunity_id"}
+    # CHECK constraints from supabase/migrations: a value outside these is rejected like Postgres would.
+    CHECKS = {("jobs", "status"): {"Active", "Closed", "Draft"}}
+
+    def _check(self, table, row):
+        for (t, column), allowed in self.CHECKS.items():
+            if t == table and column in row and row[column] not in allowed:
+                raise SupabaseError(f'new row for relation "{table}" violates check constraint', 400)
 
     def __init__(self):
         self.tables: dict[str, dict[str, dict]] = {}
@@ -117,6 +124,7 @@ class FakeSupabase:
             for column in self.UUID_COLUMNS & set(row):
                 if row[column] is not None:
                     uuid.UUID(str(row[column]))
+            self._check(table, row)
             existing = self._rows(table).get(row["id"])
             if existing and not upsert:
                 raise SupabaseError("duplicate key", 409)
@@ -134,6 +142,7 @@ class FakeSupabase:
         out = []
         for row in self._rows(table).values():
             if self._match(row, filters):
+                self._check(table, values)
                 row.update(copy.deepcopy(values))
                 out.append(copy.deepcopy(row))
         return out
@@ -154,6 +163,14 @@ class FakeSupabase:
             "id": user["id"], "email": email, "name": metadata.get("name", ""),
             "role": metadata.get("role", "student"), "data": {},
         }])
+        return user
+
+    async def admin_update_user(self, user_id, attributes):
+        user = self.auth_users[user_id]
+        if "password" in attributes:
+            user["password"] = attributes["password"]
+        if "user_metadata" in attributes:
+            user["user_metadata"] = attributes["user_metadata"]
         return user
 
     async def admin_delete_user(self, user_id):
@@ -208,6 +225,7 @@ def fake(monkeypatch):
         "app.services.auth_service.supabase",
         "app.services.resume_storage.supabase",
         "app.db.supabase_client.supabase",
+        "app.services.account_flow.supabase",
     ):
         monkeypatch.setattr(target, fake)
     monkeypatch.setattr(settings, "SUPABASE_URL", "https://fake.supabase.co")
@@ -278,7 +296,7 @@ def test_register_login_refresh_and_profile_update(client, fake):
 def test_recruitment_flow_on_tables(client, fake):
     company = _login(client, "company@hireme.ai", "company123", "company")
     student = _login(client, "student@hireme.ai", "student123", "student")
-    other = _login(client, "laks@gmail.com", "laks@2006", "student")
+    other = _login(client, "student2@hireme.ai", "student456", "student")
 
     job = client.post("/api/v1/opportunities/jobs", headers=company, json={
         "title": "Backend Engineer", "description": "FastAPI services",
@@ -332,11 +350,23 @@ def test_recruitment_flow_on_tables(client, fake):
     mine = client.get("/api/v1/applications/my", headers=student).json()["applications"]
     assert mine[0]["status"] == "Interview"
 
+    edited = client.patch(f"/api/v1/opportunities/jobs/{job_id}", headers=company, json={
+        "jd": {"job_title": "Backend Engineer", "technical_requirements": {"backend_development": ["FastAPI", "Django"]}},
+        "hiring_need": "Owns our APIs", "deadline": "Jan 31, 2027", "work_mode": "Remote"})
+    assert edited.status_code == 200, edited.text
+    assert edited.json()["notified"] == 1 and edited.json()["job"]["hiring_need"] == "Owns our APIs"
+    assert fake.tables["jobs"][job_id]["data"]["deadline"] == "Jan 31, 2027"
     closed = client.patch(f"/api/v1/opportunities/jobs/{job_id}", headers=company, json={"status": "Closed"})
     assert closed.status_code == 200
     assert fake.tables["jobs"][job_id]["status"] == "Closed"
     removed = client.delete(f"/api/v1/opportunities/jobs/{job_id}", headers=company)
-    assert removed.status_code == 200 and fake.tables["jobs"][job_id]["status"] == "Deleted"  # history kept
+    row = fake.tables["jobs"][job_id]
+    # The jobs table only allows Active/Closed/Draft: a removed posting is Closed and flagged, history kept.
+    assert removed.status_code == 200 and row["status"] == "Closed" and row["data"]["deleted"] is True
+    assert client.get(f"/api/v1/opportunities/jobs/{job_id}", headers=company).status_code == 404
+    mine = client.get("/api/v1/opportunities/my-postings", headers=company).json()["opportunities"]
+    assert job_id not in {j["id"] for j in mine}
+    assert all(r["status"] in {"Active", "Closed", "Draft"} for r in fake.tables["jobs"].values())
 
 
 def test_profile_resume_uses_private_storage(client, fake):
@@ -355,3 +385,24 @@ def test_profile_resume_uses_private_storage(client, fake):
     fetched = client.get("/api/v1/students/resume", headers=student).json()
     assert fetched["has_resume"] and fetched["file"]["id"] == row["id"]
     assert client.post("/api/v1/students/resume/reanalyze", headers=student).status_code == 200
+
+
+def test_email_code_signup_and_password_reset_with_supabase_auth(fake, client):
+    """New address: a code verifies the email, then a Supabase Auth user is created. Reset sets a new password."""
+    email = "new.person@example.com"
+    assert client.post("/api/v1/auth/check-email", json={"email": email}).json() == {"exists": False, "role": None}
+    sent = client.post("/api/v1/auth/send-code", json={"email": email, "purpose": "signup", "role": "company"}).json()
+    ok = client.post("/api/v1/auth/verify-code", json={"challenge": sent["challenge"], "code": sent["dev_code"]})
+    assert ok.status_code == 200, ok.text
+    done = client.post("/api/v1/auth/complete-signup", json={
+        "token": ok.json()["token"], "name": "Priya Nair", "password": "strongpass1"})
+    assert done.status_code == 200, done.text
+    assert done.json()["role"] == "company" and done.json()["user"]["name"] == "Priya Nair"
+    assert any(u["email"] == email for u in fake.auth_users.values())
+    assert client.post("/api/v1/auth/check-email", json={"email": email}).json() == {"exists": True, "role": "company"}
+
+    reset = client.post("/api/v1/auth/send-code", json={"email": email, "purpose": "reset"}).json()
+    token = client.post("/api/v1/auth/verify-code", json={"challenge": reset["challenge"], "code": reset["dev_code"]}).json()["token"]
+    assert client.post("/api/v1/auth/reset-password", json={"token": token, "password": "brandnew99"}).status_code == 200
+    login = lambda pw: client.post("/api/v1/auth/login", json={"email": email, "password": pw, "role": "company"})
+    assert login("strongpass1").status_code == 401 and login("brandnew99").status_code == 200

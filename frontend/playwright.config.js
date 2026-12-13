@@ -31,7 +31,8 @@ export default defineConfig({
     ? undefined
     : [
         {
-          command: 'python -m uvicorn main:app --host 127.0.0.1 --port 8000 --timeout-keep-alive 75',
+          // Throwaway local store with the test accounts (backend/tests/fixture_users.py).
+          command: 'python tests/e2e_server.py --port 8000',
           cwd: backendDir,
           url: 'http://127.0.0.1:8000/health',
           reuseExistingServer: !process.env.CI,

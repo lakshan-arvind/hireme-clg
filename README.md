@@ -78,14 +78,24 @@ Open http://127.0.0.1:3000. Or run both from the repo root: `npm start` (Windows
 
 Only `NEXT_PUBLIC_*` values reach the browser; the service-role key stays in `backend/.env`.
 
-## Demo accounts (development)
+## Accounts and sign-in
 
-Created on backend startup when `SEED_DEMO_USERS=True` and `ENVIRONMENT` is not production.
+There are no demo users. Sign-in is email-first, and every step happens on `/auth`:
 
-| Portal | Email | Password | Lands on |
-|--------|-------|----------|----------|
-| Student | `student@hireme.ai` | `student123` | `/student/dashboard` |
-| Company | `company@hireme.ai` | `company123` | `/dashboard/company` |
+1. Choose **Employee login** or **Employer login** and enter your email. To sign up, click **New Registration**.
+2. **Returning user:** enter your password. **Forgot password?** emails a 6-digit code. Enter it, then choose a new password.
+3. **New address:** a 6-digit code is emailed. Enter it, set your name and password, and you land on your dashboard.
+
+The backend generates and checks the codes, and sends them with the `SMTP_*` settings in `backend/.env`. This works the same in Supabase and local mode. Without SMTP in development, the code is logged and shown on the page. Production refuses to issue codes without SMTP and a real `SECRET_KEY`.
+
+Automated tests create their own accounts (`backend/tests/fixture_users.py`). The Playwright suite runs against `backend/tests/e2e_server.py`.
+
+## Deploying (Vercel + Render)
+
+- **API on Render:** use `render.yaml` (Blueprint) with root `backend`, start command `uvicorn main:app --host 0.0.0.0 --port $PORT` and health check `/health`.
+- **Frontend on Vercel:** root directory `frontend`.
+  - Set `HIREME_API_TARGET` to the Render URL. The `/api/v1` proxy is baked in at build time, so redeploy after changing it.
+  - Also set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`.
 
 ## Routes
 

@@ -1,15 +1,16 @@
-import React, { useState, useEffect } from 'react';
-import { AnimatePresence } from 'framer-motion';
-import AnimatedPage from '../ui/AnimatedPage';
+import React, { useState, useEffect, useCallback } from 'react';
+import AnimatedTabPanel from '../ui/AnimatedTabPanel';
 import BrandLogo from '../ui/BrandLogo';
 import ThemeToggle from '../ui/ThemeToggle';
 import SidebarNavItem from '../ui/SidebarNavItem';
 import { usePathname, useRouter } from 'next/navigation';
 import {
   LayoutDashboard, User, FileText, Brain, BarChart3, Briefcase, ClipboardList,
-  LogOut, Menu, X, ChevronDown, ChevronRight,
+  LogOut, Menu, X, ChevronDown, ChevronRight, Bell,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { getNotifications } from '../../services/notificationService';
+import CompanyNotifications from './company/CompanyNotifications';
 
 // ── Pages ────────────────────────────────────────────────────────
 import DashboardHome from './student/DashboardHome';
@@ -58,11 +59,20 @@ const PAGE_TITLES = {
   'skill-profile': 'Skill Profile',
   jobs: 'Jobs & Internships',
   applications: 'Track Applications',
+  notifications: 'Notifications',
 };
 
-function renderPage(currentPage, handleNav) {
+function renderPage(currentPage, handleNav, onUnreadChange) {
   const props = { setCurrentPage: handleNav };
   switch (currentPage) {
+    case 'notifications':
+      return (
+        <CompanyNotifications
+          onUnreadChange={onUnreadChange}
+          subtitle="Application updates, assessment results and changes to postings you applied to"
+          emptyText="No notifications yet. You'll hear here when a company updates your application."
+        />
+      );
     case 'profile':          return <MyProfile {...props} />;
     case 'resume':           return <Resume {...props} />;
     case 'skill-assessment': return <SkillAssessment {...props} />;
@@ -87,12 +97,30 @@ export default function StudentDashboard({ theme, onToggleTheme }) {
   const [currentPage, setCurrentPage] = useState('dashboard');
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const [unreadCount, setUnreadCount] = useState(0);
 
-  // Sync tab state with /student/* URL
+  // Unread count for the header bell, refreshed every 30s and when the window regains focus.
   useEffect(() => {
-    const segment = pathname.replace(/^\/student\/?/, '').split('/')[0] || 'dashboard';
-    const page = PATH_TO_PAGE[segment] || 'dashboard';
-    setCurrentPage(page);
+    const load = () => getNotifications()
+      .then((data) => setUnreadCount((data.notifications || []).filter((n) => n.unread).length))
+      .catch(() => {});
+    load();
+    const timer = window.setInterval(() => { if (document.visibilityState === 'visible') load(); }, 30000);
+    window.addEventListener('focus', load);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('focus', load);
+    };
+  }, []);
+  const onUnreadChange = useCallback((n) => setUnreadCount(n), []);
+
+  // Sync tab state with /student/* URL (links, reloads, and Back / Forward between in-place switches).
+  useEffect(() => {
+    const pageFromPath = (path) => PATH_TO_PAGE[path.replace(/^\/student\/?/, '').split('/')[0] || 'dashboard'] || 'dashboard';
+    setCurrentPage(pageFromPath(pathname));
+    const onPop = () => setCurrentPage(pageFromPath(window.location.pathname));
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
   }, [pathname]);
 
   useEffect(() => {
@@ -106,11 +134,15 @@ export default function StudentDashboard({ theme, onToggleTheme }) {
     router.replace('/auth');
   };
 
+  // Switch pages in place (as the employer portal does) so the shell stays mounted and the page
+  // cross-fades; the URL still changes and Back/Forward work (Next.js syncs usePathname with pushState).
   const handleNav = (id) => {
     const path = PAGE_TO_PATH[id] || 'dashboard';
-    router.push(`/student/${path}`);
+    setCurrentPage(PATH_TO_PAGE[path] || 'dashboard');
+    if (window.location.pathname !== `/student/${path}`) window.history.pushState(null, '', `/student/${path}`);
     setSidebarOpen(false);
     setUserMenuOpen(false);
+    document.querySelector('[data-student-main]')?.scrollTo({ top: 0 });
   };
 
   return (
@@ -218,6 +250,25 @@ export default function StudentDashboard({ theme, onToggleTheme }) {
           </div>
 
           <div className="flex items-center gap-2">
+            {/* Notifications */}
+            <button
+              type="button"
+              onClick={() => handleNav('notifications')}
+              aria-label={unreadCount > 0 ? `Notifications (${unreadCount} unread)` : 'Notifications'}
+              title="Notifications"
+              data-testid="student-notifications-bell"
+              className={`relative p-2 rounded-xl border transition-all ${currentPage === 'notifications'
+                ? 'border-blue-500 bg-blue-500/10 text-blue-600'
+                : 'border-slate-200 dark:border-white/10 text-subtext hover:text-heading hover:bg-slate-100 dark:hover:bg-white/5'}`}
+            >
+              <Bell className="w-4 h-4" />
+              {unreadCount > 0 && (
+                <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-bold flex items-center justify-center">
+                  {unreadCount > 99 ? '99+' : unreadCount}
+                </span>
+              )}
+            </button>
+
             {/* Theme */}
             {onToggleTheme && (
               <ThemeToggle theme={theme} onToggle={onToggleTheme} className="!p-2" />
@@ -260,13 +311,11 @@ export default function StudentDashboard({ theme, onToggleTheme }) {
         </header>
 
         {/* Page Content */}
-        <main className="flex-1 overflow-y-auto bg-slate-50 dark:bg-[#080C16]">
-          <div className="p-4 sm:p-6 max-w-[1600px] mx-auto w-full">
-            <AnimatePresence mode="wait">
-              <AnimatedPage key={currentPage}>
-                {renderPage(currentPage, handleNav)}
-              </AnimatedPage>
-            </AnimatePresence>
+        <main data-student-main className="flex-1 overflow-y-auto bg-slate-50 dark:bg-[#080C16]">
+          <div className="p-4 sm:p-6 lg:p-8 max-w-[1600px] mx-auto w-full">
+            <AnimatedTabPanel activeKey={currentPage}>
+              {renderPage(currentPage, handleNav, onUnreadChange)}
+            </AnimatedTabPanel>
           </div>
         </main>
       </div>

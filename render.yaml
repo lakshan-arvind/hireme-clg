@@ -1,0 +1,44 @@
+# Render Blueprint for the HireMe API (FastAPI). Render > New > Blueprint > pick this repo.
+# The frontend is deployed on Vercel (root directory: frontend), see README "Deploying".
+# Secrets are marked sync: false: Render asks for their values when the Blueprint is created.
+services:
+  - type: web
+    name: hireme-api
+    runtime: python
+    rootDir: backend
+    plan: starter
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT --timeout-keep-alive 75
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.10
+      - key: ENVIRONMENT
+        value: production
+      - key: SECRET_KEY
+        generateValue: true
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_ANON_KEY
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: SUPABASE_RESUME_BUCKET
+        value: resumes
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false # your Vercel URL, e.g. https://hireme.vercel.app
+      - key: SMTP_HOST
+        sync: false # e.g. smtp.gmail.com
+      - key: SMTP_PORT
+        value: "587"
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASSWORD
+        sync: false
+      - key: SMTP_FROM
+        sync: false
+      # Smaller speech model so the API fits in a 512 MB instance; use base.en with 1 GB+.
+      - key: WHISPER_MODEL
+        value: tiny.en

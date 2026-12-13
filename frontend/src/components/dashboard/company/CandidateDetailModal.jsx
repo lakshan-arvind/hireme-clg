@@ -6,7 +6,6 @@ import {
 import InterviewTranscript from '../../interview/InterviewTranscript';
 import CandidateEvidence from './CandidateEvidence';
 import { downloadCandidateReportPdf, downloadApplicationResume } from '../../../services/applicationService';
-import { isMockMode } from '../../../services/apiClient';
 
 export default function CandidateDetailModal({ candidate, onClose, onUpdateStage }) {
   const [busy, setBusy] = useState('');
@@ -15,7 +14,7 @@ export default function CandidateDetailModal({ candidate, onClose, onUpdateStage
   if (!candidate) return null;
 
   const appId = candidate.application_id || candidate.id;
-  const canDownload = !isMockMode() && Boolean(candidate.application_id);
+  const canDownload = Boolean(candidate.application_id);
   const perf = candidate.performance_report || {};
   const termination = candidate.termination || perf.termination || null;
   // Photos with what was violated; older records only have the termination snapshots (objects or strings).

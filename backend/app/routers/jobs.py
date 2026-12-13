@@ -45,6 +45,12 @@ class JobUpdate(BaseModel):
 JOB_STATUSES = {"Active", "Closed", "Draft"}
 
 
+def is_deleted(doc: Optional[dict]) -> bool:
+    """A posting removed by its company. The database only allows Active/Closed/Draft as a status, so a
+    removed posting is Closed with a ``deleted`` flag (older local records may say status "Deleted")."""
+    return bool(doc) and (bool(doc.get("deleted")) or doc.get("status") == "Deleted")
+
+
 class JobPost(BaseModel):
     title: str
     description: str
@@ -218,7 +224,7 @@ async def list_jobs(
 async def get_job(job_id: str, user=Depends(get_optional_user)):
     db = await get_database()
     doc = await db.jobs.find_one({"_id": job_id})
-    if not doc or (doc.get("status") != "Active" and not (user and user.get("id") == doc.get("company_id"))):
+    if not doc or is_deleted(doc) or (doc.get("status") != "Active" and not (user and user.get("id") == doc.get("company_id"))):
         raise HTTPException(status_code=404, detail="Job not found")
     job = _serialize_job(doc)
     _attach_match(job, _student_skills(user))
@@ -317,7 +323,7 @@ async def my_postings(user=Depends(require_roles("company"))):
     cursor = db.jobs.find({"company_id": user["id"]}).sort("created_at", -1)
     items = []
     async for doc in cursor:
-        if doc.get("status") == "Deleted":
+        if is_deleted(doc):
             continue
         job = _serialize_job(doc)
         c = counts.get(job["id"], {"applicants": 0, "shortlisted": 0})
@@ -337,7 +343,7 @@ async def delete_job(job_id: str, user=Depends(require_roles("company"))):
     if await db.applications.count_documents({"opportunity_id": job_id}):
         # Applicants keep their history and reports: the posting is removed from every list instead.
         now = datetime.now(timezone.utc).isoformat()
-        await db.jobs.update_one({"_id": job_id}, {"$set": {"status": "Deleted", "deleted_at": now, "updated_at": now}})
+        await db.jobs.update_one({"_id": job_id}, {"$set": {"status": "Closed", "deleted": True, "deleted_at": now, "updated_at": now}})
         notified = await _notify_applicants(
             db, job_id, "Job posting removed",
             f"{job.get('company_name', 'The company')} removed the posting for {job.get('title', 'a role')}. "
@@ -357,7 +363,7 @@ async def update_job(job_id: str, body: JobUpdate, user=Depends(require_roles("c
     doc = await db.jobs.find_one({"_id": job_id, "company_id": user["id"]})
     if not doc:
         raise HTTPException(status_code=404, detail="Job not found or not authorized")
-    if doc.get("status") == "Deleted":
+    if is_deleted(doc):
         raise HTTPException(status_code=404, detail="Job not found or not authorized")
     if body.jd:
         jd = jd_agent.clean(body.jd)

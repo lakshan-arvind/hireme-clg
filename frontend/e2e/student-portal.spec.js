@@ -13,7 +13,7 @@ const STUDENT_ROUTES = [
   { path: '/student/applications', title: 'Track Applications' },
 ];
 
-const REMOVED_PAGES = ['search', 'notifications', 'activity', 'portfolio', 'documents', 'skill-gaps', 'career-engine', 'learning', 'internships', 'mentorship', 'ai-interview'];
+const REMOVED_PAGES = ['search', 'activity', 'portfolio', 'documents', 'skill-gaps', 'career-engine', 'learning', 'internships', 'mentorship', 'ai-interview'];
 
 test.describe('Student Portal', () => {
   test.beforeEach(async ({ page }) => {
@@ -38,6 +38,20 @@ test.describe('Student Portal', () => {
       await expect(nav.getByRole('button', { name: route.title, exact: true })).toBeVisible();
     }
     await expect(nav.getByRole('button')).toHaveCount(STUDENT_ROUTES.length);
+  });
+
+  test('header bell opens notifications in place, with the URL kept in step', async ({ page }) => {
+    await page.goto('/student/dashboard');
+    const bell = page.getByTestId('student-notifications-bell');
+    await expect(bell).toBeVisible();
+    await bell.click();
+    await expect(page).toHaveURL(/\/student\/notifications$/);
+    await expect(page.getByRole('heading', { name: 'Notifications', exact: true }).first()).toBeVisible();
+    await page.locator('aside nav').getByRole('button', { name: 'Resume', exact: true }).click();
+    await expect(page).toHaveURL(/\/student\/resume$/);
+    await page.goBack();
+    await expect(page).toHaveURL(/\/student\/notifications$/);
+    await expect(page.getByRole('heading', { name: 'Notifications', exact: true }).first()).toBeVisible();
   });
 
   test('removed pages fall back to the dashboard', async ({ page }) => {

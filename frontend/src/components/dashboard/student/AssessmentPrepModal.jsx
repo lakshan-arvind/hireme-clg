@@ -4,13 +4,11 @@ import {
   FileText, ShieldCheck, Edit3, Play
 } from 'lucide-react';
 import { useAuth } from '../../../context/AuthContext';
-import { parseResumeDocument } from '../../../utils/aiResumeParser';
 import {
   startApplication,
   uploadApplicationResume,
   analyzeApplication,
 } from '../../../services/applicationService';
-import { isMockMode } from '../../../services/apiClient';
 import JobAssessmentWizard from './JobAssessmentWizard';
 import JobMatchReview from './JobMatchReview';
 import AnimatedModalShell from '../../ui/AnimatedModalShell';
@@ -82,7 +80,7 @@ export default function AssessmentPrepModal({ opportunity, onClose, onApplicatio
     setApiError(null);
     setParsingStepText('Extracting layout & structural sections from document...');
 
-    if (!isMockMode() && opportunity?.id) {
+    if (opportunity?.id) {
       try {
         // Reuse the draft from an earlier attempt so retries don't pile up applications.
         let appId = applicationId;
@@ -113,19 +111,8 @@ export default function AssessmentPrepModal({ opportunity, onClose, onApplicatio
       return;
     }
 
-    setTimeout(() => setParsingStepText('Identifying technical stack & verified achievements...'), 900);
-    setTimeout(() => {
-      setParsingStepText(`Mapping candidate competencies against ${opportunity?.company || 'Job'} requirements...`);
-    }, 1700);
-    setTimeout(() => {
-      const result = parseResumeDocument(
-        selectedFile ? selectedFile.name : 'resume.pdf',
-        selectedFile ? `${(selectedFile.size / (1024 * 1024)).toFixed(1)} MB` : '1.4 MB',
-        opportunity
-      );
-      setParsedData(result);
-      setStep(4);
-    }, 2500);
+    setUploadError('This opportunity is no longer available.');
+    setStep(2);
   };
 
   const handleAddMissingSkill = (skill) => {
@@ -563,16 +550,10 @@ export default function AssessmentPrepModal({ opportunity, onClose, onApplicatio
             <div className="pt-4 flex justify-center gap-3">
               <button
                 onClick={() => {
-                  if (applicationId) {
-                    setShowAssessment(true);
-                  } else if (!isMockMode()) {
-                    setApiError('Complete resume upload first');
-                  } else {
-                    setApplicationId('demo');
-                    setShowAssessment(true);
-                  }
+                  if (applicationId) setShowAssessment(true);
+                  else setApiError('Complete resume upload first');
                 }}
-                disabled={!applicationId && !isMockMode()}
+                disabled={!applicationId}
                 className="px-8 py-3 rounded-2xl bg-gradient-to-r from-blue-600 to-cyan-500 hover:from-blue-500 hover:to-cyan-400 text-white font-black text-xs transition-all shadow-xl shadow-blue-500/25 flex items-center gap-2 disabled:opacity-50"
               >
                 <Play className="w-4 h-4 fill-current" /> Start AI Assessment (MCQ + Coding + Interview)

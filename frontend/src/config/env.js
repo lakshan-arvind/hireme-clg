@@ -9,8 +9,6 @@ export const config = {
   appVersion: process.env.NEXT_PUBLIC_APP_VERSION || '2.0.0',
   // Default: same-origin /api/v1, forwarded to FastAPI by next.config.mjs rewrites.
   apiBaseUrl: process.env.NEXT_PUBLIC_API_BASE_URL || '/api/v1',
-  // Live API by default. Set NEXT_PUBLIC_ENABLE_MOCK_DATA=true for an offline demo with seeded data.
-  enableMockData: process.env.NEXT_PUBLIC_ENABLE_MOCK_DATA === 'true',
   aiModel: process.env.NEXT_PUBLIC_AI_MODEL || 'HireMe-AI-v1',
   maxResumeSizeMb: Number(process.env.NEXT_PUBLIC_MAX_RESUME_SIZE_MB) || 10,
   supportedFileTypes: (process.env.NEXT_PUBLIC_SUPPORTED_FILE_TYPES || 'pdf,doc,docx').split(','),

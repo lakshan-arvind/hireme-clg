@@ -138,7 +138,7 @@ class TestResumeAPI:
 
     def test_resumes_are_private_per_user(self, client):
         owner = _student_headers(client)
-        other = _student_headers(client, "laks@gmail.com", "laks@2006")
+        other = _student_headers(client, "student2@hireme.ai", "student456")
         client.post(
             "/api/v1/students/resume/upload",
             headers=owner,

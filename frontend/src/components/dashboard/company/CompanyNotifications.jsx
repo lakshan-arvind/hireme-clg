@@ -2,8 +2,15 @@ import React, { useState, useEffect } from 'react';
 import { Bell, CheckCircle2, Clock } from 'lucide-react';
 import { getNotifications, markNotificationRead, markAllNotificationsRead } from '../../../services/notificationService';
 
-/** The company's notifications from the API (new applicants, AI assessment results, …). */
-export default function CompanyNotifications({ onUnreadChange }) {
+/**
+ * Notifications from the API. Used by both portals: the company (new applicants, AI results) and
+ * students (application updates, posting changes, interview invites).
+ */
+export default function CompanyNotifications({
+  onUnreadChange,
+  subtitle = 'Eligible candidates, AI assessment reports, and application updates',
+  emptyText = "No notifications yet. You'll be notified when eligible candidates apply.",
+}) {
   const [notifications, setNotifications] = useState([]);
   const [filter, setFilter] = useState('All');
   const [loading, setLoading] = useState(true);
@@ -63,14 +70,14 @@ export default function CompanyNotifications({ onUnreadChange }) {
   }
 
   return (
-    <div className="space-y-8 animate-fadeIn max-w-4xl mx-auto">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
+    <div className="space-y-6 sm:space-y-8 max-w-4xl mx-auto">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 sm:p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
         <div>
-          <h1 className="text-2xl font-black text-slate-900 dark:text-white flex items-center gap-2">
+          <h1 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white flex items-center gap-2">
             <Bell className="w-7 h-7 text-blue-500" /> Notifications
           </h1>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-            Eligible candidates, AI assessment reports, and application updates
+            {subtitle}
           </p>
         </div>
 
@@ -102,7 +109,7 @@ export default function CompanyNotifications({ onUnreadChange }) {
 
       <div className="space-y-3">
         {filtered.length === 0 ? (
-          <p className="text-center text-sm text-slate-500 py-10">No notifications yet. You'll be notified when eligible candidates apply.</p>
+          <p className="text-center text-sm text-slate-500 py-10">{emptyText}</p>
         ) : filtered.map((note) => (
           <div
             key={note.id}

@@ -1025,7 +1025,7 @@ async def company_insights(user=Depends(require_roles("company"))):
             by_job.setdefault(str(a.get("opportunity_id", "")), []).append(a)
     out = []
     async for job in db.jobs.find({"company_id": user["id"]}):
-        if job.get("status") == "Deleted":
+        if job.get("deleted") or job.get("status") == "Deleted":
             continue
         out.append(job_pipeline.job_insights(job, by_job.get(str(job["_id"]), []), settings.ELIGIBILITY_THRESHOLD))
     totals = {s: sum(i["counts"][s] for i in out) for s in job_pipeline.STAGES}

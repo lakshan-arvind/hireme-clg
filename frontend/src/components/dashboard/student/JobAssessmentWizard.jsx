@@ -5,7 +5,6 @@ import {
 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { useAuth } from '../../../context/AuthContext';
-import { isMockMode } from '../../../services/apiClient';
 import {
   generateAssessment,
   submitAssessmentMcq,
@@ -15,8 +14,6 @@ import {
   finalizeApplication,
   terminateAssessment,
 } from '../../../services/applicationService';
-import { mockGenerateJobAssessment, mockEvaluateJobAssessment } from '../../../services/jobAssessmentMock';
-import { nextInterviewTurn } from '../../../utils/aiInterviewEngine';
 import useInterviewerVoice from '../../interview/useInterviewerVoice';
 import useAnswerRecorder from '../../interview/useAnswerRecorder';
 import {
@@ -52,7 +49,6 @@ export default function JobAssessmentWizard({
   onNavigatePage,
 }) {
   const { user } = useAuth();
-  const isDemo = applicationId === 'demo' || isMockMode();
 
   const [step, setStep] = useState('loading');
   const [assessment, setAssessment] = useState(null);
@@ -61,7 +57,6 @@ export default function JobAssessmentWizard({
   const [interview, setInterview] = useState(null);
   const [interviewHistory, setInterviewHistory] = useState([]);
   // Demo mode has no backend, so Aria runs from the offline copy of the interviewer.
-  const demoTranscriptRef = useRef([]);
   const [answerDraft, setAnswerDraft] = useState('');
   const [report, setReport] = useState(null);
   const [error, setError] = useState(null);
@@ -74,7 +69,7 @@ export default function JobAssessmentWizard({
   const proctor = useProctoring({
     round: step,
     context: 'job',
-    assessmentId: isDemo ? null : applicationId,
+    assessmentId: applicationId,
   });
   const voice = useInterviewerVoice({ onTranscript: setAnswerDraft });
   const { speak } = voice;
@@ -101,7 +96,7 @@ export default function JobAssessmentWizard({
     setError(null);
     (async () => {
       try {
-        const data = isDemo ? mockGenerateJobAssessment(opportunity) : await generateAssessment(applicationId);
+        const data = await generateAssessment(applicationId);
         if (cancelled) return;
         setAssessment(data);
         const starters = {};
@@ -117,7 +112,7 @@ export default function JobAssessmentWizard({
       }
     })();
     return () => { cancelled = true; };
-  }, [applicationId, opportunity, isDemo, loadAttempt]);
+  }, [applicationId, opportunity, loadAttempt]);
 
   // Proctoring ended the test early: store the reason + evidence and build the report.
   const terminated = proctor.terminated;
@@ -129,18 +124,6 @@ export default function JobAssessmentWizard({
     if (!terminated) return;
     window.speechSynthesis?.cancel();
     const stepLabel = { mcq: 'technical quiz', coding: 'coding', interview: 'AI interview' }[stepRef.current] || stepRef.current;
-    if (isDemo) {
-      const partial = mockEvaluateJobAssessment(assessment || {}, { ...answersRef.current, interview: {} }, opportunity);
-      setTerminationReport({
-        ...partial,
-        eligible: false,
-        terminated: true,
-        termination: { ...terminated, step: stepLabel },
-        improvements: ['Finish the assessment in one sitting while following the proctoring rules.', ...(partial.improvements || [])],
-      });
-      setTerminationSync('saved');
-      return;
-    }
     setTerminationSync('saving');
     terminateAssessment(applicationId, {
       reason: terminated.reason,
@@ -173,7 +156,7 @@ export default function JobAssessmentWizard({
   const completeWithReport = (result) => {
     setReport(result);
     saveReportToLocalProfile(user?.id, result);
-    if (user?.id && !isDemo) fetchSkillDashboard(user.id).catch(() => {});
+    if (user?.id) fetchSkillDashboard(user.id).catch(() => {});
     proctor.finish();
     setStep('report');
   };
@@ -182,7 +165,7 @@ export default function JobAssessmentWizard({
     setLoading(true);
     setError(null);
     try {
-      if (!isDemo) await submitAssessmentMcq(applicationId, mcqAnswers);
+      await submitAssessmentMcq(applicationId, mcqAnswers);
       setStep('coding');
     } catch (e) {
       setError(e.message);
@@ -195,13 +178,8 @@ export default function JobAssessmentWizard({
     setLoading(true);
     setError(null);
     try {
-      if (isDemo) {
-        demoTranscriptRef.current = [];
-        setInterview(nextInterviewTurn(demoTranscriptRef.current, '', demoInterviewer()));
-      } else {
-        const res = await submitAssessmentCoding(applicationId, codingAnswers);
-        setInterview(res.interview);
-      }
+      const res = await submitAssessmentCoding(applicationId, codingAnswers);
+      setInterview(res.interview);
       setInterviewHistory([]);
       setAnswerDraft('');
       setStep('interview');
@@ -210,31 +188,6 @@ export default function JobAssessmentWizard({
     } finally {
       setLoading(false);
     }
-  };
-
-  const demoInterviewer = () => ({
-    candidateName: user?.name || '',
-    role: opportunity?.title || 'Software Engineer',
-    company: opportunity?.company || '',
-    skills: assessment?.focus_skills || opportunity?.skills || [],
-  });
-
-  const sendDemoInterviewAnswer = (text) => {
-    const iv = nextInterviewTurn(demoTranscriptRef.current, text, demoInterviewer());
-    if (!iv.completed) {
-      setInterview(iv);
-      setAnswerDraft('');
-      return;
-    }
-    speak(iv.tts_text);
-    const interviewAnswers = {};
-    demoTranscriptRef.current.forEach((t, i) => { interviewAnswers[`iv_${i + 1}`] = t.answer; });
-    const qs = demoTranscriptRef.current.map((t, i) => ({ id: `iv_${i + 1}`, question: t.question }));
-    completeWithReport(mockEvaluateJobAssessment(
-      { ...assessment, interview: qs },
-      { mcq: mcqAnswers, coding: codingAnswers, interview: interviewAnswers },
-      opportunity,
-    ));
   };
 
   const sendInterviewAnswer = async () => {
@@ -247,10 +200,6 @@ export default function JobAssessmentWizard({
     setInterviewHistory((prev) => [...prev, {
       acknowledgement: interview?.acknowledgement, question: interview?.question, answer: text,
     }]);
-    if (isDemo) {
-      sendDemoInterviewAnswer(text);
-      return;
-    }
     setLoading(true);
     try {
       voice.stopListening?.();
@@ -290,7 +239,7 @@ export default function JobAssessmentWizard({
     setLoading(true);
     setError(null);
     try {
-      if (!isDemo) await finalizeApplication(applicationId);
+      await finalizeApplication(applicationId);
       setPhaseDone(true);
       onEligibleApply?.();
     } catch (err) {

@@ -22,8 +22,6 @@ class Settings(BaseSettings):
     SUPABASE_JWT_SECRET: str = ""
     SUPABASE_RESUME_BUCKET: str = "resumes"
     SUPABASE_TIMEOUT_S: float = 15.0
-    # Create the demo student/company accounts on startup (development only).
-    SEED_DEMO_USERS: bool = True
 
     # --- Local (offline) mode auth -------------------------------------------
     SECRET_KEY: str = "local-dev-only-secret-change-me"
@@ -53,6 +51,17 @@ class Settings(BaseSettings):
     WHISPER_COMPUTE_TYPE: str = "int8"
     MAX_ANSWER_AUDIO_MB: int = 15
     CORS_ORIGINS: str = "http://localhost:3000,http://127.0.0.1:3000"
+
+    # --- Account emails: one-time codes for sign-up and password reset ---------
+    # Sent over SMTP in both Supabase and local mode (e.g. Gmail with an app password, Brevo,
+    # Resend, SendGrid). Without SMTP_HOST outside production the code is logged and shown on the page.
+    SMTP_HOST: str = ""
+    SMTP_PORT: int = 587  # 465 = implicit TLS; anything else uses STARTTLS when SMTP_STARTTLS is on
+    SMTP_USER: str = ""
+    SMTP_PASSWORD: str = ""
+    SMTP_FROM: str = ""
+    SMTP_STARTTLS: bool = True
+    EMAIL_CODE_EXPIRE_MINUTES: int = 10
 
     @property
     def supabase_enabled(self) -> bool:

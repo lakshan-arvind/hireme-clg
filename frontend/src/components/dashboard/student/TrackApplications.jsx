@@ -4,7 +4,6 @@ import {
   ChevronDown, Briefcase, Trophy,
 } from 'lucide-react';
 import { getMyApplications, downloadCandidateReportPdf } from '../../../services/applicationService';
-import { isMockMode } from '../../../services/apiClient';
 import JobAssessmentReportView from './JobAssessmentReportView';
 
 // The hiring path an application moves along (the employer sets the later stages).
@@ -64,14 +63,13 @@ const TONES = {
  */
 export default function TrackApplications({ setCurrentPage }) {
   const [apps, setApps] = useState([]);
-  const [loading, setLoading] = useState(!isMockMode());
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState('');
   const [viewing, setViewing] = useState(null);
   const [expanded, setExpanded] = useState('');
 
   const load = useCallback(async () => {
-    if (isMockMode()) return;
     setLoading(true);
     try {
       const res = await getMyApplications();
@@ -85,8 +83,6 @@ export default function TrackApplications({ setCurrentPage }) {
   }, []);
 
   useEffect(() => { load(); }, [load]);
-
-  if (isMockMode()) return null;
 
   const counts = {
     total: apps.length,

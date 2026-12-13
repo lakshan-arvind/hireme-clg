@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { clearSession } from './helpers/auth.js';
+import { clearSession, signInWith } from './helpers/auth.js';
 import { installFakeDevices, simulateTabSwitch, liveTrackCount, completeFaceScan } from './helpers/fakeDevices.js';
 
 /**
@@ -23,8 +23,8 @@ const RESUME = path.join(__dirname, 'fixtures', 'sample-resume.pdf');
 const SHOTS = path.join(__dirname, '..', 'test-results', 'workflow-screens');
 
 const USERS = {
-  company: { email: 'jeevan@gmail.com', password: 'jeevan@2006', role: 'company', dashboard: '/dashboard/company' },
-  laks: { email: 'laks@gmail.com', password: 'laks@2006', role: 'student', dashboard: '/student/dashboard' },
+  company: { email: 'company2@hireme.ai', password: 'company456', role: 'company', dashboard: '/dashboard/company' },
+  laks: { email: 'student2@hireme.ai', password: 'student456', role: 'student', dashboard: '/student/dashboard' },
   rahul: { email: 'student@hireme.ai', password: 'student123', role: 'student', dashboard: '/student/dashboard' },
 };
 
@@ -43,12 +43,7 @@ async function shot(page, name) {
 async function signIn(page, user) {
   await page.goto('/');
   await clearSession(page);
-  await page.goto(`/auth?role=${user.role}`);
-  await page.getByTestId(`sign-in-role-${user.role}`).click();
-  await page.locator('#email').fill(user.email);
-  await page.locator('#password').fill(user.password);
-  await page.getByRole('button', { name: /^Sign in$/i }).click();
-  await page.waitForURL(`**${user.dashboard}**`, { timeout: 20_000 });
+  await signInWith(page, user);
 }
 
 async function openCompanyTab(page, label) {
@@ -254,19 +249,19 @@ test.describe('Company → student → AI assessment → reports', () => {
     await openCompanyTab(page, 'Jobs Posted');
 
     // Full-time job: Laks applied and finished the assessment.
-    await page.getByRole('button', { name: new RegExp(JOB_TITLE) }).click();
+    await page.getByRole('button', { name: new RegExp(JOB_TITLE), expanded: false }).click();
     const applicants = page.locator('section').filter({ has: page.getByRole('heading', { name: /^Applicants/ }) });
     const shortlisted = page.locator('section').filter({ has: page.getByRole('heading', { name: /^AI Shortlisted/ }) });
-    await expect(applicants.getByText('laks@gmail.com')).toBeVisible();
+    await expect(applicants.getByText('student2@hireme.ai')).toBeVisible();
 
     const res = await page.request.get('/api/v1/applications/company', {
       headers: { Authorization: `Bearer ${await page.evaluate(() => sessionStorage.getItem('hireme_auth_token') || localStorage.getItem('hireme_auth_token'))}` },
     });
     const data = await res.json();
-    const laksApp = data.applications.find((a) => a.student_email === 'laks@gmail.com' && a.job_title === JOB_TITLE);
+    const laksApp = data.applications.find((a) => a.student_email === 'student2@hireme.ai' && a.job_title === JOB_TITLE);
     expect(laksApp.assessment_completed).toBe(true);
-    if (laksApp.ai_shortlisted) await expect(shortlisted.getByText('laks@gmail.com')).toBeVisible();
-    else await expect(shortlisted.getByText('laks@gmail.com')).toHaveCount(0);
+    if (laksApp.ai_shortlisted) await expect(shortlisted.getByText('student2@hireme.ai')).toBeVisible();
+    else await expect(shortlisted.getByText('student2@hireme.ai')).toHaveCount(0);
     await shot(page, 'company-02-applicants-vs-shortlisted');
 
     const [download] = await Promise.all([
@@ -277,7 +272,7 @@ test.describe('Company → student → AI assessment → reports', () => {
     expect(download.suggestedFilename()).toMatch(/\.pdf$/);
 
     // Internship: Rahul's attempt was ended by proctoring — visible with the reason, not shortlisted.
-    await page.getByRole('button', { name: new RegExp(INTERN_TITLE) }).click();
+    await page.getByRole('button', { name: new RegExp(INTERN_TITLE), expanded: false }).click();
     await expect(applicants.getByText('student@hireme.ai')).toBeVisible();
     await expect(shortlisted.getByText('student@hireme.ai')).toHaveCount(0);
     await applicants.getByRole('button', { name: /^View$/ }).first().click();

@@ -1,16 +1,11 @@
-"""Demo accounts for development (job seeker + employer only).
+"""Accounts for automated tests only. The app itself no longer creates any demo users.
 
-Created on startup when ``SEED_DEMO_USERS`` is true and ``ENVIRONMENT`` is not
-production. In Supabase mode they are real Supabase Auth users.
+``tests/conftest.py`` creates them whenever a test starts the app, and ``tests/e2e_server.py`` creates
+them for the Playwright suite in a throwaway local data store.
 """
-import logging
-
-from app.config import settings
 from app.services.auth_service import AuthError, create_user, get_user_by_email
 
-logger = logging.getLogger(__name__)
-
-DEMO_USERS = [
+TEST_USERS = [
     {
         "name": "Rahul Sharma",
         "email": "student@hireme.ai",
@@ -25,9 +20,9 @@ DEMO_USERS = [
         },
     },
     {
-        "name": "Laks",
-        "email": "laks@gmail.com",
-        "password": "laks@2006",
+        "name": "Second Student",
+        "email": "student2@hireme.ai",
+        "password": "student456",
         "role": "student",
         "extra": {"college": "IIT Bombay", "skills": []},
     },
@@ -39,24 +34,21 @@ DEMO_USERS = [
         "extra": {"organization": "TechCorp AI Labs", "industry": "Artificial Intelligence"},
     },
     {
-        "name": "Jeevan",
-        "email": "jeevan@gmail.com",
-        "password": "jeevan@2006",
+        "name": "Second Company",
+        "email": "company2@hireme.ai",
+        "password": "company456",
         "role": "company",
-        "extra": {"organization": "Jeevan Technologies", "industry": "Technology"},
+        "extra": {"organization": "Second Co", "industry": "Technology"},
     },
 ]
 
 
-async def seed_demo_users() -> None:
-    if not settings.SEED_DEMO_USERS or settings.ENVIRONMENT == "production":
-        return
-    for u in DEMO_USERS:
+
+async def create_test_users() -> None:
+    for u in TEST_USERS:
         try:
             if await get_user_by_email(u["email"]):
                 continue
             await create_user(u["name"], u["email"], u["password"], u["role"], u.get("extra"))
         except AuthError:
             continue
-        except Exception as exc:  # noqa: BLE001 - seeding must never stop the API from starting
-            logger.warning("Could not seed demo user %s: %s", u["email"], exc)

@@ -2,9 +2,12 @@ import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import {
   Briefcase, Users, UserCheck, ChevronDown, ChevronUp, MapPin, Calendar,
   DollarSign, Layers, Search, Loader2, Eye, Sparkles, FileText, Plus, Download,
-  RefreshCw, GraduationCap, Clock, AlertCircle, FileDown,
+  RefreshCw, GraduationCap, Clock, AlertCircle, FileDown, Pencil, Lock, Unlock, Trash2,
 } from 'lucide-react';
-import { getMyPostings, normalizePostedJob } from '../../../services/opportunityService';
+import {
+  getMyPostings, normalizePostedJob, updateJob, deleteJob,
+} from '../../../services/opportunityService';
+import PostingEditor from './PostingEditor';
 import {
   getCompanyApplications, mapApplicationToCandidate, downloadCandidateReportPdf, downloadApplicationResume,
 } from '../../../services/applicationService';
@@ -175,6 +178,41 @@ export default function PostedJobsDashboard({ setSelectedCandidate, setActiveTab
   const [showDetails, setShowDetails] = useState({});
   const [busyKey, setBusyKey] = useState('');
   const [actionError, setActionError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [editing, setEditing] = useState(null);
+  const [confirmDelete, setConfirmDelete] = useState(null);
+
+  const toggleStatus = async (job) => {
+    const status = job.status === 'Closed' ? 'Active' : 'Closed';
+    setActionError('');
+    setBusyKey(`status:${job.id}`);
+    try {
+      const res = await updateJob(job.id, { status });
+      setJobs((prev) => prev.map((j) => (j.id === job.id ? { ...j, status } : j)));
+      setNotice(`"${job.title}" ${status === 'Closed' ? 'closed' : 're-opened'}${res.notified ? `; ${res.notified} applicant(s) notified` : ''}.`);
+    } catch (err) {
+      setActionError(err.message || 'Could not change the status.');
+    } finally {
+      setBusyKey('');
+    }
+  };
+
+  const removeJob = async (job) => {
+    setActionError('');
+    setBusyKey(`delete:${job.id}`);
+    try {
+      const res = await deleteJob(job.id);
+      setJobs((prev) => prev.filter((j) => j.id !== job.id));
+      setNotice(res.notified
+        ? `"${job.title}" removed. ${res.notified} applicant(s) notified; their reports stay in your pipeline.`
+        : `"${job.title}" deleted.`);
+    } catch (err) {
+      setActionError(err.message || 'Could not delete the posting.');
+    } finally {
+      setBusyKey('');
+      setConfirmDelete(null);
+    }
+  };
 
   const loadData = useCallback(async ({ silent = false } = {}) => {
     if (silent) setRefreshing(true);
@@ -308,6 +346,13 @@ export default function PostedJobsDashboard({ setSelectedCandidate, setActiveTab
         </div>
       </div>
 
+      {notice && (
+        <div role="status" className="flex items-start justify-between gap-2 p-3 rounded-xl bg-blue-500/10 border border-blue-500/20 text-blue-700 dark:text-blue-300 text-xs">
+          <span>{notice}</span>
+          <button type="button" onClick={() => setNotice('')} className="font-bold shrink-0">Dismiss</button>
+        </div>
+      )}
+
       {(loadError || actionError) && (
         <div className="flex items-start gap-2 p-3 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-700 dark:text-rose-300 text-xs">
           <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
@@ -415,7 +460,9 @@ export default function PostedJobsDashboard({ setSelectedCandidate, setActiveTab
                         >
                           {kind === 'internship' ? 'Internship' : (job.classification || 'Full-time Job')}
                         </span>
-                        <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20">
+                        <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${job.status === 'Closed'
+                          ? 'bg-slate-500/10 text-slate-600 dark:text-slate-300 border-slate-500/20'
+                          : 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/20'}`}>
                           {job.status || 'Active'}
                         </span>
                       </div>
@@ -445,6 +492,44 @@ export default function PostedJobsDashboard({ setSelectedCandidate, setActiveTab
                     </div>
                   </div>
                 </button>
+
+                <div className="px-4 sm:px-6 pb-4 -mt-1 flex flex-wrap items-center gap-2" data-testid="posted-job-actions">
+                  {confirmDelete === job.id ? (
+                    <div className="w-full p-3 rounded-xl bg-rose-500/10 border border-rose-500/20 space-y-2">
+                      <p className="text-[11px] text-rose-700 dark:text-rose-300">
+                        {jobApps.length
+                          ? `Delete "${job.title}"? Students stop seeing it, ${jobApps.length} applicant(s) are notified, and their reports stay in your pipeline.`
+                          : `Delete "${job.title}" permanently?`}
+                      </p>
+                      <div className="flex gap-2">
+                        <button type="button" onClick={() => removeJob(job)} disabled={busyKey === `delete:${job.id}`}
+                          className="px-3 py-1.5 rounded-lg bg-rose-600 text-white text-[11px] font-bold flex items-center gap-1">
+                          {busyKey === `delete:${job.id}` && <Loader2 className="w-3 h-3 animate-spin" />} Yes, delete
+                        </button>
+                        <button type="button" onClick={() => setConfirmDelete(null)}
+                          className="px-3 py-1.5 rounded-lg text-[11px] font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">
+                          Keep it
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <>
+                      <button type="button" onClick={() => setEditing(job)} aria-label={`Edit ${job.title}`}
+                        className="px-3 py-1.5 rounded-xl text-[11px] font-bold border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-blue-400 hover:text-blue-600 flex items-center gap-1.5">
+                        <Pencil className="w-3.5 h-3.5" /> Edit
+                      </button>
+                      <button type="button" onClick={() => toggleStatus(job)} disabled={busyKey === `status:${job.id}`}
+                        className="px-3 py-1.5 rounded-xl text-[11px] font-bold border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-amber-400 hover:text-amber-600 flex items-center gap-1.5">
+                        {job.status === 'Closed' ? <Unlock className="w-3.5 h-3.5" /> : <Lock className="w-3.5 h-3.5" />}
+                        {job.status === 'Closed' ? 'Re-open' : 'Close'}
+                      </button>
+                      <button type="button" onClick={() => setConfirmDelete(job.id)} aria-label={`Delete ${job.title}`}
+                        className="px-3 py-1.5 rounded-xl text-[11px] font-bold border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-rose-400 hover:text-rose-600 flex items-center gap-1.5">
+                        <Trash2 className="w-3.5 h-3.5" /> Delete
+                      </button>
+                    </>
+                  )}
+                </div>
 
                 {isExpanded && (
                   <div className="border-t border-slate-200 dark:border-slate-800 p-3 sm:p-6 space-y-5">
@@ -541,6 +626,15 @@ export default function PostedJobsDashboard({ setSelectedCandidate, setActiveTab
             );
           })}
         </div>
+      )}
+      {editing && (
+        <PostingEditor
+          job={editing}
+          onClose={() => setEditing(null)}
+          onSaved={(saved) => {
+            if (saved) setJobs((prev) => prev.map((j) => (j.id === saved.id ? { ...j, ...normalizePostedJob(saved) } : j)));
+          }}
+        />
       )}
     </div>
   );

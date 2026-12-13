@@ -17,8 +17,6 @@ const Loading = () => (
 );
 
 const LoginPage = dynamic(() => import('@/components/auth/LoginPage'), { ssr: false, loading: Loading });
-const RegisterPage = dynamic(() => import('@/components/auth/RegisterPage'), { ssr: false, loading: Loading });
-const ResetPasswordPage = dynamic(() => import('@/components/auth/ResetPasswordPage'), { ssr: false, loading: Loading });
 const StudentDashboard = dynamic(() => import('@/components/dashboard/StudentDashboard'), { ssr: false, loading: Loading });
 const CompanyDashboard = dynamic(() => import('@/components/dashboard/CompanyDashboard'), { ssr: false, loading: Loading });
 
@@ -35,13 +33,15 @@ export function LoginScreen() {
   return <Themed Component={LoginPage} />;
 }
 
-export function RegisterScreen() {
-  return <Themed Component={RegisterPage} />;
+/** New registration is the email-first page in "register" mode (email -> emailed code). */
+function RegisterModeLogin(props: { theme: string; onToggleTheme: () => void }) {
+  return <LoginPage {...props} initialMode="register" />;
 }
 
-export function ResetPasswordScreen() {
-  return <Themed Component={ResetPasswordPage} />;
+export function RegisterScreen() {
+  return <Themed Component={RegisterModeLogin} />;
 }
+
 
 export function StudentPortal() {
   return (

@@ -193,8 +193,4 @@ export function getFileUrl(relativePath) {
   return `${base}${relativePath.startsWith('/') ? relativePath : `/${relativePath}`}`;
 }
 
-export function isMockMode() {
-  return config.enableMockData;
-}
-
-export default { apiRequest, apiFetch, uploadFile, getFileUrl, isMockMode, ApiError };
+export default { apiRequest, apiFetch, uploadFile, getFileUrl, ApiError };

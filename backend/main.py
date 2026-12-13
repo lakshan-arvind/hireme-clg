@@ -6,12 +6,10 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.config import settings
 from app.routers import auth, student, jobs, ai_engine, applications, notifications, skill_analysis, proctoring
 from app.database import close_database, get_database, using_supabase
-from app.seed import seed_demo_users
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     await get_database()
-    await seed_demo_users()
     # Warm the embedding model in a worker thread so the first request that needs
     # it does not have to wait for a (possibly first-time) model download.
     warmup = None

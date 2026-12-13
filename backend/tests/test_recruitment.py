@@ -493,8 +493,8 @@ class TestAccessControl:
     def test_other_users_cannot_read_an_application(self, client):
         company = _login(client, "company", "company@hireme.ai", "company123")
         student = _login(client, "student", "student@hireme.ai", "student123")
-        other_student = _login(client, "student", "laks@gmail.com", "laks@2006")
-        other_company = _login(client, "company", "jeevan@gmail.com", "jeevan@2006")
+        other_student = _login(client, "student", "student2@hireme.ai", "student456")
+        other_company = _login(client, "company", "company2@hireme.ai", "company456")
         job_id = _post_job(client, company, "Access Control Engineer")
         app_id = _start_with_resume(client, student, job_id)
 
@@ -506,7 +506,7 @@ class TestAccessControl:
 
     def test_only_owner_can_edit_or_close_a_job(self, client):
         company = _login(client, "company", "company@hireme.ai", "company123")
-        other_company = _login(client, "company", "jeevan@gmail.com", "jeevan@2006")
+        other_company = _login(client, "company", "company2@hireme.ai", "company456")
         student = _login(client, "student", "student@hireme.ai", "student123")
         job_id = _post_job(client, company, "Editable Role")
 
@@ -584,10 +584,10 @@ def _post_job(client, token, title, opp_type="job"):
 
 class TestJeevanCompanyAccount:
     def test_seeded_company_login(self, client):
-        assert _login(client, "company", "jeevan@gmail.com", "jeevan@2006")
+        assert _login(client, "company", "company2@hireme.ai", "company456")
 
     def test_seeded_student_login(self, client):
-        assert _login(client, "student", "laks@gmail.com", "laks@2006")
+        assert _login(client, "student", "student2@hireme.ai", "student456")
 
 
 class TestCompanyApplicantsAndReports:
@@ -617,7 +617,7 @@ class TestCompanyApplicantsAndReports:
 
     def test_pdf_report_and_resume_download_permissions(self, client):
         company = _login(client, "company", "company@hireme.ai", "company123")
-        other_company = _login(client, "company", "jeevan@gmail.com", "jeevan@2006")
+        other_company = _login(client, "company", "company2@hireme.ai", "company456")
         student = _login(client, "student", "student@hireme.ai", "student123")
         job_id = _post_job(client, company, "PDF Role")
         app_id = _start_with_resume(client, student, job_id)

@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { listJobs, mapJobToOpportunity, OPPORTUNITIES_CHANNEL } from '../services/opportunityService';
-import { isMockMode } from '../services/apiClient';
 
 const POLL_MS = 15000;
 
@@ -10,7 +9,7 @@ const POLL_MS = 15000;
  * `type` narrows to one opportunity_type (job, internship, apprenticeship, project).
  */
 export default function useLiveOpportunities({ type = '', enabled = true } = {}) {
-  const live = enabled && !isMockMode();
+  const live = enabled;
   const [opportunities, setOpportunities] = useState([]);
   const [loading, setLoading] = useState(live);
   const [error, setError] = useState('');

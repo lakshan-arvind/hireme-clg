@@ -16,5 +16,9 @@ smaller follow-ups found while building it, for a later update.
    it does not pre-select skill X yet.
 5. **Insights refresh.** AI suggestions are recomputed when the company opens Hiring Analytics and
    on each candidate event (notification). There is no daily digest.
-6. **Proctoring test TC-P08** (Skill Analyser, phone on camera) failed once in a full run and
-   passed 3/3 alone: a timing flake to stabilise.
+6. **Sign-in codes on more than one API instance.** Wrong-attempt counts and "code already used"
+   are kept in the API's memory. That is fine on one Render instance. When scaling out, move them to
+   a table (or Redis) so every instance shares them.
+7. **Accounts made before email-first sign-in.** Old demo accounts already in a Supabase project
+   (e.g. `student@hireme.ai`, `company@hireme.ai`) are no longer created. Existing ones stay until
+   they are deleted under Supabase > Authentication > Users. That deletion is not automated.

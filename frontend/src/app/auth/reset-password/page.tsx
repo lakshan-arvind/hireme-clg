@@ -1,5 +1,6 @@
-import { ResetPasswordScreen } from '@/components/routing/Screens';
+import { redirect } from 'next/navigation';
 
-export default function ResetPasswordRoute() {
-  return <ResetPasswordScreen />;
+// Verification and password reset now use emailed codes on /auth; older links land there.
+export default function LegacyEmailLinkRoute() {
+  redirect('/auth');
 }

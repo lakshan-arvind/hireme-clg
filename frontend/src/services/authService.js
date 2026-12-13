@@ -3,7 +3,6 @@
  * FastAPI verifies credentials with Supabase Auth and returns the Supabase session.
  */
 import { apiRequest, ApiError } from './apiClient';
-import { createClient as createSupabaseClient } from '../utils/supabase/client';
 
 /** User-facing login errors (aligned with backend 401 responses). */
 export function formatLoginError(err) {
@@ -78,26 +77,37 @@ export async function updateMyProfile(payload) {
   return data.user;
 }
 
-/** Send a Supabase password-recovery email (FR-AUTH-06). */
-export async function requestPasswordReset(email) {
-  const supabase = createSupabaseClient();
-  if (!supabase) {
-    throw new Error('Password reset needs Supabase. Set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY.');
-  }
-  const redirectTo = `${window.location.origin}/auth/reset-password`;
-  const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo });
-  if (error) throw new Error(error.message);
+// ── Email-first sign-in with one-time codes ───────────────────────
+/** Step 1: `{ exists, role }`: a returning user gets the password step, a new one a verification code. */
+export async function checkEmailApi(email) {
+  return apiRequest('/auth/check-email', { method: 'POST', body: { email: email.trim() }, skipAuth: true });
 }
 
-/** Finish recovery: the Supabase client picks the recovery session up from the email link. */
-export async function completePasswordReset(newPassword) {
-  const supabase = createSupabaseClient();
-  if (!supabase) throw new Error('Supabase is not configured.');
-  const { data } = await supabase.auth.getSession();
-  if (!data.session) {
-    throw new Error('This reset link is invalid or has expired. Request a new one from the sign-in page.');
-  }
-  const { error } = await supabase.auth.updateUser({ password: newPassword });
-  if (error) throw new Error(error.message);
-  await supabase.auth.signOut();
+/**
+ * Email a 6-digit code. `purpose` is 'signup' (new address) or 'reset' (forgot password).
+ * Returns `{ challenge }`, which goes back with the code. Development servers without SMTP also return `dev_code`.
+ */
+export async function sendCodeApi(email, purpose, role) {
+  return apiRequest('/auth/send-code', { method: 'POST', body: { email: email.trim(), purpose, role }, skipAuth: true });
+}
+
+/** Check the code typed on the page. Returns `{ token }`, used to finish sign-up or the password reset. */
+export async function verifyCodeApi(challenge, code) {
+  return apiRequest('/auth/verify-code', { method: 'POST', body: { challenge, code: code.trim() }, skipAuth: true });
+}
+
+/** After the code: profile name and password, then a signed-in session. */
+export async function completeSignupApi({ token, name, password }) {
+  const data = await apiRequest('/auth/complete-signup', {
+    method: 'POST', body: { token, name: name.trim(), password }, skipAuth: true, skipRefresh: true,
+  });
+  return toSession(data);
+}
+
+/** After a reset code: set the new password and sign in (FR-AUTH-06). */
+export async function completePasswordReset(token, newPassword) {
+  const data = await apiRequest('/auth/reset-password', {
+    method: 'POST', body: { token, password: newPassword }, skipAuth: true, skipRefresh: true,
+  });
+  return toSession(data);
 }

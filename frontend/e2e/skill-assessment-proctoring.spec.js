@@ -335,10 +335,9 @@ test.describe('Skill Analysis Studio proctoring', () => {
     await expect(alert).toBeVisible({ timeout: 6000 });
     await expect(alert).toContainText('Warning 1 of 3');
     await alert.getByRole('button', { name: /I have put my phone away/i }).click();
-    await expect(alert).toHaveCount(0);
-
-    await expect(alert).toBeVisible({ timeout: 6000 });
-    await expect(alert).toContainText('Warning 2 of 3');
+    // The phone is still in view, so the next detection may reopen the dialog at once: wait for the
+    // second warning itself rather than for a closed dialog that might only last a frame.
+    await expect(alert).toContainText('Warning 2 of 3', { timeout: 8000 });
     await alert.getByRole('button', { name: /I have put my phone away/i }).click();
 
     await expectTerminated(page, 'A mobile phone was repeatedly detected on camera.');

@@ -10,6 +10,7 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import {
   loginApi, registerApi, logoutApi, getMe, updateMyProfile, formatLoginError,
+  completeSignupApi, completePasswordReset,
 } from '../services/authService';
 import { dispatchAuthSessionChanged, AUTH_SESSION_CHANGED_EVENT } from '../services/authSessionEvents';
 import { logAuditEvent, AuditActions } from '../services/auditService';
@@ -163,6 +164,31 @@ export function AuthProvider({ children }) {
     }
   }, [persistSession]);
 
+  /** Finish sign-up after the emailed code is verified, and sign this tab in. */
+  const completeSignup = useCallback(async (payload) => {
+    try {
+      const session = await completeSignupApi(payload);
+      persistSession(session);
+      logAuditEvent({
+        user: session.user.name, role: session.user.role, action: 'Register', entity: 'Account', status: 'Success',
+      });
+      return { success: true, user: session.user };
+    } catch (err) {
+      return { success: false, error: err.message || 'Could not finish creating your account', status: err.status };
+    }
+  }, [persistSession]);
+
+  /** Set a new password after the emailed reset code is verified, and sign this tab in. */
+  const resetPassword = useCallback(async (token, password) => {
+    try {
+      const session = await completePasswordReset(token, password);
+      persistSession(session);
+      return { success: true, user: session.user };
+    } catch (err) {
+      return { success: false, error: err.message || 'Could not reset the password', status: err.status };
+    }
+  }, [persistSession]);
+
   const logout = useCallback(() => {
     if (user) {
       logAuditEvent({ user: user.name, role: user.role, action: AuditActions.LOGOUT, entity: 'Session', status: 'Success' });
@@ -188,6 +214,8 @@ export function AuthProvider({ children }) {
       isLoading,
       login,
       register,
+      completeSignup,
+      resetPassword,
       logout,
       prepareRoleSwitch,
       refreshUser,

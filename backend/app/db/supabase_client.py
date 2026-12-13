@@ -177,6 +177,16 @@ class SupabaseClient:
         )
         return response.json()
 
+    async def admin_update_user(self, user_id: str, attributes: dict) -> dict:
+        """Set a user's password / metadata / confirmation with the service-role admin API."""
+        response = await self._request(
+            "PUT",
+            f"{self.base_url}/auth/v1/admin/users/{user_id}",
+            json=attributes,
+            headers=self._service_headers({"Content-Type": "application/json"}),
+        )
+        return response.json()
+
     async def admin_delete_user(self, user_id: str) -> None:
         await self._request(
             "DELETE",

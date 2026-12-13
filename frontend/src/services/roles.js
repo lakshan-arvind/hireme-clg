@@ -1,7 +1,6 @@
 /**
  * roles.js — the two HireMe portals: job seekers (students) and employers (companies).
  */
-import config from '../config/env';
 
 export const ROLES = [
   {
@@ -47,12 +46,3 @@ export function portalPrefixForRole(role) {
   return role === 'company' ? '/dashboard/company' : '/student';
 }
 
-// Seeded by the backend in development only (SEED_DEMO_USERS).
-const DEMO_CREDENTIALS = {
-  student: { email: 'student@hireme.ai', password: 'student123' },
-  company: { email: 'company@hireme.ai', password: 'company123' },
-};
-
-export function getDemoCredentials(role) {
-  return config.isDev ? DEMO_CREDENTIALS[role] || null : null;
-}
