@@ -87,6 +87,25 @@ test('C01 company pastes a job description, AI fills the form, and publishes wit
   await expect(card).toContainText('FastAPI');
 });
 
+test('C01b the AI fills the other fields from the description paragraph, and they stay editable', async ({ page }) => {
+  await signIn(page, USERS.company);
+  await openTab(page, 'Opportunity Management');
+  await page.getByRole('button', { name: /Create New Posting/i }).click();
+  const paragraph = 'We need a backend engineer to build REST APIs with Python and FastAPI on PostgreSQL, '
+    + 'deploy them with Docker on AWS, and work with the frontend team using React. 1-3 years of experience.';
+  const description = page.getByLabel(/Description & Overview/);
+  await description.fill(paragraph);
+  await page.getByRole('button', { name: /Fill the other fields from this description/i }).click();
+  await expect(page.getByTestId('jd-extract-note')).toContainText(/from your description/, { timeout: 30_000 });
+  await expect(description).toHaveValue(paragraph);
+  const backend = page.getByLabel('Backend', { exact: true });
+  await expect(backend).toHaveValue(/FastAPI/);
+  await expect(page.getByLabel('Cloud & deployment', { exact: true })).toHaveValue(/Docker/);
+  await backend.fill('FastAPI, Django');
+  await expect(backend).toHaveValue('FastAPI, Django');
+  await page.getByRole('button', { name: 'Cancel' }).click();
+});
+
 test('C02 company edits the posting', async ({ page }) => {
   await signIn(page, USERS.company);
   await openTab(page, 'Opportunity Management');

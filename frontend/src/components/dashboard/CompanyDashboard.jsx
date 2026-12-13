@@ -35,7 +35,6 @@ const NAV_GROUPS = [
     items: [
       { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
       { id: 'jobs-posted', label: 'Jobs Posted', icon: FileText, highlight: true },
-      { id: 'notifications', label: 'Notifications', icon: Bell, badge: true },
     ],
   },
   {
@@ -186,7 +185,10 @@ export default function CompanyDashboard({ theme, onToggleTheme }) {
 
             {/* Notification Shortcut */}
             <button
+              type="button"
               onClick={() => setActiveTab('notifications')}
+              aria-label={unreadCount > 0 ? `Notifications (${unreadCount} unread)` : 'Notifications'}
+              title="Notifications"
               className="relative p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
             >
               <Bell className="w-4 h-4" />

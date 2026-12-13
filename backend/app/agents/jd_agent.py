@@ -72,9 +72,23 @@ def skills_in(text: str) -> list[str]:
     found = []
     for entries in SKILL_CATALOG.values():
         for name, aliases in entries.items():
-            if any(_mentions(norm, a) for a in [name.lower(), *aliases] if a not in STRICT_ALIASES):
+            if any(_mentions(norm, a) for a in [name.lower(), *aliases] if a not in STRICT_ALIASES) \
+                    or (name.lower() in STRICT_ALIASES and _named_as_product(name, text or "")):
                 found.append(name)
     return found
+
+
+def _named_as_product(name: str, text: str) -> bool:
+    """An ambiguous name ("React", "Go") counts when written with its capital, mid-sentence ("using React"),
+    and one-letter names ("R", "C") only inside a list ("Python, R, SQL")."""
+    for m in re.finditer(r"(?<![\w.+#-])" + re.escape(name) + r"(?![\w+#-])", text):
+        before = text[:m.start()].rstrip()
+        after = text[m.end():].lstrip()
+        if not before or before[-1] in ".!?:\n•-*":
+            continue
+        if len(name) > 1 or before.endswith(",") or after.startswith(","):
+            return True
+    return False
 
 
 # ------------------------------------------------------------------ cleaning
@@ -203,13 +217,42 @@ def rule_extract(text: str) -> dict[str, Any]:
                 continue
         sections.setdefault(current, []).append(re.sub(r"^\s*[-*•●▪◦]\s*", "", line).strip(" *"))
     tech: dict[str, list[str]] = {}
-    for name in skills_in(" \n".join(sections.get("technical", []) + sections.get("responsibilities", []))):
+    # A plain paragraph (no "Technical Requirements" heading): every skill named outside "preferred" counts.
+    paragraph = not sections.get("technical") and not sections.get("responsibilities")
+    pool = (sections.get("technical", []) + sections.get("responsibilities", []) if not paragraph
+            else [l for k, v in sections.items() if k != "preferred" for l in v])
+    for name in skills_in(" \n".join(pool)):
         cat = _CATEGORY_OF.get(name, "other")
-        if cat not in ("tools", "core_computer_science") or name in skills_in(" ".join(sections.get("technical", []))):
+        if paragraph or cat not in ("tools", "core_computer_science") or name in skills_in(" ".join(sections.get("technical", []))):
             tech.setdefault(cat, []).append(name)
+    flat = re.sub(r"\s+", " ", text or "")
     nums = [float(n) for n in re.findall(r"\d+(?:\.\d+)?", head.get("experience", ""))]
+    if not nums:  # "1-3 years of experience", "at least 2 years", "5+ years"
+        m = re.search(r"(?i)(\d+(?:\.\d+)?)\s*(?:-|–|to)\s*(\d+(?:\.\d+)?)\s*\+?\s*(?:years|yrs)", flat) \
+            or re.search(r"(?i)(\d+(?:\.\d+)?)\s*\+?\s*(?:years|yrs)", flat)
+        nums = [float(g) for g in m.groups() if g] if m else []
     lpa = [float(n) for n in re.findall(r"\d+(?:\.\d+)?", head.get("ctc", head.get("salary", "")))]
+    if not lpa:  # "₹10-17 LPA", "salary of 12 LPA"
+        m = re.search(r"(?i)(\d+(?:\.\d+)?)\s*(?:-|–|to)\s*(\d+(?:\.\d+)?)\s*(?:lpa|lakhs?)", flat) \
+            or re.search(r"(?i)(\d+(?:\.\d+)?)\s*(?:lpa|lakhs?)", flat)
+        lpa = [float(g) for g in m.groups() if g] if m else []
+        if lpa:
+            head.setdefault("ctc", "INR LPA")
+    if not head.get("location"):  # "based in Bangalore", "location: Pune or Chennai"
+        m = re.search(r"(?:[Bb]ased (?:in|out of)|[Ll]ocated in|[Ll]ocation\s*:?|[Oo]ffices? in)\s+"
+                      r"([A-Z][a-zA-Z]+(?:(?:,\s*|\s+(?:or|and)\s+|\s*/\s*)[A-Z][a-zA-Z]+)*)", flat)
+        if m:
+            head["location"] = re.sub(r"\s+(?:or|and)\s+|\s*/\s*", ", ", m.group(1))
+    if not (head.get("position") or head.get("title") or head.get("role")):
+        m = re.search(r"(?i)(?:looking for|hiring|we need|seeking|in search of)\s+(?:an?\s+|our\s+)?"
+                      r"(?:(?:skilled|experienced|talented|motivated|passionate|strong|great)\s+)*"
+                      r"((?:[A-Za-z/+.#-]+\s){0,3}?(?:engineer|developer|scientist|analyst|architect|designer|manager|"
+                      r"intern|lead|specialist|consultant|administrator))", flat)
+        if m:
+            head["title"] = " ".join(w if w.isupper() else w.capitalize() for w in m.group(1).split())
     edu = next((l for l in sections.get("experience", []) if re.search(r"(?i)bachelor|master|degree|b\.?tech|b\.?e\b", l)), "")
+    if not edu and paragraph:
+        edu = next((s for s in re.split(r"(?<=[.!?])\s+", flat) if re.search(r"(?i)bachelor|master|degree|b\.?tech", s)), "")
     spec = re.search(r"(?i)degree in (.+?)(?:,?\s*or (?:a )?related|\.|$)", edu)
     specializations = [x.strip() for x in re.split(r",\s*|\s+or\s+", spec.group(1)) if x.strip()] if spec else []
     relevant = next((m.group(1) for l in sections.get("experience", [])

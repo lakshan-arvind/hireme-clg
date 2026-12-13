@@ -245,3 +245,38 @@ def test_editing_a_posting_tells_its_applicants(client):
     notes = client.get("/api/v1/notifications", headers=_auth(student)).json()
     notes = notes.get("notifications", notes) if isinstance(notes, dict) else notes
     assert any("updated the posting" in n.get("message", "") and "deadline" in n.get("message", "") for n in notes)
+
+
+def test_a_plain_paragraph_fills_the_fields_too():
+    jd = jd_agent.rule_extract(
+        "We are looking for a skilled Backend Engineer based in Bangalore or Pune to build REST APIs with Python "
+        "and FastAPI on PostgreSQL, deploy them with Docker on AWS, and work with the frontend team using React. "
+        "1-3 years of experience, salary 8-12 LPA. A bachelor's degree is required. React quickly to incidents.")
+    assert jd["job_title"] == "Backend Engineer"
+    assert jd["location"] == ["Bangalore", "Pune"]
+    assert jd["experience_required"]["minimum_years"] == 1 and jd["experience_required"]["maximum_years"] == 3
+    assert jd["salary"]["minimum_lpa"] == 8 and jd["salary"]["maximum_lpa"] == 12
+    tech = jd["technical_requirements"]
+    assert tech["frontend_development"] == ["React"] and "FastAPI" in tech["backend_development"]
+    assert {"AWS", "Docker"} <= set(tech["cloud_and_deployment"])
+    assert jd["qualifications"]["minimum_education"] == "Bachelor's Degree"
+    # "React quickly" at the start of a sentence is the verb, "Go to" too: not skills.
+    assert jd_agent.skills_in("React quickly. Go to the office.") == []
+
+
+def test_the_company_sees_each_evidence_photo_with_what_was_violated(client):
+    from test_recruitment import TINY_JPEG, _post_job, _start_with_resume
+    company = _login(client, "company", "company@hireme.ai", "company123")
+    student = _login(client, "student", "student@hireme.ai", "student123")
+    job_id = _post_job(client, company, "Evidence Role")
+    app_id = _start_with_resume(client, student, job_id)
+    client.post(f"/api/v1/applications/{app_id}/assessment/generate", headers=_auth(student))
+    res = client.post(f"/api/v1/applications/{app_id}/assessment/terminate", headers=_auth(student), json={
+        "reason": "A mobile phone was seen on camera.", "type": "phone", "step": "mcq",
+        "snapshots": [{"src": TINY_JPEG, "kind": "camera", "type": "phone", "at": "2026-12-13T10:00:00Z"}]})
+    assert res.status_code == 200, res.text
+    entry = next(a for a in client.get("/api/v1/applications/company", headers=_auth(company)).json()["applications"]
+                 if a["id"] == app_id)
+    photo = entry["evidence"][0]
+    assert photo["src"].startswith("data:image/") and photo["label"] == "Mobile phone seen on camera"
+    assert photo["outcome"] == "Ended the test" and photo["at"] == "2026-12-13T10:00:00Z"

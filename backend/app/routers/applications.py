@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import Response
 from pydantic import BaseModel
 from app.agents.report_agent import build_insights, fallback_summary, write_summary
-from app.services.proctoring_policy import integrity
+from app.services.proctoring_policy import POLICY, integrity
 from app.services.llm_usage import usage_report
 from app.routers.usage_tracking import track_usage
 
@@ -138,6 +138,26 @@ def _activity(doc: dict) -> list[dict]:
     return sorted(items, key=lambda i: str(i.get("at") or ""))
 
 
+def _evidence(doc: dict) -> list[dict]:
+    """Every photo taken when a rule was broken, labelled with the rule and the time (for the company)."""
+    out, seen = [], set()
+    t = doc.get("termination") or {}
+    shots = [(sn, "Ended the test") for sn in t.get("snapshots") or []]
+    shots += [(sn, "Warning") for sn in (doc.get("proctoring") or {}).get("snapshots") or []]
+    for sn, outcome in shots:
+        if not isinstance(sn, dict):
+            sn = {"src": sn}
+        src = sn.get("src") or ""
+        if not src.startswith("data:image/") or src in seen:
+            continue
+        seen.add(src)
+        kind = sn.get("type") or ""
+        label = POLICY[kind][0] if kind in POLICY else (t.get("reason") if outcome == "Ended the test" else kind) or "Rule broken"
+        out.append({"src": src, "label": label, "at": sn.get("at", ""), "camera": sn.get("kind", "camera"),
+                    "outcome": outcome})
+    return sorted(out, key=lambda e: str(e.get("at") or ""))
+
+
 def _serialize_application(doc: dict, job: dict = None) -> dict:
     perf = doc.get("performance_report") or {}
     profile = doc.get("profile") or {}
@@ -191,6 +211,7 @@ def _serialize_application(doc: dict, job: dict = None) -> dict:
         "coaching": perf.get("coaching") or {},
         "interview_coverage": perf.get("interview_coverage") or [],
         "activity": _activity(doc),
+        "evidence": _evidence(doc),
         "assessment_started": bool(doc.get("assessment")),
     }
 

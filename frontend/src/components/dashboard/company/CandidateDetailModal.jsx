@@ -11,12 +11,18 @@ import { isMockMode } from '../../../services/apiClient';
 export default function CandidateDetailModal({ candidate, onClose, onUpdateStage }) {
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
+  const [zoom, setZoom] = useState(null);
   if (!candidate) return null;
 
   const appId = candidate.application_id || candidate.id;
   const canDownload = !isMockMode() && Boolean(candidate.application_id);
   const perf = candidate.performance_report || {};
   const termination = candidate.termination || perf.termination || null;
+  // Photos with what was violated; older records only have the termination snapshots (objects or strings).
+  const evidence = candidate.evidence?.length ? candidate.evidence
+    : (termination?.snapshots || []).map((sn) => (typeof sn === 'string' ? { src: sn } : sn))
+      .filter((sn) => sn?.src)
+      .map((sn) => ({ ...sn, label: termination.reason || 'Rule broken', outcome: 'Ended the test', camera: sn.kind }));
   const improvements = (perf.improvements || []).map((i) => (typeof i === 'string' ? i : i.area || '')).filter(Boolean);
 
   const runDownload = async (kind) => {
@@ -118,13 +124,44 @@ export default function CandidateDetailModal({ candidate, onClose, onUpdateStage
                 ))}
               </ul>
             )}
-            {termination.snapshots?.length > 0 && (
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                {termination.snapshots.slice(0, 4).map((src, i) => (
-                  <img key={i} src={src} alt={`Proctoring snapshot ${i + 1}`} className="w-full aspect-video object-cover rounded-lg border border-rose-500/30" />
-                ))}
-              </div>
-            )}
+          </div>
+        )}
+
+        {/* Photo evidence: what rule was broken, when, and what happened */}
+        {evidence.length > 0 && (
+          <div className="p-4 rounded-2xl bg-rose-500/5 border border-rose-500/30 space-y-3" data-testid="candidate-evidence-photos">
+            <h3 className="text-sm font-black text-rose-700 dark:text-rose-300 flex items-center gap-2">
+              <ShieldAlert className="w-4 h-4" /> Proctoring evidence ({evidence.length} photo{evidence.length === 1 ? '' : 's'})
+            </h3>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              {evidence.map((e, i) => (
+                <figure key={`${e.at}-${i}`} className="rounded-xl overflow-hidden border border-rose-500/30 bg-white dark:bg-slate-900">
+                  <button type="button" onClick={() => setZoom(e)} className="block w-full" aria-label={`Enlarge photo: ${e.label}`}>
+                    <img src={e.src} alt={`Evidence: ${e.label}`} className="w-full aspect-video object-cover bg-slate-900" />
+                  </button>
+                  <figcaption className="p-2 space-y-0.5">
+                    <p className="text-xs font-bold text-slate-900 dark:text-white">{e.label}</p>
+                    <p className="text-[10px] text-slate-500">
+                      {e.at ? new Date(e.at).toLocaleString() : 'Time not recorded'} · {e.camera === 'screen' ? 'Screen' : 'Camera'} ·{' '}
+                      <span className={e.outcome === 'Ended the test' ? 'text-rose-600 font-semibold' : 'text-amber-600 font-semibold'}>{e.outcome}</span>
+                    </p>
+                  </figcaption>
+                </figure>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {zoom && (
+          <div className="fixed inset-0 z-[60] bg-black/85 flex items-center justify-center p-4" role="dialog" aria-modal="true"
+            aria-label="Evidence photo" onClick={() => setZoom(null)}>
+            <figure className="max-w-4xl w-full space-y-2" onClick={(ev) => ev.stopPropagation()}>
+              <img src={zoom.src} alt={`Evidence: ${zoom.label}`} className="w-full max-h-[80vh] object-contain rounded-xl" />
+              <figcaption className="text-center text-sm text-white">
+                {zoom.label}{zoom.at ? ` · ${new Date(zoom.at).toLocaleString()}` : ''} · {zoom.outcome}
+              </figcaption>
+              <button type="button" onClick={() => setZoom(null)} className="mx-auto block px-4 py-2 rounded-xl bg-white text-slate-900 text-xs font-bold">Close</button>
+            </figure>
           </div>
         )}
 
@@ -141,7 +178,7 @@ export default function CandidateDetailModal({ candidate, onClose, onUpdateStage
           <div className="p-4 rounded-2xl bg-emerald-50/60 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-800/60 text-center">
             <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400 uppercase">Resume Match</span>
             <p className="text-2xl font-black text-slate-900 dark:text-white mt-1">
-              {typeof candidate.resume_match?.score === 'number' ? `${candidate.resume_match.score}%` : (candidate.readinessStatus || 'Under Review')}
+              {typeof candidate.resume_match?.score === 'number' ? `${candidate.resume_match.score}%` : '—'}
             </p>
           </div>
         </div>

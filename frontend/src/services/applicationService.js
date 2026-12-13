@@ -206,6 +206,7 @@ export function mapApplicationToCandidate(app) {
     coaching: app.coaching || perf.coaching || {},
     interview_coverage: app.interview_coverage || perf.interview_coverage || [],
     activity: app.activity || [],
+    evidence: app.evidence || [],
     terminated: Boolean(app.terminated),
     termination: app.termination || null,
     assessment_started: Boolean(app.assessment_started),

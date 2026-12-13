@@ -196,7 +196,7 @@ export default function PostingEditor({ job, onClose, onSaved }) {
   const [form, setForm] = useState(() => (job ? formFromJob(job) : EMPTY_FORM));
   const [pasteOpen, setPasteOpen] = useState(!editing);
   const [pasted, setPasted] = useState('');
-  const [extracting, setExtracting] = useState(false);
+  const [extracting, setExtracting] = useState('');
   const [extractNote, setExtractNote] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -205,22 +205,43 @@ export default function PostingEditor({ job, onClose, onSaved }) {
   const set = (patch) => setForm((f) => ({ ...f, ...patch }));
   const setTech = (k, v) => setForm((f) => ({ ...f, tech: { ...f.tech, [k]: v } }));
 
-  const extract = async () => {
-    setExtracting(true);
+  /**
+   * The AI reads a job description (the pasted text, or the Description paragraph) and fills the
+   * matching fields. Fields it finds nothing for keep what the employer typed; everything stays editable.
+   */
+  const extract = async (source) => {
+    const fromDescription = source === 'description';
+    const text = fromDescription ? form.description : (pasted.trim() || form.description);
+    if (text.trim().length < 40) {
+      setError('Write or paste at least a few lines of the job description first.');
+      return;
+    }
+    setExtracting(source);
     setExtractNote('');
     setError('');
     try {
-      const res = await extractJobDescription(pasted);
-      const next = formFromJob({ jd: res.jd, hiring_need: form.hiringNeed, classification: form.classification });
-      setForm((f) => ({ ...next, classification: f.classification, workMode: f.workMode, deadline: f.deadline,
-        hiringNeed: f.hiringNeed }));
+      const res = await extractJobDescription(text);
+      const found = formFromJob({ jd: res.jd });
+      setForm((f) => {
+        const merged = { ...f };
+        Object.entries(found).forEach(([k, v]) => {
+          if (k === 'tech' || k === 'anyOf') merged[k] = { ...f[k], ...Object.fromEntries(Object.entries(v).filter(([, x]) => x)) };
+          else if (v !== '' && v !== null && v !== undefined && !['classification', 'workMode', 'deadline', 'hiringNeed', 'employmentType', 'currency'].includes(k)) merged[k] = v;
+        });
+        if (fromDescription) merged.description = f.description; // keep the employer's own paragraph
+        return merged;
+      });
+      const groups = Object.keys(res.jd.technical_requirements || {}).length;
       const count = Object.values(res.jd.technical_requirements || {}).flat().length;
-      setExtractNote(`Filled from your text: ${count} skills in ${Object.keys(res.jd.technical_requirements || {}).length} groups. Check the fields below before publishing.`);
-      setPasteOpen(false);
+      setExtractNote(`Filled from your ${fromDescription ? 'description' : 'text'}: ${count} skills in ${groups} groups`
+        + `${res.jd.responsibilities?.length ? `, ${res.jd.responsibilities.length} responsibilities` : ''}. Check and edit the fields below before publishing.`);
+      if (!fromDescription) setPasteOpen(false);
     } catch (err) {
-      setError(err.message || 'Could not read that job description.');
+      setError(err.status === 405 || err.status === 404
+        ? 'The server is running an older version without AI form filling. Restart the backend and try again.'
+        : (err.message || 'Could not read that job description.'));
     } finally {
-      setExtracting(false);
+      setExtracting('');
     }
   };
 
@@ -335,10 +356,10 @@ export default function PostingEditor({ job, onClose, onSaved }) {
                     aria-label="Pasted job description"
                     placeholder="Paste the full job description here, in any format: headings, bullet points or plain text."
                     className={input} />
-                  <button type="button" onClick={extract} disabled={extracting || pasted.trim().length < 40}
+                  <button type="button" onClick={() => extract('pasted')} disabled={Boolean(extracting) || pasted.trim().length < 40}
                     className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white text-xs font-bold flex items-center gap-2">
-                    {extracting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Wand2 className="w-4 h-4" />}
-                    {extracting ? 'Reading the job description…' : 'Fill the form with AI'}
+                    {extracting === 'pasted' ? <Loader2 className="w-4 h-4 animate-spin" /> : <Wand2 className="w-4 h-4" />}
+                    {extracting === 'pasted' ? 'Reading the job description…' : 'Fill the form with AI'}
                   </button>
                 </div>
               )}
@@ -350,10 +371,20 @@ export default function PostingEditor({ job, onClose, onSaved }) {
                   <input type="text" required value={form.title} onChange={(e) => set({ title: e.target.value })}
                     placeholder="e.g. Software Engineer — AI Systems" className={input} />
                 </Field>
-                <Field title="Description & Overview" className="sm:col-span-2">
-                  <textarea rows={3} value={form.description} onChange={(e) => set({ description: e.target.value })}
-                    placeholder="What the role is about, in two or three sentences" className={input} />
-                </Field>
+                <div className="sm:col-span-2 space-y-2">
+                  <Field title="Description & Overview"
+                    hint="Write the role in your own words; the AI can fill the other fields from it, and you can edit them after.">
+                    <textarea rows={4} value={form.description} onChange={(e) => set({ description: e.target.value })}
+                      placeholder="What the role is about: the work, the skills and tools you need, experience, location and pay"
+                      className={input} />
+                  </Field>
+                  <button type="button" onClick={() => extract('description')}
+                    disabled={Boolean(extracting) || form.description.trim().length < 40}
+                    className="px-3 py-2 rounded-xl border border-indigo-300 dark:border-indigo-700 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 disabled:opacity-50 text-[11px] font-bold flex items-center gap-1.5">
+                    {extracting === 'description' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Wand2 className="w-3.5 h-3.5" />}
+                    {extracting === 'description' ? 'Reading your description…' : 'Fill the other fields from this description'}
+                  </button>
+                </div>
                 <Field title="Classification">
                   <select value={form.classification} onChange={(e) => set({ classification: e.target.value })} className={input}>
                     {['Entry-level job', 'Experienced job', 'Internship', 'Apprenticeship', 'Live project', 'Training opportunity']

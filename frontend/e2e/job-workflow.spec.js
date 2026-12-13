@@ -283,7 +283,11 @@ test.describe('Company → student → AI assessment → reports', () => {
     await applicants.getByRole('button', { name: /^View$/ }).first().click();
     const termination = page.getByTestId('candidate-termination');
     await expect(termination).toContainText('switched tabs');
-    await expect(termination.locator('img')).not.toHaveCount(0);
+    const photos = page.getByTestId('candidate-evidence-photos');
+    await expect(photos.locator('img')).not.toHaveCount(0);
+    await expect(photos.locator('figcaption').first()).toContainText(/Ended the test|Warning/);
+    // The photo really loads (a broken <img> has naturalWidth 0).
+    expect(await photos.locator('img').first().evaluate((img) => img.complete && img.naturalWidth > 0)).toBe(true);
     await shot(page, 'company-03-candidate-terminated');
   });
 });

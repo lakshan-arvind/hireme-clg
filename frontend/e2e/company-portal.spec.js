@@ -4,7 +4,6 @@ import { attachErrorListeners, assertNoErrors } from './helpers/assertions.js';
 
 const COMPANY_TABS = [
   'Dashboard',
-  'Notifications',
   'Company Profile',
   'Opportunity Management',
   'Candidate Search',
@@ -34,6 +33,12 @@ test.describe('Company / Industry Portal', () => {
       assertNoErrors(errors);
     });
   }
+
+  test('notifications open from the header bell, not the sidebar', async ({ page }) => {
+    await expect(page.locator('aside').getByRole('button', { name: /^Notifications/ })).toHaveCount(0);
+    await page.getByRole('button', { name: /^Notifications/ }).first().click();
+    await expect(page.getByRole('heading', { name: /Notifications/i }).first()).toBeVisible();
+  });
 
   test('interviews and placements pages are gone', async ({ page }) => {
     await expect(page.getByRole('button', { name: /Interviews & Scheduling/i })).toHaveCount(0);
