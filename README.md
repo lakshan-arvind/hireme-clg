@@ -88,8 +88,9 @@ There are no demo users. Sign-in is email-first, and every step happens on `/aut
 
 The code is never shown on the page; it is only sent by email.
 
-- **Supabase mode:** Supabase Auth sends and checks the code first. In Supabase, open **Authentication → Emails → Templates**. In **Confirm signup**, **Magic Link** and **Reset Password**, include `{{ .Token }}`, for example `<h2>Your HireMe code</h2><p>Enter this code on the sign-in page:</p><h1>{{ .Token }}</h1>`.
-- **Backup:** with `SMTP_*` set in `backend/.env` (e.g. Gmail with an app password), the API sends the code itself whenever Supabase fails or hits its email limit. Set `EMAIL_CODES_PRIMARY=smtp` to use SMTP first instead.
+- **SMTP (default sender):** with `SMTP_*` set (e.g. Gmail with an app password), the API makes the code and emails it itself. The email only ever contains the code.
+- **Supabase first, SMTP backup:** Supabase's stock emails contain a *link*, not a code. To have Supabase send first, open **Authentication → Emails → Templates** in Supabase and, in **Confirm signup**, **Magic Link** and **Reset Password**, replace `{{ .ConfirmationURL }}` with `{{ .Token }}`, for example `<h2>Your HireMe code</h2><p>Enter this code on the sign-in page:</p><h1>{{ .Token }}</h1>`. Then set `SUPABASE_EMAIL_TEMPLATES_HAVE_CODE=true`; SMTP becomes the backup whenever Supabase fails or hits its email limit.
+- **Supabase mode without SMTP:** Supabase sends the code (its templates must show `{{ .Token }}`).
 - **Local mode** (no Supabase): SMTP only.
 - **Neither:** sign-up and reset show "Email sending is not set up on this server yet".
 

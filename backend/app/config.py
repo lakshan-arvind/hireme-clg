@@ -53,9 +53,9 @@ class Settings(BaseSettings):
     CORS_ORIGINS: str = "http://localhost:3000,http://127.0.0.1:3000"
 
     # --- Account emails: one-time codes for sign-up and password reset ---------
-    # Supabase mode: Supabase Auth emails the codes (its "Confirm signup", "Magic Link" and "Reset
-    # Password" templates must contain {{ .Token }}); with SMTP_HOST set, SMTP is the backup when
-    # Supabase fails or hits its email limit (see EMAIL_CODES_PRIMARY). Local mode needs SMTP.
+    # With SMTP_HOST set, this API makes the 6-digit code and emails it (the email only ever holds
+    # the code). Supabase Auth's own mailer is used only when SUPABASE_EMAIL_TEMPLATES_HAVE_CODE is on
+    # (see below) or when there is no SMTP at all. Local mode needs SMTP.
     SMTP_HOST: str = ""
     SMTP_PORT: int = 587  # 465 = implicit TLS; anything else uses STARTTLS when SMTP_STARTTLS is on
     SMTP_USER: str = ""
@@ -63,9 +63,11 @@ class Settings(BaseSettings):
     SMTP_FROM: str = ""
     SMTP_STARTTLS: bool = True
     EMAIL_CODE_EXPIRE_MINUTES: int = 10
-    # Supabase mode with SMTP set: who sends first. The other one is the backup when the first fails
-    # (e.g. Supabase's hourly email limit). "supabase" (default) or "smtp".
-    EMAIL_CODES_PRIMARY: str = "supabase"
+    # Supabase's default "Confirm signup", "Magic Link" and "Reset Password" emails contain a LINK, not
+    # a code. Turn this on only after those templates were edited to show {{ .Token }}: Supabase then
+    # sends first and SMTP is the backup when it fails or hits its hourly email limit. Off (default):
+    # SMTP sends every code, so people always get a code and never a link.
+    SUPABASE_EMAIL_TEMPLATES_HAVE_CODE: bool = False
     # Automated test servers only (tests/e2e_server.py): return the code to the page. Ignored in production.
     EXPOSE_SIGNIN_CODES: bool = False
 

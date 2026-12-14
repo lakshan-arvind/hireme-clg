@@ -12,8 +12,10 @@ Flow
 Who sends the email
 -------------------
 * ``smtp``: ``SMTP_HOST`` is set. This API makes the code and emails it; the challenge holds a keyed hash.
-* ``supabase``: no SMTP, Supabase mode. Supabase Auth makes and emails the code (``/otp`` for sign-up,
-  ``/recover`` for reset) and checks it (``/verify``). Its email templates must show ``{{ .Token }}``.
+* ``supabase``: Supabase Auth makes and emails the code (``/otp`` for sign-up, ``/recover`` for reset)
+  and checks it (``/verify``). Supabase's default templates send a link instead of a code, so it is used
+  first (SMTP the backup) only with ``SUPABASE_EMAIL_TEMPLATES_HAVE_CODE`` on, after its templates were
+  edited to show ``{{ .Token }}``. Otherwise it is used only when there is no SMTP.
 * ``test``: automated test servers only (``EXPOSE_SIGNIN_CODES``). The code is returned to the page.
 Otherwise the request fails with a clear "email is not set up" message; a code is never shown on screen.
 """
@@ -75,12 +77,13 @@ def delivery_methods() -> list[str]:
     """Ways to email a code, in the order to try them. The next one is the backup if one fails."""
     smtp = bool(settings.SMTP_HOST.strip())
     methods: list[str] = []
-    if using_supabase():
+    if using_supabase() and settings.SUPABASE_EMAIL_TEMPLATES_HAVE_CODE:
         methods = ["supabase", "smtp"] if smtp else ["supabase"]
-        if smtp and settings.EMAIL_CODES_PRIMARY.strip().lower() == "smtp":
-            methods = ["smtp", "supabase"]
     elif smtp:
+        # Supabase's stock emails carry a link, not a code: never fall back to them.
         methods = ["smtp"]
+    elif using_supabase():
+        methods = ["supabase"]
     if not methods and settings.EXPOSE_SIGNIN_CODES and settings.ENVIRONMENT != "production":
         methods = ["test"]
     return methods

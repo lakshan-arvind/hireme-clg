@@ -155,7 +155,7 @@ async def register_user(body: UserRegister):
     """Direct registration without email verification: development and automated tests only.
     People sign up through /send-code -> /verify-code -> /complete-signup."""
     if settings.ENVIRONMENT == "production":
-        raise HTTPException(status_code=403, detail="Sign up with your email: a verification link is sent to you.")
+        raise HTTPException(status_code=403, detail="Sign up with your email: a verification code is sent to you.")
     extra = body.model_dump(exclude={"name", "email", "password", "role"}, exclude_none=True)
     try:
         await create_user(body.name, body.email, body.password, body.role, extra)

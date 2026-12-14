@@ -29,9 +29,10 @@ services:
         sync: false
       - key: CORS_ORIGINS
         sync: false # your Vercel URL, e.g. https://hireme.vercel.app
-      # Supabase emails sign-in codes first; this SMTP account is the backup.
-      - key: EMAIL_CODES_PRIMARY
-        value: supabase
+      # This SMTP account emails the 6-digit sign-in codes. Set SUPABASE_EMAIL_TEMPLATES_HAVE_CODE=true
+      # only after Supabase's email templates show {{ .Token }}: Supabase then sends first, SMTP is the backup.
+      - key: SUPABASE_EMAIL_TEMPLATES_HAVE_CODE
+        value: "false"
       - key: SMTP_HOST
         sync: false # e.g. smtp.gmail.com
       - key: SMTP_PORT

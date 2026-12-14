@@ -409,8 +409,9 @@ def test_profile_resume_uses_private_storage(client, fake):
     assert client.post("/api/v1/students/resume/reanalyze", headers=student).status_code == 200
 
 
-def test_email_code_signup_and_password_reset_with_supabase_auth(fake, client):
+def test_email_code_signup_and_password_reset_with_supabase_auth(fake, client, monkeypatch):
     """No SMTP: Supabase Auth emails the code and checks it. The code never comes back to the page."""
+    monkeypatch.setattr(settings, "SMTP_HOST", "")
     email = "new.person@example.com"
     assert client.post("/api/v1/auth/check-email", json={"email": email}).json() == {"exists": False, "role": None}
     sent = client.post("/api/v1/auth/send-code", json={"email": email, "purpose": "signup", "role": "company"})
@@ -444,7 +445,7 @@ def test_smtp_backs_up_supabase_when_its_email_limit_is_hit(fake, client, monkey
     from app.services import account_flow
 
     monkeypatch.setattr(settings, "SMTP_HOST", "smtp.example.com")
-    monkeypatch.setattr(settings, "EMAIL_CODES_PRIMARY", "supabase")
+    monkeypatch.setattr(settings, "SUPABASE_EMAIL_TEMPLATES_HAVE_CODE", True)
     mailed = []
     monkeypatch.setattr(account_flow, "_send_smtp", lambda to, subject, text: mailed.append((to, subject)))
     account_flow._last_sent.clear()
@@ -483,3 +484,35 @@ def test_smtp_backs_up_supabase_when_its_email_limit_is_hit(fake, client, monkey
     monkeypatch.setattr(fake, "send_email_otp", lambda e, m=None: limited(e, m))
     res = client.post("/api/v1/auth/send-code", json={"email": "nobody@example.com", "purpose": "signup"})
     assert res.status_code == 502 and "dev_code" not in res.text
+
+
+def test_smtp_sends_the_code_while_supabase_templates_still_hold_a_link(fake, client, monkeypatch):
+    """Default: Supabase's stock emails carry a link, so SMTP sends every sign-up and reset code and
+    Supabase's mailer is never asked (not even as a backup)."""
+    from app.services import account_flow
+
+    monkeypatch.setattr(settings, "SMTP_HOST", "smtp.example.com")
+    monkeypatch.setattr(settings, "SUPABASE_EMAIL_TEMPLATES_HAVE_CODE", False)
+    mailed = []
+    monkeypatch.setattr(account_flow, "_send_smtp", lambda to, subject, text: mailed.append((to, subject, text)))
+    account_flow._last_sent.clear()
+    assert account_flow.delivery_methods() == ["smtp"]
+
+    email = "code.only@example.com"
+    sent = client.post("/api/v1/auth/send-code", json={"email": email, "purpose": "signup"})
+    assert sent.status_code == 200, sent.text
+    to, subject, text = mailed[-1]
+    code = subject.split()[0]
+    assert to == email and code.isdigit() and len(code) == 6 and code in text and "http" not in text
+    assert not fake.mailed_codes
+    token = client.post("/api/v1/auth/verify-code", json={"challenge": sent.json()["challenge"], "code": code}).json()["token"]
+    done = client.post("/api/v1/auth/complete-signup", json={"token": token, "name": "Code Only", "password": "codeonly-1"})
+    assert done.status_code == 200, done.text
+
+    reset = client.post("/api/v1/auth/send-code", json={"email": email, "purpose": "reset"})
+    assert reset.status_code == 200, reset.text
+    code = mailed[-1][1].split()[0]
+    token = client.post("/api/v1/auth/verify-code", json={"challenge": reset.json()["challenge"], "code": code}).json()["token"]
+    assert client.post("/api/v1/auth/reset-password", json={"token": token, "password": "codeonly-2"}).status_code == 200
+    assert not fake.mailed_codes
+    assert client.post("/api/v1/auth/login", json={"email": email, "password": "codeonly-2", "role": "student"}).status_code == 200
