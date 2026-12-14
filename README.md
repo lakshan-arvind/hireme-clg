@@ -90,6 +90,7 @@ The code is never shown on the page; it is only sent by email.
 
 - **SMTP (default sender):** with `SMTP_*` set (e.g. Gmail with an app password), the API makes the code and emails it itself. The email only ever contains the code.
 - **Supabase first, SMTP backup:** Supabase's stock emails contain a *link*, not a code. To have Supabase send first, open **Authentication → Emails → Templates** in Supabase and, in **Confirm signup**, **Magic Link** and **Reset Password**, replace `{{ .ConfirmationURL }}` with `{{ .Token }}`, for example `<h2>Your HireMe code</h2><p>Enter this code on the sign-in page:</p><h1>{{ .Token }}</h1>`. Then set `SUPABASE_EMAIL_TEMPLATES_HAVE_CODE=true`; SMTP becomes the backup whenever Supabase fails or hits its email limit.
+- **Shortcut:** put a Supabase personal access token in `backend/.env` as `SUPABASE_ACCESS_TOKEN`, then run `python scripts/supabase_email_setup.py` from `backend/`. It sets all three templates to a link-free code email, the code length to 6, and Supabase's SMTP to your `SMTP_*` account. `--check` only shows what Supabase sends now.
 - **Supabase mode without SMTP:** Supabase sends the code (its templates must show `{{ .Token }}`).
 - **Local mode** (no Supabase): SMTP only.
 - **Neither:** sign-up and reset show "Email sending is not set up on this server yet".
